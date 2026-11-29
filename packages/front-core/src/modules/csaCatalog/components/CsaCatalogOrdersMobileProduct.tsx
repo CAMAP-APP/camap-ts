@@ -5,12 +5,28 @@ import { Colors } from "@theme/commonPalette";
 import { formatPricePerUnit, formatStocks, formatUnit } from "@utils/fomat";
 import { useCamapTranslation } from "@utils/hooks/use-camap-translation";
 import { formatCurrency, StockTracking, Unit } from "camap-common";
+import { TFunction } from "i18next";
 import { useCallback, useContext, useEffect, useState } from "react";
 import { RestCsaCatalog } from "../interfaces";
 import useStocks from "../containers/useStocks";
 import { Distribution } from "@gql";
 import { debounce } from "lodash";
 import { CsaCatalogContext } from "../CsaCatalog.context";
+
+/**
+ * Product price followed by its price per Kg/L... between parentheses,
+ * the latter alone when both are the same (bulk, 1Kg product...),
+ * the former alone for products sold by piece.
+ */
+function formatProductPrice(product: RestCsaCatalog['products'][number], t: TFunction): string {
+    const price = formatCurrency(product.price);
+    if (!product.qt || product.unitType === Unit.Piece) return price;
+
+    const pricePerUnit = formatPricePerUnit(product.price, product.qt, product.unitType, undefined, t);
+    if (pricePerUnit.startsWith(`${price}/`)) return pricePerUnit;
+
+    return t('priceWithPricePerUnit', { price, pricePerUnit });
+}
 
 function smartRound(v: number, unit: Unit) {
     if (v === undefined) return '';
@@ -251,7 +267,8 @@ function CsaCatalogOrdersMobileProduct({
 ) {
 
     const { t } = useCamapTranslation({
-        t: "csa-catalog"
+        t: "csa-catalog",
+        tUnit: "unit"
     });
 
     const [stocks] = useStocks(product, defaultOrdersMode ? undefined : distribution);
@@ -362,7 +379,23 @@ function CsaCatalogOrdersMobileProduct({
                 <Box sx={{
                     textTransform: "uppercase"
                 }}>
-                    <Typography fontSize="0.7em" noWrap width="100%" fontWeight="bold" sx={{ minWidth: 0 }}>
+                    <Typography
+                        fontSize="0.7em"
+                        width="100%"
+                        fontWeight="bold"
+                        title={product.name}
+                        sx={{
+                            minWidth: 0,
+                            display: '-webkit-box',
+                            WebkitLineClamp: 2,
+                            WebkitBoxOrient: 'vertical',
+                            overflow: 'hidden',
+                            wordBreak: 'break-word',
+                            lineHeight: 1.3,
+                            // always reserve 2 lines so that cards stay aligned
+                            minHeight: '2.6em'
+                        }}
+                    >
                         {product.name}
                     </Typography>
                 </Box>
@@ -387,7 +420,13 @@ function CsaCatalogOrdersMobileProduct({
                 fontSize: "0.6em",
                 minWidth: 66,
                 pl: 1,
-                pb: 1
+                pb: 1,
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'flex-end',
+                lineHeight: 1.3,
+                // always reserve 3 lines (quantity + price wrapped on 2 lines) so that cards stay aligned
+                minHeight: t => `calc(3.9em + ${t.spacing(1)})`
             }}>
                 <Box sx={{
                     fontWeight: "bold"
@@ -397,13 +436,7 @@ function CsaCatalogOrdersMobileProduct({
                     }
                 </Box>
                 <Box>
-                    {formatPricePerUnit(
-                        product.price,
-                        product.qt,
-                        product.unitType,
-                        undefined,
-                        t
-                    )}
+                    {formatProductPrice(product, t)}
                 </Box>
             </Box>
             <Box sx={{
