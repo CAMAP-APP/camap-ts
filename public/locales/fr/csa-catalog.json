@@ -54,6 +54,7 @@
   "Available": "Disponible",
   "stockCount": "{{stock}} en stock",
   "stockCountPerDistribution": "{{stock}} en stock par distribution",
+  "priceWithPricePerUnit": "{{price}} ({{pricePerUnit}})",
   "notEnoughStockForDefaultOrder": "Certaines dates de distribution n'ont pas ce produit en stock.",
   "unsavedOrdersConfirmLeave": "Vous avez des commandes non enregistrées. Voulez-vous quitter cette page ?",
   "contractMin": "Minimum de commandes sur la durée du contrat",
