@@ -41,6 +41,9 @@ export class SubscriptionContractResolver {
     if (!(await this.subscriptionContractService.canAccess(currentUser, subscription))) {
       throw new ForbiddenException();
     }
+    if (!(await this.subscriptionContractService.isEnabled(subscription))) {
+      throw new ForbiddenException('La génération du contrat PDF n’est pas activée pour ce catalogue.');
+    }
 
     const data = await this.subscriptionContractService.buildContractData(subscription, new Date());
     const pdf = await this.pdfRenderer.render(data);

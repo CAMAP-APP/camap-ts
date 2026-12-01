@@ -190,9 +190,11 @@ const CsaCatalogSubscription = () => {
           >
             {t('orders')}
           </Button>
-          <Box component="span" sx={{ display: 'inline-block', mr: { xs: 0, sm: 2 }, mb: { xs: 1, sm: 0 } }}>
-            <SubscriptionContractButton subscriptionId={subscription.id} />
-          </Box>
+          {catalog?.contractPdfEnabled && (
+            <Box component="span" sx={{ display: 'inline-block', mr: { xs: 0, sm: 2 }, mb: { xs: 1, sm: 0 } }}>
+              <SubscriptionContractButton subscriptionId={subscription.id} />
+            </Box>
+          )}
           <Button
             variant="outlined"
             startIcon={<CamapIcon id={CamapIconId.delete} />}

@@ -33,6 +33,8 @@ export type RestCsaCatalog = Pick<
   distribMinOrdersTotal: number;
   hasStockManagement: boolean;
   catalogMinOrdersTotal: number;
+  /** catalog option "Activer la génération de contrat PDF" */
+  contractPdfEnabled?: boolean;
   products: (Pick<Product,
     'id' |
     'ref' |

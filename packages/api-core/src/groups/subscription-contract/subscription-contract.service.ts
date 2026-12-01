@@ -2,11 +2,13 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { computeUserOrdersAmount } from 'camap-common';
 import { In, LessThanOrEqual, MoreThanOrEqual, Repository } from 'typeorm';
+import { hasFlag } from '../../common/haxeCompat';
 import { OperationEntity, PaymentOperationTypeData } from '../../payments/entities/operation.entity';
 import { OperationType } from '../../payments/OperationType';
 import { DistributionEntity } from '../../shop/entities/distribution.entity';
 import { FileEntity } from '../../tools/models/file.entity';
 import { UserEntity } from '../../users/models/user.entity';
+import { CatalogFlags } from '../../vendors/entities/catalog.entity';
 import { ProductEntity } from '../../vendors/entities/product.entity';
 import { CsaSubscriptionEntity } from '../entities/csa-subscription.entity';
 import { CsaSubscriptionsService } from '../services/csa-subscriptions.service';
@@ -52,6 +54,14 @@ export class SubscriptionContractService {
   async canAccess(user: UserEntity, subscription: CsaSubscriptionEntity): Promise<boolean> {
     if (subscription.userId === user.id || subscription.userId2 === user.id) return true;
     return this.userGroupsService.canManageCatalog(user, await subscription.catalog);
+  }
+
+  /**
+   * Catalog option "Activer la génération de contrat PDF" (CatalogFlags.ContractPdfEnabled, set in camap-hx)
+   */
+  async isEnabled(subscription: CsaSubscriptionEntity): Promise<boolean> {
+    const catalog = await subscription.catalog;
+    return hasFlag(CatalogFlags.ContractPdfEnabled, catalog.flags);
   }
 
   async buildContractData(subscription: CsaSubscriptionEntity, editionDate: Date): Promise<SubscriptionContractData> {
