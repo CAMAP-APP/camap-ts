@@ -39,6 +39,12 @@ import { VolunteersService } from './services/volunteers.service';
 import { WaitingListsService } from './services/waitingLists.service';
 import { CatalogsService } from 'src/vendors/services/catalogs.service';
 import { CatalogEntity } from 'src/vendors/entities/catalog.entity';
+import { ProductEntity } from '../vendors/entities/product.entity';
+import { DistributionEntity } from '../shop/entities/distribution.entity';
+import { FileEntity } from '../tools/models/file.entity';
+import { SubscriptionContractPdfRenderer } from './subscription-contract/subscription-contract-pdf.renderer';
+import { SubscriptionContractResolver } from './subscription-contract/subscription-contract.resolver';
+import { SubscriptionContractService } from './subscription-contract/subscription-contract.service';
 
 @Module({
   imports: [
@@ -52,7 +58,10 @@ import { CatalogEntity } from 'src/vendors/entities/catalog.entity';
       VolunteerEntity,
       OperationEntity,
       UserOrderEntity,
-      CatalogEntity
+      CatalogEntity,
+      ProductEntity,
+      DistributionEntity,
+      FileEntity,
     ]),
     DiscoveryModule,
     MailsModule,
@@ -85,6 +94,9 @@ import { CatalogEntity } from 'src/vendors/entities/catalog.entity';
     GroupsLoader,
     UserGroupsResolver,
     VolunteersOfMultiDistribLoader,
+    SubscriptionContractService,
+    SubscriptionContractPdfRenderer,
+    SubscriptionContractResolver,
   ],
   exports: [
     GroupsService,

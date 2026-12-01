@@ -1,0 +1,137 @@
+import { PaymentTypeId } from '../../payments/interfaces';
+import { CatalogType } from '../../vendors/catalog.interface';
+import { buildContractFileName } from './subscription-contract.resolver';
+import { SubscriptionContractData } from './subscription-contract.interface';
+import {
+  buildContractDocDefinition,
+  formatPrice,
+  SubscriptionContractPdfRenderer,
+} from './subscription-contract-pdf.renderer';
+
+const buildData = (overrides: Partial<SubscriptionContractData> = {}): SubscriptionContractData => ({
+  subscriptionId: 4821,
+  editionDate: '01/12/2026',
+  groupName: 'AMAP des Bords de Loire',
+  groupLogo: null,
+  vendorLogo: null,
+  catalog: {
+    name: 'Fromages de chèvre 2026-2027',
+    type: CatalogType.TYPE_VARORDER,
+    description: 'Fromages fermiers au lait cru.',
+    firstDistributionDate: 'jeudi 3 septembre 2026',
+    lastDistributionDate: 'jeudi 27 mai 2027',
+  },
+  members: [{ name: 'Marc Lefebvre', addressLines: ['3 rue des Lilas'], email: 'marc@example.org', phone: null }],
+  vendor: {
+    name: 'Claire et Paul Martin',
+    companyName: 'GAEC de la Chèvrerie',
+    companyNumber: '12345678900012',
+    addressLines: ['12 route des Prés'],
+    email: null,
+    phone: '0600000003',
+  },
+  coordinator: { name: 'Julie Durand', addressLines: [], email: 'julie@example.org', phone: null },
+  engagement: {
+    startDate: '03/09/2026',
+    endDate: '27/05/2027',
+    distributionsNb: 3,
+    absencesNb: 1,
+    effectiveDistributionsNb: 2,
+    distribMinOrdersTotal: 10,
+    catalogMinOrdersTotal: 200,
+  },
+  products: [{ name: 'Crottin frais', packaging: '1 pièce', unitPrice: 2.2, quantity: 2, subTotal: 4.4 }],
+  totals: { perDistribution: 4.4, contractTotal: 8.8, isEstimated: true },
+  distributions: {
+    placeLabel: 'Salle des fêtes',
+    scheduleLabel: 'Le jeudi de 18h30 à 19h30',
+    dates: [
+      { date: '03/09/2026', isAbsence: false },
+      { date: '17/09/2026', isAbsence: true },
+      { date: '01/10/2026', isAbsence: false },
+    ],
+  },
+  settlement: {
+    contractTotal: 8.8,
+    paidTotal: 4.4,
+    remaining: 4.4,
+    payments: [{ date: '28/08/2026', type: PaymentTypeId.check, amount: 4.4 }],
+    allowedPaymentTypes: [PaymentTypeId.check, PaymentTypeId.transfer],
+    checkOrder: 'GAEC de la Chèvrerie',
+  },
+  ...overrides,
+});
+
+const collectTexts = (node: unknown, texts: string[] = []): string[] => {
+  if (typeof node === 'string') {
+    texts.push(node);
+  } else if (Array.isArray(node)) {
+    node.forEach((child) => collectTexts(child, texts));
+  } else if (node && typeof node === 'object') {
+    Object.values(node as Record<string, unknown>).forEach((child) => collectTexts(child, texts));
+  }
+  return texts;
+};
+
+describe('SubscriptionContractPdfRenderer', () => {
+  it('formats prices with a comma and the euro sign', () => {
+    expect(formatPrice(12.7)).toBe('12,70 €');
+  });
+
+  it('renders every section of a variable contract', () => {
+    const texts = collectTexts(buildContractDocDefinition(buildData()).content);
+
+    expect(texts).toEqual(
+      expect.arrayContaining([
+        'AMAPIEN(NE)',
+        'PRODUCTEUR·RICE',
+        'COORDINATEUR·RICE',
+        'OBJET DU CONTRAT',
+        'ENGAGEMENT',
+        'PRODUITS SOUSCRITS',
+        'CALENDRIER DES DISTRIBUTIONS',
+        'RÈGLEMENT',
+        'Contrat variable',
+        'Total du contrat (estimé)',
+        'Crottin frais',
+        'GAEC de la Chèvrerie',
+      ]),
+    );
+    expect(texts.some((text) => text.startsWith('Contrat variable : les quantités'))).toBe(true);
+  });
+
+  it('does not show the default order note on a classic contract', () => {
+    const data = buildData({ totals: { perDistribution: 4.4, contractTotal: 13.2, isEstimated: false } });
+    data.catalog.type = CatalogType.TYPE_CONSTORDERS;
+
+    const texts = collectTexts(buildContractDocDefinition(data).content);
+
+    expect(texts).toContain('Contrat classique');
+    expect(texts).toContain('Total du contrat');
+    expect(texts.some((text) => text.startsWith('Contrat variable : les quantités'))).toBe(false);
+  });
+
+  it('handles a contract without description, coordinator, product nor payment', () => {
+    const data = buildData({ coordinator: null, products: [] });
+    data.catalog.description = null;
+    data.settlement.payments = [];
+
+    const texts = collectTexts(buildContractDocDefinition(data).content);
+
+    expect(texts).not.toContain('OBJET DU CONTRAT');
+    expect(texts).not.toContain('COORDINATEUR·RICE');
+    expect(texts).toContain('Aucun produit souscrit.');
+    expect(texts).toContain('Aucun paiement enregistré.');
+  });
+
+  it('produces a PDF document', async () => {
+    const pdf = await new SubscriptionContractPdfRenderer().render(buildData());
+
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+    expect(pdf.length).toBeGreaterThan(1000);
+  });
+
+  it('builds an ASCII file name', () => {
+    expect(buildContractFileName(buildData())).toBe('contrat-fromages-de-chevre-2026-2027-marc-lefebvre.pdf');
+  });
+});

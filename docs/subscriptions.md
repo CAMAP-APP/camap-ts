@@ -52,3 +52,27 @@ Il est possible de gérer une alternance de paniers dans les contrats classiques
 Dans ce cas, le user et user2 de la souscription sont répercutés dans le user et user2 du `UserOrder`. C'est ensuite la fonction `getWhosTurn()` qui dit quel user peut récupérer la commande en fonction de la distribution.
 
 Le flag `InvertSharedOrder` permet d'inverser l'alternance si besoin.
+
+### Contrat PDF (mantis #332)
+
+Le contrat papier d'une souscription (à imprimer et signer) est généré par **api-core** avec [pdfmake](http://pdfmake.org) :
+
+- query GraphQL `subscriptionContract(subscriptionId: Int!)` qui renvoie `{ fileName, contentBase64 }` (`GqlAuthGuard`). Le PDF passe par GraphQL plutôt que par une route REST : le front appelle `/graphql` en relatif, relayé vers api-core par l'Apache de camap-hx (`apache/camap-static.conf`), ce qui évite toute configuration CORS / cookie / proxy supplémentaire ;
+- accessible au titulaire de la souscription (`userId` ou `userId2`) et aux personnes pouvant gérer le catalogue (`UserGroupsService.canManageCatalog`) ;
+- code dans `packages/api-core/src/groups/subscription-contract/` :
+  - `subscription-contract.resolver.ts` expose la query et contrôle l'accès ;
+  - `subscription-contract.service.ts` charge les données (souscription, catalogue, producteur, coordinateur, distributions, paiements, logos) ;
+  - `subscription-contract.builder.ts` contient les règles métier (fonctions pures, testées) ;
+  - `subscription-contract-pdf.renderer.ts` met en page le PDF ;
+  - `subscription-contract.labels.ts` centralise les libellés.
+
+Règles de calcul :
+
+- seuls les produits souscrits (`Subscription.defaultOrders`, quantité > 0) apparaissent, au prix actuel du produit ;
+- **contrat classique** : le total est le total réel des commandes de la souscription ;
+- **contrat variable** : les quantités sont celles de la commande par défaut et le total est **estimé** (total par distribution × distributions effectives) ; les minimums de commande sont rappelés, le minimum sur le contrat étant calculé au prorata comme en Haxe (`floor`) ;
+- les absences (`absentDistribIds`, tronquées à `absentDistribsMaxNb`) sont barrées dans le calendrier et déduites des distributions effectives ;
+- l'e-mail et le téléphone du producteur respectent `Vendor.showEmail` / `Vendor.showPhone` ;
+- la date de souscription n'étant pas stockée, le contrat affiche la période d'engagement et sa date d'édition.
+
+Côté front, le neo-module `subscriptionContractButton` (prop `subscriptionId`, requête dans `subscriptionContractButton.gql`) appelle la query puis enregistre le fichier (`lib/downloadBase64File.ts`). Il est utilisé dans le module `csaCatalog`, dans la page « Mes contrats » (macro `subscription`) et sur la fiche d'édition d'une souscription (`contractadmin/subscriptionadmin/editsubscription.mtt`).

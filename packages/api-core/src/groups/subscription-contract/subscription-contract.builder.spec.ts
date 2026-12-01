@@ -1,0 +1,244 @@
+import { PaymentTypeId } from '../../payments/interfaces';
+import { CatalogType } from '../../vendors/catalog.interface';
+import {
+  buildSubscriptionContractData,
+  formatPackaging,
+  parseAbsentDistribIds,
+  parseDefaultOrders,
+  SubscriptionContractInput,
+} from './subscription-contract.builder';
+
+const PLACE = {
+  name: 'Salle des fêtes',
+  address1: '1 place de la Mairie',
+  address2: null,
+  zipCode: '44000',
+  city: 'Exempleville',
+};
+
+/** 4 thursday distributions, 18h30 - 19h30 */
+const DISTRIBUTIONS = [
+  { id: 11, start: new Date(2026, 8, 3, 18, 30), end: new Date(2026, 8, 3, 19, 30), place: PLACE },
+  { id: 12, start: new Date(2026, 8, 17, 18, 30), end: new Date(2026, 8, 17, 19, 30), place: PLACE },
+  { id: 13, start: new Date(2026, 9, 1, 18, 30), end: new Date(2026, 9, 1, 19, 30), place: PLACE },
+  { id: 14, start: new Date(2026, 9, 15, 18, 30), end: new Date(2026, 9, 15, 19, 30), place: PLACE },
+];
+
+const buildInput = (overrides: Partial<SubscriptionContractInput> = {}): SubscriptionContractInput => ({
+  editionDate: new Date(Date.UTC(2026, 11, 1, 10, 0)),
+  subscription: {
+    id: 4821,
+    startDate: new Date(2026, 8, 3, 0, 0),
+    endDate: new Date(2026, 9, 15, 23, 59, 59),
+    defaultOrders: JSON.stringify([
+      { productId: 1, productPrice: 2.2, quantity: 2 },
+      { productId: 2, productPrice: 4.8, quantity: 1 },
+      { productId: 3, productPrice: 3.5, quantity: 0 },
+    ]),
+    absentDistribIds: null,
+  },
+  catalog: {
+    name: 'Fromages de chèvre',
+    type: CatalogType.TYPE_VARORDER,
+    description: '  Fromages fermiers  ',
+    distribMinOrdersTotal: 10,
+    catalogMinOrdersTotal: 100,
+    absentDistribsMaxNb: 2,
+    firstDistributionDate: new Date(2026, 8, 3, 18, 30),
+    lastDistributionDate: new Date(2026, 9, 15, 18, 30),
+    distributionsNb: 4,
+  },
+  group: {
+    name: 'AMAP des Bords de Loire',
+    allowedPaymentsType: [PaymentTypeId.check, PaymentTypeId.moneypot, PaymentTypeId.transfer, PaymentTypeId.onthespot],
+    checkOrder: 'GAEC de la Chèvrerie',
+  },
+  members: [
+    {
+      firstName: 'Marc',
+      lastName: 'Lefebvre',
+      email: 'marc@example.org',
+      phone: '0600000002',
+      address1: '3 rue des Lilas',
+      address2: null,
+      zipCode: '44000',
+      city: 'Exempleville',
+    },
+  ],
+  vendor: {
+    name: 'GAEC de la Chèvrerie',
+    peopleName: 'Claire et Paul Martin',
+    email: 'gaec@example.org',
+    showEmail: false,
+    phone: '0600000003',
+    showPhone: true,
+    address1: '12 route des Prés',
+    address2: null,
+    zipCode: '44000',
+    city: 'Exempleville',
+    companyNumber: '12345678900012',
+  },
+  coordinator: null,
+  subscriptionDistributions: DISTRIBUTIONS,
+  products: [
+    { id: 1, name: 'Crottin frais', price: 2.2, qt: 1, unitType: 0 },
+    { id: 2, name: 'Bûche cendrée', price: 4.8, qt: 200, unitType: 2 },
+    { id: 3, name: 'Faisselle', price: 3.5, qt: 500, unitType: 2 },
+  ],
+  realOrdersTotal: 0,
+  payments: [],
+  groupLogo: null,
+  vendorLogo: null,
+  ...overrides,
+});
+
+describe('subscription contract builder', () => {
+  describe('parseDefaultOrders', () => {
+    it('returns an empty list when there is no default order', () => {
+      expect(parseDefaultOrders(null)).toEqual([]);
+      expect(parseDefaultOrders('')).toEqual([]);
+    });
+
+    it('ignores malformed entries', () => {
+      expect(parseDefaultOrders('[{"productId":1,"quantity":2},{"productId":"x"},null]')).toEqual([
+        { productId: 1, quantity: 2 },
+      ]);
+    });
+
+    it('throws on invalid JSON so that the data error is reported', () => {
+      expect(() => parseDefaultOrders('{not json')).toThrow();
+    });
+  });
+
+  describe('parseAbsentDistribIds', () => {
+    it('parses and truncates to the catalog maximum like camap-hx', () => {
+      expect(parseAbsentDistribIds('12,13,14', 2)).toEqual([12, 13]);
+      expect(parseAbsentDistribIds(null, 2)).toEqual([]);
+      expect(parseAbsentDistribIds('12', 0)).toEqual([]);
+    });
+  });
+
+  describe('formatPackaging', () => {
+    it('formats pieces and weights', () => {
+      expect(formatPackaging(1, 0)).toBe('1 pièce');
+      expect(formatPackaging(12, 0)).toBe('12 pièces');
+      expect(formatPackaging(200, 2)).toBe('200 g');
+      expect(formatPackaging(1.5, 1)).toBe('1,50 Kg');
+      expect(formatPackaging(null, 2)).toBe('');
+    });
+  });
+
+  describe('buildSubscriptionContractData', () => {
+    it('keeps only subscribed products and estimates the total of a variable contract', () => {
+      const data = buildSubscriptionContractData(buildInput());
+
+      expect(data.products.map((line) => line.name)).toEqual(['Crottin frais', 'Bûche cendrée']);
+      expect(data.products[0]).toMatchObject({ quantity: 2, unitPrice: 2.2, subTotal: 4.4, packaging: '1 pièce' });
+      expect(data.totals).toEqual({ perDistribution: 9.2, contractTotal: 36.8, isEstimated: true });
+    });
+
+    it('uses the real orders total for a classic contract', () => {
+      const input = buildInput({ realOrdersTotal: 33.3 });
+      input.catalog.type = CatalogType.TYPE_CONSTORDERS;
+
+      const data = buildSubscriptionContractData(input);
+
+      expect(data.totals).toEqual({ perDistribution: 9.2, contractTotal: 33.3, isEstimated: false });
+      expect(data.engagement.distribMinOrdersTotal).toBeNull();
+      expect(data.engagement.catalogMinOrdersTotal).toBeNull();
+    });
+
+    it('marks absences and computes the effective distributions and the prorated minimum', () => {
+      const input = buildInput();
+      input.subscription.absentDistribIds = '12,13,14';
+
+      const data = buildSubscriptionContractData(input);
+
+      expect(data.distributions.dates.map((date) => date.isAbsence)).toEqual([false, true, true, false]);
+      expect(data.engagement).toMatchObject({
+        distributionsNb: 4,
+        absencesNb: 2,
+        effectiveDistributionsNb: 2,
+        distribMinOrdersTotal: 10,
+        catalogMinOrdersTotal: 50,
+      });
+      expect(data.totals.contractTotal).toBe(18.4);
+    });
+
+    it('floors the prorated catalog minimum like camap-hx', () => {
+      const input = buildInput({ subscriptionDistributions: DISTRIBUTIONS.slice(0, 3) });
+
+      expect(buildSubscriptionContractData(input).engagement.catalogMinOrdersTotal).toBe(75);
+    });
+
+    it('describes the common place and schedule of the distributions', () => {
+      const data = buildSubscriptionContractData(buildInput());
+
+      expect(data.distributions.scheduleLabel).toBe('Le jeudi de 18h30 à 19h30');
+      expect(data.distributions.placeLabel).toBe('Salle des fêtes, 1 place de la Mairie, 44000 Exempleville');
+      expect(data.distributions.dates[0].date).toBe('03/09/2026');
+    });
+
+    it('omits the schedule when distributions do not share it', () => {
+      const distributions = [...DISTRIBUTIONS];
+      distributions[1] = { ...distributions[1], end: new Date(2026, 8, 17, 20, 0) };
+
+      const data = buildSubscriptionContractData(buildInput({ subscriptionDistributions: distributions }));
+
+      expect(data.distributions.scheduleLabel).toBeNull();
+    });
+
+    it('respects the vendor contact visibility', () => {
+      const { vendor } = buildSubscriptionContractData(buildInput());
+
+      expect(vendor).toMatchObject({
+        name: 'Claire et Paul Martin',
+        companyName: 'GAEC de la Chèvrerie',
+        email: null,
+        phone: '0600000003',
+      });
+    });
+
+    it('computes the settlement and filters the payment types', () => {
+      const data = buildSubscriptionContractData(
+        buildInput({
+          payments: [
+            { date: new Date(2026, 9, 1), amount: 10, type: PaymentTypeId.transfer },
+            { date: new Date(2026, 7, 28), amount: 20, type: PaymentTypeId.check },
+          ],
+        }),
+      );
+
+      expect(data.settlement).toMatchObject({
+        contractTotal: 36.8,
+        paidTotal: 30,
+        remaining: 6.8,
+        allowedPaymentTypes: [PaymentTypeId.check, PaymentTypeId.transfer],
+        checkOrder: 'GAEC de la Chèvrerie',
+      });
+      expect(data.settlement.payments.map((payment) => payment.date)).toEqual(['28/08/2026', '01/10/2026']);
+    });
+
+    it('never shows a negative remaining amount', () => {
+      const data = buildSubscriptionContractData(
+        buildInput({ payments: [{ date: new Date(2026, 7, 28), amount: 100, type: PaymentTypeId.check }] }),
+      );
+
+      expect(data.settlement.remaining).toBe(0);
+    });
+
+    it('formats the header data', () => {
+      const data = buildSubscriptionContractData(buildInput());
+
+      expect(data.editionDate).toBe('01/12/2026');
+      expect(data.catalog.firstDistributionDate).toBe('jeudi 3 septembre 2026');
+      expect(data.catalog.description).toBe('Fromages fermiers');
+      expect(data.members[0]).toEqual({
+        name: 'Marc Lefebvre',
+        addressLines: ['3 rue des Lilas', '44000 Exempleville'],
+        email: 'marc@example.org',
+        phone: '0600000002',
+      });
+    });
+  });
+});
