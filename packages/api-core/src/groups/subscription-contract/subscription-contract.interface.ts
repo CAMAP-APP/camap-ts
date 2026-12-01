@@ -60,7 +60,15 @@ export interface ContractProductLine {
   subTotal: number;
 }
 
+/**
+ * Where the product lines come from:
+ * - defaultOrder: quantities per distribution (classic contract, or variable contract default order)
+ * - orders: variable contract without default order, quantities cumulated from the recorded orders
+ */
+export type ContractProductsSource = 'defaultOrder' | 'orders';
+
 export interface ContractTotals {
+  productsSource: ContractProductsSource;
   perDistribution: number;
   contractTotal: number;
   isEstimated: boolean;

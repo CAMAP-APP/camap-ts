@@ -41,7 +41,7 @@ const buildData = (overrides: Partial<SubscriptionContractData> = {}): Subscript
     catalogMinOrdersTotal: 200,
   },
   products: [{ name: 'Crottin frais', packaging: '1 pièce', unitPrice: 2.2, quantity: 2, subTotal: 4.4 }],
-  totals: { perDistribution: 4.4, contractTotal: 8.8, isEstimated: true },
+  totals: { productsSource: 'defaultOrder', perDistribution: 4.4, contractTotal: 8.8, isEstimated: true },
   distributions: {
     placeLabel: 'Salle des fêtes',
     scheduleLabel: 'Le jeudi de 18h30 à 19h30',
@@ -101,7 +101,7 @@ describe('SubscriptionContractPdfRenderer', () => {
   });
 
   it('does not show the default order note on a classic contract', () => {
-    const data = buildData({ totals: { perDistribution: 4.4, contractTotal: 13.2, isEstimated: false } });
+    const data = buildData({ totals: { productsSource: 'defaultOrder', perDistribution: 4.4, contractTotal: 13.2, isEstimated: false } });
     data.catalog.type = CatalogType.TYPE_CONSTORDERS;
 
     const texts = collectTexts(buildContractDocDefinition(data).content);
@@ -109,6 +109,19 @@ describe('SubscriptionContractPdfRenderer', () => {
     expect(texts).toContain('Contrat classique');
     expect(texts).toContain('Total du contrat');
     expect(texts.some((text) => text.startsWith('Contrat variable : les quantités'))).toBe(false);
+  });
+
+  it('shows the recorded orders of a variable contract without default order', () => {
+    const data = buildData({ totals: { productsSource: 'orders', perDistribution: 0, contractTotal: 42, isEstimated: false } });
+
+    const texts = collectTexts(buildContractDocDefinition(data).content);
+
+    expect(texts).toContain('PRODUITS COMMANDÉS AU 01/12/2026');
+    expect(texts).toContain('Qté totale');
+    expect(texts).toContain('Total commandé');
+    expect(texts).not.toContain('Total par distribution');
+    expect(texts).not.toContain('Total du contrat (estimé)');
+    expect(texts.some((text) => text.startsWith('Contrat variable sans commande par défaut'))).toBe(true);
   });
 
   it('handles a contract without description, coordinator, product nor payment', () => {

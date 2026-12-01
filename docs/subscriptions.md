@@ -72,6 +72,7 @@ Règles de calcul :
 - seuls les produits souscrits (`Subscription.defaultOrders`, quantité > 0) apparaissent, au prix actuel du produit ;
 - **contrat classique** : le total est le total réel des commandes de la souscription ;
 - **contrat variable** : les quantités sont celles de la commande par défaut et le total est **estimé** (total par distribution × distributions effectives) ; les minimums de commande sont rappelés, le minimum sur le contrat étant calculé au prorata comme en Haxe (`floor`) ;
+- **contrat variable sans commande par défaut** (possible quand le catalogue n'impose pas de minimum par distribution) : le PDF liste les commandes enregistrées (`UserOrder`) à la date d'édition, cumulées par produit et par prix (les commandes annulées sont ignorées), avec le total réel des commandes et une note précisant que d'autres commandes pourront s'ajouter ;
 - les absences (`absentDistribIds`, tronquées à `absentDistribsMaxNb`) sont barrées dans le calendrier et déduites des distributions effectives ;
 - l'e-mail et le téléphone du producteur respectent `Vendor.showEmail` / `Vendor.showPhone` ;
 - la date de souscription n'étant pas stockée, le contrat affiche la période d'engagement et sa date d'édition.

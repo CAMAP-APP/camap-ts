@@ -36,6 +36,13 @@ export const CONTRACT_LABELS = {
   variableContractNote:
     "Contrat variable : les quantités indiquées correspondent à la commande par défaut enregistrée dans CAMAP. Les commandes réelles peuvent varier d'une distribution à l'autre dans le respect des minimums ci-dessus.",
   noProducts: 'Aucun produit souscrit.',
+  orderedProducts: (date: string): string => `Produits commandés au ${date}`,
+  totalQuantity: 'Qté totale',
+  orderedTotal: 'Total commandé',
+  noDefaultOrderNote: (date: string, catalogMin: string | null): string =>
+    "Contrat variable sans commande par défaut : les quantités indiquées sont celles des commandes enregistrées dans CAMAP " +
+    `au ${date}. D'autres commandes pourront s'ajouter` +
+    (catalogMin ? ` dans le respect du minimum sur le contrat (${catalogMin}).` : '.'),
   calendar: 'Calendrier des distributions',
   absenceLegend: '= absence déclarée',
   settlement: 'Règlement',

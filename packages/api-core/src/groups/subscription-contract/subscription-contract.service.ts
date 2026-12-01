@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { computeUserOrdersAmount } from 'camap-common';
 import { In, LessThanOrEqual, MoreThanOrEqual, Repository } from 'typeorm';
 import { OperationEntity, PaymentOperationTypeData } from '../../payments/entities/operation.entity';
 import { OperationType } from '../../payments/OperationType';
@@ -69,11 +70,16 @@ export class SubscriptionContractService {
     });
     const subscriptionDistributions = await this.findSubscriptionDistributions(subscription);
 
-    const productIds = parseDefaultOrders(subscription.defaultOrders).map((order) => order.productId);
+    const orders = await this.csaSubscriptionsService.findUserOrdersBySubscription(subscription.id);
+    const productIds = [
+      ...new Set([
+        ...parseDefaultOrders(subscription.defaultOrders).map((order) => order.productId),
+        ...orders.map((order) => order.productId),
+      ]),
+    ];
     const products = productIds.length > 0 ? await this.productsRepo.find({ where: { id: In(productIds) } }) : [];
 
-    const [realOrdersTotal, payments, groupLogo, vendorLogo] = await Promise.all([
-      this.csaSubscriptionsService.getTotalPrice(subscription),
+    const [payments, groupLogo, vendorLogo] = await Promise.all([
       this.findPayments(subscription),
       this.loadLogo(group.imageId),
       this.loadLogo(vendor.imageId),
@@ -132,7 +138,13 @@ export class SubscriptionContractService {
         qt: product.qt,
         unitType: product.unitType,
       })),
-      realOrdersTotal,
+      orders: orders.map((order) => ({
+        productId: order.productId,
+        quantity: order.quantity,
+        productPrice: order.productPrice,
+      })),
+      // same computation as CsaSubscriptionsService.getTotalPrice (fees included)
+      realOrdersTotal: computeUserOrdersAmount(orders),
       payments,
       groupLogo,
       vendorLogo,

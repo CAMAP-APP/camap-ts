@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Column, Content, TableCell, TDocumentDefinitions, TFontDictionary } from 'pdfmake/interfaces';
 import { CatalogType } from '../../vendors/catalog.interface';
 import { htmlToPdfContent } from './subscription-contract-html';
-import { ContractParty, SubscriptionContractData } from './subscription-contract.interface';
+import { ContractParty, ContractTotals, SubscriptionContractData } from './subscription-contract.interface';
 import { CATALOG_TYPE_LABELS, CONTRACT_LABELS, PAYMENT_TYPE_LABELS } from './subscription-contract.labels';
 import PdfPrinter = require('pdfmake');
 import vfsFonts = require('pdfmake/build/vfs_fonts');
@@ -181,10 +181,35 @@ const buildEngagement = (data: SubscriptionContractData): Content => {
   ]);
 };
 
+const noteBox = (text: string): Content => ({
+  table: { widths: ['*'], body: [[{ text, fontSize: 8, fillColor: NOTE_FILL_COLOR }]] },
+  layout: {
+    defaultBorder: false,
+    vLineWidth: (index: number) => (index === 0 ? 2 : 0),
+    vLineColor: () => ACCENT_COLOR,
+  },
+  margin: [0, 5, 0, 0],
+});
+
+const contractTotalLabel = (totals: ContractTotals): string => {
+  if (totals.productsSource === 'orders') return CONTRACT_LABELS.orderedTotal;
+  return totals.isEstimated ? CONTRACT_LABELS.contractTotalEstimated : CONTRACT_LABELS.contractTotal;
+};
+
 const buildProducts = (data: SubscriptionContractData): Content => {
   const { products, totals, engagement } = data;
+  const fromOrders = totals.productsSource === 'orders';
+  const title = fromOrders ? CONTRACT_LABELS.orderedProducts(data.editionDate) : CONTRACT_LABELS.products;
+  const note = fromOrders
+    ? CONTRACT_LABELS.noDefaultOrderNote(
+        data.editionDate,
+        engagement.catalogMinOrdersTotal !== null ? formatPrice(engagement.catalogMinOrdersTotal) : null,
+      )
+    : CONTRACT_LABELS.variableContractNote;
   if (products.length === 0) {
-    return block(CONTRACT_LABELS.products, [{ text: CONTRACT_LABELS.noProducts, italics: true }]);
+    const empty: Content[] = [{ text: CONTRACT_LABELS.noProducts, italics: true }];
+    if (fromOrders) empty.push(noteBox(note));
+    return block(title, empty);
   }
 
   const headerCell = (text: string, alignment: 'left' | 'right' = 'left'): TableCell => ({
@@ -208,7 +233,7 @@ const buildProducts = (data: SubscriptionContractData): Content => {
       headerCell(CONTRACT_LABELS.product),
       headerCell(CONTRACT_LABELS.packaging),
       headerCell(CONTRACT_LABELS.unitPrice, 'right'),
-      headerCell(CONTRACT_LABELS.quantityPerDistribution, 'right'),
+      headerCell(fromOrders ? CONTRACT_LABELS.totalQuantity : CONTRACT_LABELS.quantityPerDistribution, 'right'),
       headerCell(CONTRACT_LABELS.subTotal, 'right'),
     ],
     ...products.map((line): TableCell[] => [
@@ -218,18 +243,14 @@ const buildProducts = (data: SubscriptionContractData): Content => {
       { text: formatQuantity(line.quantity), alignment: 'right' },
       { text: formatPrice(line.subTotal), alignment: 'right' },
     ]),
-    footerRow(CONTRACT_LABELS.totalPerDistribution, formatPrice(totals.perDistribution)),
   ];
-  if (isVariable) {
+  if (!fromOrders) {
+    body.push(footerRow(CONTRACT_LABELS.totalPerDistribution, formatPrice(totals.perDistribution)));
+  }
+  if (isVariable && !fromOrders) {
     body.push(footerRow(CONTRACT_LABELS.timesEffectiveDistributions(engagement.effectiveDistributionsNb), ''));
   }
-  body.push(
-    footerRow(
-      totals.isEstimated ? CONTRACT_LABELS.contractTotalEstimated : CONTRACT_LABELS.contractTotal,
-      formatPrice(totals.contractTotal),
-      10.5,
-    ),
-  );
+  body.push(footerRow(contractTotalLabel(totals), formatPrice(totals.contractTotal), 10.5));
 
   const lastRowIndex = body.length;
   const content: Content[] = [
@@ -246,17 +267,9 @@ const buildProducts = (data: SubscriptionContractData): Content => {
     },
   ];
   if (isVariable) {
-    content.push({
-      table: { widths: ['*'], body: [[{ text: CONTRACT_LABELS.variableContractNote, fontSize: 8, fillColor: NOTE_FILL_COLOR }]] },
-      layout: {
-        defaultBorder: false,
-        vLineWidth: (index: number) => (index === 0 ? 2 : 0),
-        vLineColor: () => ACCENT_COLOR,
-      },
-      margin: [0, 5, 0, 0],
-    });
+    content.push(noteBox(note));
   }
-  return block(CONTRACT_LABELS.products, content, false);
+  return block(title, content, false);
 };
 
 const buildCalendar = (data: SubscriptionContractData): Content => {
@@ -312,7 +325,7 @@ const buildCalendar = (data: SubscriptionContractData): Content => {
 
 const buildSettlement = (data: SubscriptionContractData): Content => {
   const { settlement, totals } = data;
-  const totalLabel = totals.isEstimated ? CONTRACT_LABELS.contractTotalEstimated : CONTRACT_LABELS.contractTotal;
+  const totalLabel = contractTotalLabel(totals);
 
   const left: Content[] = [
     {

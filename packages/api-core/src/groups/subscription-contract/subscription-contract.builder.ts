@@ -13,6 +13,7 @@ import {
   ContractParty,
   ContractPayment,
   ContractProductLine,
+  ContractProductsSource,
   ContractTotals,
   ContractVendor,
   SubscriptionContractData,
@@ -70,6 +71,13 @@ export interface ContractProductInput {
   unitType: number | null;
 }
 
+export interface ContractOrderInput {
+  productId: number;
+  quantity: number;
+  /** price at the time of the order */
+  productPrice: number;
+}
+
 export interface ContractPaymentInput {
   date: Date;
   amount: number;
@@ -106,6 +114,8 @@ export interface SubscriptionContractInput {
   coordinator: ContractUserInput | null;
   subscriptionDistributions: ContractDistributionInput[];
   products: ContractProductInput[];
+  /** UserOrders of the subscription (all distributions) */
+  orders: ContractOrderInput[];
   realOrdersTotal: number;
   payments: ContractPaymentInput[];
   groupLogo: string | null;
@@ -214,7 +224,39 @@ const buildProductLines = (
     });
 };
 
-const formatPlaceLabel = (place: ContractPlaceInput): string => {
+/**
+ * Recorded orders cumulated per product and price (a price change during the season gives two lines).
+ * Cancelled orders (quantity 0) are ignored.
+ */
+const buildOrderedProductLines = (
+  orders: ContractOrderInput[],
+  products: ContractProductInput[],
+): ContractProductLine[] => {
+  const productsById = new Map(products.map((product) => [product.id, product]));
+  const lines = new Map<string, ContractProductLine>();
+  orders
+    .filter((order) => order.quantity > 0 && productsById.has(order.productId))
+    .forEach((order) => {
+      const key = `${order.productId}|${order.productPrice}`;
+      const line = lines.get(key);
+      if (line) {
+        line.quantity += order.quantity;
+        line.subTotal = roundPrice(line.quantity * line.unitPrice);
+        return;
+      }
+      const product = productsById.get(order.productId) as ContractProductInput;
+      lines.set(key, {
+        name: product.name,
+        packaging: formatPackaging(product.qt, product.unitType),
+        unitPrice: order.productPrice,
+        quantity: order.quantity,
+        subTotal: roundPrice(order.quantity * order.productPrice),
+      });
+    });
+  return [...lines.values()].sort((a, b) => a.name.localeCompare(b.name, 'fr') || a.unitPrice - b.unitPrice);
+};
+
+const formatPlaceLabel =(place: ContractPlaceInput): string => {
   const address = formatAddressLines(place).join(', ');
   return address ? `${place.name}, ${address}` : place.name;
 };
@@ -279,12 +321,17 @@ const buildTotals = (
   input: SubscriptionContractInput,
   productLines: ContractProductLine[],
   effectiveDistributionsNb: number,
+  productsSource: ContractProductsSource,
 ): ContractTotals => {
+  if (productsSource === 'orders') {
+    return { productsSource, perDistribution: 0, contractTotal: roundPrice(input.realOrdersTotal), isEstimated: false };
+  }
   const perDistribution = roundPrice(productLines.reduce((total, line) => total + line.subTotal, 0));
   if (input.catalog.type === CatalogType.TYPE_CONSTORDERS) {
-    return { perDistribution, contractTotal: roundPrice(input.realOrdersTotal), isEstimated: false };
+    return { productsSource, perDistribution, contractTotal: roundPrice(input.realOrdersTotal), isEstimated: false };
   }
   return {
+    productsSource,
     perDistribution,
     contractTotal: roundPrice(perDistribution * effectiveDistributionsNb),
     isEstimated: true,
@@ -308,8 +355,14 @@ export const buildSubscriptionContractData = (input: SubscriptionContractInput):
   const absencesNb = distributions.dates.filter((date) => date.isAbsence).length;
   const engagement = buildEngagement(input, distributions.dates.length, absencesNb);
 
-  const products = buildProductLines(parseDefaultOrders(subscription.defaultOrders), input.products);
-  const totals = buildTotals(input, products, engagement.effectiveDistributionsNb);
+  // a variable contract may have no default order (no minimum per distribution):
+  // the recorded orders are then the only reflect of the subscription
+  const defaultOrderLines = buildProductLines(parseDefaultOrders(subscription.defaultOrders), input.products);
+  const productsSource: ContractProductsSource =
+    catalog.type === CatalogType.TYPE_VARORDER && defaultOrderLines.length === 0 ? 'orders' : 'defaultOrder';
+  const products =
+    productsSource === 'orders' ? buildOrderedProductLines(input.orders, input.products) : defaultOrderLines;
+  const totals = buildTotals(input, products, engagement.effectiveDistributionsNb, productsSource);
 
   const payments = buildPayments(input.payments);
   const paidTotal = roundPrice(payments.reduce((total, payment) => total + payment.amount, 0));

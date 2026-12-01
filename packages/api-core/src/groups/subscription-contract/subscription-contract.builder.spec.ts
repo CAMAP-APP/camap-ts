@@ -85,6 +85,7 @@ const buildInput = (overrides: Partial<SubscriptionContractInput> = {}): Subscri
     { id: 2, name: 'Bûche cendrée', price: 4.8, qt: 200, unitType: 2 },
     { id: 3, name: 'Faisselle', price: 3.5, qt: 500, unitType: 2 },
   ],
+  orders: [],
   realOrdersTotal: 0,
   payments: [],
   groupLogo: null,
@@ -134,7 +135,7 @@ describe('subscription contract builder', () => {
 
       expect(data.products.map((line) => line.name)).toEqual(['Crottin frais', 'Bûche cendrée']);
       expect(data.products[0]).toMatchObject({ quantity: 2, unitPrice: 2.2, subTotal: 4.4, packaging: '1 pièce' });
-      expect(data.totals).toEqual({ perDistribution: 9.2, contractTotal: 36.8, isEstimated: true });
+      expect(data.totals).toEqual({ productsSource: 'defaultOrder', perDistribution: 9.2, contractTotal: 36.8, isEstimated: true });
     });
 
     it('uses the real orders total for a classic contract', () => {
@@ -143,9 +144,51 @@ describe('subscription contract builder', () => {
 
       const data = buildSubscriptionContractData(input);
 
-      expect(data.totals).toEqual({ perDistribution: 9.2, contractTotal: 33.3, isEstimated: false });
+      expect(data.totals).toEqual({ productsSource: 'defaultOrder', perDistribution: 9.2, contractTotal: 33.3, isEstimated: false });
       expect(data.engagement.distribMinOrdersTotal).toBeNull();
       expect(data.engagement.catalogMinOrdersTotal).toBeNull();
+    });
+
+    it('lists the recorded orders of a variable contract without default order', () => {
+      const input = buildInput({
+        orders: [
+          { productId: 2, quantity: 1, productPrice: 4.8 },
+          { productId: 1, quantity: 2, productPrice: 2.2 },
+          { productId: 2, quantity: 1, productPrice: 4.8 },
+          { productId: 2, quantity: 1, productPrice: 5 },
+          { productId: 3, quantity: 0, productPrice: 3.5 },
+        ],
+        realOrdersTotal: 19,
+      });
+      input.subscription.defaultOrders = null;
+
+      const data = buildSubscriptionContractData(input);
+
+      expect(data.products).toEqual([
+        { name: 'Bûche cendrée', packaging: '200 g', unitPrice: 4.8, quantity: 2, subTotal: 9.6 },
+        { name: 'Bûche cendrée', packaging: '200 g', unitPrice: 5, quantity: 1, subTotal: 5 },
+        { name: 'Crottin frais', packaging: '1 pièce', unitPrice: 2.2, quantity: 2, subTotal: 4.4 },
+      ]);
+      expect(data.totals).toEqual({ productsSource: 'orders', perDistribution: 0, contractTotal: 19, isEstimated: false });
+      expect(data.settlement.contractTotal).toBe(19);
+    });
+
+    it('falls back on the orders when the default order only has zero quantities', () => {
+      const input = buildInput({ orders: [] });
+      input.subscription.defaultOrders = JSON.stringify([{ productId: 1, quantity: 0 }]);
+
+      const data = buildSubscriptionContractData(input);
+
+      expect(data.products).toEqual([]);
+      expect(data.totals.productsSource).toBe('orders');
+    });
+
+    it('keeps the default order of a classic contract even without quantity', () => {
+      const input = buildInput({ orders: [{ productId: 1, quantity: 1, productPrice: 2.2 }] });
+      input.subscription.defaultOrders = null;
+      input.catalog.type = CatalogType.TYPE_CONSTORDERS;
+
+      expect(buildSubscriptionContractData(input).totals.productsSource).toBe('defaultOrder');
     });
 
     it('marks absences and computes the effective distributions and the prorated minimum', () => {
