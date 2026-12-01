@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Column, Content, TableCell, TDocumentDefinitions, TFontDictionary } from 'pdfmake/interfaces';
 import { CatalogType } from '../../vendors/catalog.interface';
+import { htmlToPdfContent } from './subscription-contract-html';
 import { ContractParty, SubscriptionContractData } from './subscription-contract.interface';
 import { CATALOG_TYPE_LABELS, CONTRACT_LABELS, PAYMENT_TYPE_LABELS } from './subscription-contract.labels';
 import PdfPrinter = require('pdfmake');
@@ -417,8 +418,9 @@ const buildSignatures = (): Content => {
  */
 export const buildContractDocDefinition = (data: SubscriptionContractData): TDocumentDefinitions => {
   const content: Content[] = [...buildHeader(data), buildParties(data)];
-  if (data.catalog.description) {
-    content.push(block(CONTRACT_LABELS.description, [{ text: data.catalog.description }], false));
+  const description = htmlToPdfContent(data.catalog.description);
+  if (description.length) {
+    content.push(block(CONTRACT_LABELS.description, description, false));
   }
   content.push(buildEngagement(data), buildProducts(data), buildCalendar(data), buildSettlement(data), buildSignatures());
 

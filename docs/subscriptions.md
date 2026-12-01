@@ -64,6 +64,7 @@ Le contrat papier d'une souscription (à imprimer et signer) est généré par *
   - `subscription-contract.service.ts` charge les données (souscription, catalogue, producteur, coordinateur, distributions, paiements, logos) ;
   - `subscription-contract.builder.ts` contient les règles métier (fonctions pures, testées) ;
   - `subscription-contract-pdf.renderer.ts` met en page le PDF ;
+  - `subscription-contract-html.ts` convertit la description HTML du catalogue (saisie avec TinyMCE) en paragraphes pdfmake avec `htmlparser2` : paragraphes, retours à la ligne, gras/italique/souligné/barré, couleurs, liens, titres, listes, alignement et retrait à gauche ; les autres balises sont rendues en texte, `script`/`style` sont ignorées ;
   - `subscription-contract.labels.ts` centralise les libellés.
 
 Règles de calcul :
