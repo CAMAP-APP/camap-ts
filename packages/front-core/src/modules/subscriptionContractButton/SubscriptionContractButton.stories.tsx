@@ -6,6 +6,15 @@ import SubscriptionContractButton, { SubscriptionContractButtonProps } from './S
 
 export const Default = withApollo((props: SubscriptionContractButtonProps) => <SubscriptionContractButton {...props} />);
 
+/** As mounted in the "Gérer" dropdown of the subscriptions list (camap-hx) */
+export const Link = withApollo((props: SubscriptionContractButtonProps) => (
+  <ul className="dropdown-menu" style={{ display: 'block', position: 'static' }}>
+    <li>
+      <SubscriptionContractButton {...props} variant="link" />
+    </li>
+  </ul>
+));
+
 export default {
   title: 'modules/SubscriptionContractButton',
   component: SubscriptionContractButton,
