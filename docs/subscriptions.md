@@ -58,7 +58,7 @@ Le flag `InvertSharedOrder` permet d'inverser l'alternance si besoin.
 Le contrat papier d'une souscription (à imprimer et signer) est généré par **api-core** avec [pdfmake](http://pdfmake.org) :
 
 - query GraphQL `subscriptionContract(subscriptionId: Int!)` qui renvoie `{ fileName, contentBase64 }` (`GqlAuthGuard`). Le PDF passe par GraphQL plutôt que par une route REST : le front appelle `/graphql` en relatif, relayé vers api-core par l'Apache de camap-hx (`apache/camap-static.conf`), ce qui évite toute configuration CORS / cookie / proxy supplémentaire ;
-- activé catalogue par catalogue par l'option « Activer la génération de contrat PDF » (flag Haxe `CatalogFlags.ContractPdfEnabled`, index 6, case à cocher dans les options du formulaire de catalogue, décochée par défaut, copiée lors de la duplication) : sans cette option, le bouton n'est pas affiché et la query renvoie une erreur 403 ;
+- activé catalogue par catalogue par l'option « Activer la génération de contrat PDF » (flag Haxe `CatalogFlags.ContractPdfEnabled`, index 6, case à cocher dans les options du formulaire de catalogue : cochée par défaut à la création d'un catalogue (constructeur `db.Catalog`), inchangée sur les catalogues existants, reprise du catalogue d'origine lors d'une duplication) : sans cette option, le bouton n'est pas affiché et la query renvoie une erreur 403 ;
 - accessible au titulaire de la souscription (`userId` ou `userId2`) et aux personnes pouvant gérer le catalogue (`UserGroupsService.canManageCatalog`) ;
 - code dans `packages/api-core/src/groups/subscription-contract/` :
   - `subscription-contract.resolver.ts` expose la query et contrôle l'accès ;
