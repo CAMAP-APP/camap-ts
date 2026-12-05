@@ -52,3 +52,42 @@ Il est possible de gérer une alternance de paniers dans les contrats classiques
 Dans ce cas, le user et user2 de la souscription sont répercutés dans le user et user2 du `UserOrder`. C'est ensuite la fonction `getWhosTurn()` qui dit quel user peut récupérer la commande en fonction de la distribution.
 
 Le flag `InvertSharedOrder` permet d'inverser l'alternance si besoin.
+
+### Contrat PDF (mantis #332)
+
+Le contrat papier d'une souscription (à imprimer et signer) est généré par **api-core** avec [pdfmake](http://pdfmake.org) :
+
+- query GraphQL `subscriptionContract(subscriptionId: Int!)` qui renvoie `{ fileName, contentBase64 }` (`GqlAuthGuard`). Le PDF passe par GraphQL plutôt que par une route REST : le front appelle `/graphql` en relatif, relayé vers api-core par l'Apache de camap-hx (`apache/camap-static.conf`), ce qui évite toute configuration CORS / cookie / proxy supplémentaire ;
+- activé catalogue par catalogue par l'option « Activer la génération de contrat PDF » (flag Haxe `CatalogFlags.ContractPdfEnabled`, index 6, case à cocher dans les options du formulaire de catalogue, décochée par défaut, copiée lors de la duplication) : sans cette option, le bouton n'est pas affiché et la query renvoie une erreur 403 ;
+- accessible au titulaire de la souscription (`userId` ou `userId2`) et aux personnes pouvant gérer le catalogue (`UserGroupsService.canManageCatalog`) ;
+- code dans `packages/api-core/src/groups/subscription-contract/` :
+  - `subscription-contract.resolver.ts` expose la query et contrôle l'accès ;
+  - `subscription-contract.service.ts` charge les données (souscription, catalogue, producteur, coordinateur, distributions, paiements, logos) ;
+  - `subscription-contract.builder.ts` contient les règles métier (fonctions pures, testées) ;
+  - `subscription-contract-pdf.renderer.ts` met en page le PDF ;
+  - `subscription-contract-html.ts` convertit la description HTML du catalogue (saisie avec TinyMCE) en paragraphes pdfmake avec `htmlparser2` : paragraphes, retours à la ligne, gras/italique/souligné/barré, couleurs, liens, titres, listes, alignement et retrait à gauche ; les autres balises sont rendues en texte, `script`/`style` sont ignorées ;
+  - `subscription-contract.labels.ts` centralise les libellés.
+
+Le document dépend de l'engagement du catalogue (`getContractKind`, mêmes règles que `Catalog.hasConstraints()` en Haxe) :
+
+| Type | Condition | Titre | Total |
+|---|---|---|---|
+| `classic` | contrat AMAP classique | Contrat d'engagement | « Total du contrat » (total réel des commandes) |
+| `variableDistribution` | variable, minimum par distribution > 0 | Contrat d'engagement | « Acompte » (commande par défaut × distributions effectives), régularisation en fin de contrat |
+| `variableCatalog` | variable, minimum uniquement sur la durée du contrat | Contrat d'engagement | « Acompte » (commande par défaut) ou « Acompte (total commandé) » (commandes enregistrées) |
+| `orderForm` | variable sans aucun minimum (0 € / 0 €) | **Bon de commande** | « Total commandé » ; pas de bloc Engagement, fichier `bon-de-commande-….pdf` |
+
+Règles de calcul :
+
+- seuls les produits souscrits (`Subscription.defaultOrders`, quantité > 0) apparaissent, au prix actuel du produit ;
+- la période (en-tête et engagement) va de la première à la dernière distribution **de la souscription** : quand le catalogue a déjà commencé, elle débute à la prochaine distribution ; un bon de commande d'une seule distribution affiche « Le <date> » ;
+- **contrat variable avec commande par défaut** : le total est estimé (total par distribution × distributions effectives) ; les minimums de commande sont rappelés, le minimum sur la durée du contrat étant calculé au prorata comme en Haxe (`floor`) et signalé comme tel quand la souscription ne couvre pas toutes les distributions du catalogue ;
+- **contrat variable sans commande par défaut et bon de commande** : le PDF liste les commandes enregistrées (`UserOrder`) à la date d'édition, cumulées par produit et par prix (les commandes annulées sont ignorées), avec le total réel des commandes ;
+- les parties sont le·la souscripteur·trice (à gauche) et le·la producteur·rice (à droite) ; le·la coordinateur·rice est affiché·e entre les deux, en retrait ;
+- le règlement n'affiche pas les moyens de paiement (propres à chaque producteur) ; les chèques sont à l'ordre du producteur (`Vendor.name`) ;
+- signatures : pas de « Lu et approuvé » (sans valeur s'il n'est pas manuscrit) ; côté producteur, « Fait à » est pré-rempli avec sa commune et la date de début de l'engagement ;
+- les absences (`absentDistribIds`, tronquées à `absentDistribsMaxNb`) sont barrées dans le calendrier et déduites des distributions effectives ;
+- l'e-mail et le téléphone du producteur respectent `Vendor.showEmail` / `Vendor.showPhone` ;
+- la date de souscription n'étant pas stockée, le contrat affiche la période d'engagement et sa date d'édition.
+
+Côté front, le neo-module `subscriptionContractButton` (prop `subscriptionId`, requête dans `subscriptionContractButton.gql`) appelle la query puis enregistre le fichier (`lib/downloadBase64File.ts`). Il est utilisé dans le module `csaCatalog`, dans la page « Mes contrats » (macro `subscription`) et sur la fiche d'édition d'une souscription (`contractadmin/subscriptionadmin/editsubscription.mtt`).
