@@ -68,12 +68,24 @@ Le contrat papier d'une souscription (à imprimer et signer) est généré par *
   - `subscription-contract-html.ts` convertit la description HTML du catalogue (saisie avec TinyMCE) en paragraphes pdfmake avec `htmlparser2` : paragraphes, retours à la ligne, gras/italique/souligné/barré, couleurs, liens, titres, listes, alignement et retrait à gauche ; les autres balises sont rendues en texte, `script`/`style` sont ignorées ;
   - `subscription-contract.labels.ts` centralise les libellés.
 
+Le document dépend de l'engagement du catalogue (`getContractKind`, mêmes règles que `Catalog.hasConstraints()` en Haxe) :
+
+| Type | Condition | Titre | Total |
+|---|---|---|---|
+| `classic` | contrat AMAP classique | Contrat d'engagement | « Total du contrat » (total réel des commandes) |
+| `variableDistribution` | variable, minimum par distribution > 0 | Contrat d'engagement | « Acompte » (commande par défaut × distributions effectives), régularisation en fin de contrat |
+| `variableCatalog` | variable, minimum uniquement sur la durée du contrat | Contrat d'engagement | « Acompte » (commande par défaut) ou « Acompte (total commandé) » (commandes enregistrées) |
+| `orderForm` | variable sans aucun minimum (0 € / 0 €) | **Bon de commande** | « Total commandé » ; pas de bloc Engagement, fichier `bon-de-commande-….pdf` |
+
 Règles de calcul :
 
 - seuls les produits souscrits (`Subscription.defaultOrders`, quantité > 0) apparaissent, au prix actuel du produit ;
-- **contrat classique** : le total est le total réel des commandes de la souscription ;
-- **contrat variable** : les quantités sont celles de la commande par défaut et le total est **estimé** (total par distribution × distributions effectives) ; les minimums de commande sont rappelés, le minimum sur le contrat étant calculé au prorata comme en Haxe (`floor`) ;
-- **contrat variable sans commande par défaut** (possible quand le catalogue n'impose pas de minimum par distribution) : le PDF liste les commandes enregistrées (`UserOrder`) à la date d'édition, cumulées par produit et par prix (les commandes annulées sont ignorées), avec le total réel des commandes et une note précisant que d'autres commandes pourront s'ajouter ;
+- la période (en-tête et engagement) va de la première à la dernière distribution **de la souscription** : quand le catalogue a déjà commencé, elle débute à la prochaine distribution ; un bon de commande d'une seule distribution affiche « Le <date> » ;
+- **contrat variable avec commande par défaut** : le total est estimé (total par distribution × distributions effectives) ; les minimums de commande sont rappelés, le minimum sur la durée du contrat étant calculé au prorata comme en Haxe (`floor`) et signalé comme tel quand la souscription ne couvre pas toutes les distributions du catalogue ;
+- **contrat variable sans commande par défaut et bon de commande** : le PDF liste les commandes enregistrées (`UserOrder`) à la date d'édition, cumulées par produit et par prix (les commandes annulées sont ignorées), avec le total réel des commandes ;
+- les parties sont le·la souscripteur·trice (à gauche) et le·la producteur·rice (à droite) ; le·la coordinateur·rice est affiché·e entre les deux, en retrait ;
+- le règlement n'affiche pas les moyens de paiement (propres à chaque producteur) ; les chèques sont à l'ordre du producteur (`Vendor.name`) ;
+- signatures : pas de « Lu et approuvé » (sans valeur s'il n'est pas manuscrit) ; côté producteur, « Fait à » est pré-rempli avec sa commune et la date de début de l'engagement ;
 - les absences (`absentDistribIds`, tronquées à `absentDistribsMaxNb`) sont barrées dans le calendrier et déduites des distributions effectives ;
 - l'e-mail et le téléphone du producteur respectent `Vendor.showEmail` / `Vendor.showPhone` ;
 - la date de souscription n'étant pas stockée, le contrat affiche la période d'engagement et sa date d'édition.

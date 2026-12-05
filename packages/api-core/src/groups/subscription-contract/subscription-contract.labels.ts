@@ -1,5 +1,4 @@
 import { PaymentTypeId } from '../../payments/interfaces';
-import { CatalogType } from '../../vendors/catalog.interface';
 
 /**
  * French labels of the subscription contract PDF.
@@ -7,8 +6,10 @@ import { CatalogType } from '../../vendors/catalog.interface';
  */
 export const CONTRACT_LABELS = {
   title: "Contrat d'engagement",
+  orderFormTitle: 'Bon de commande',
   seasonFromTo: (from: string, to: string): string => `Du ${from} au ${to}`,
-  member: 'Amapien(ne)',
+  singleDistribution: (date: string): string => `Le ${date}`,
+  member: 'Souscripteur·trice',
   alternateWith: 'en alternance avec',
   vendor: 'Producteur·rice',
   coordinator: 'Coordinateur·rice',
@@ -17,11 +18,12 @@ export const CONTRACT_LABELS = {
   engagement: 'Engagement',
   engagementPeriod: "Période d'engagement",
   periodFromTo: (from: string, to: string): string => `du ${from} au ${to}`,
-  distributionsNb: 'Distributions sur la période',
-  absencesNb: 'Absences',
-  effectiveDistributionsNb: 'Distributions effectives',
+  distributionsNb: 'Nb de distributions sur la période',
+  absencesNb: "Nb d'absences modifiables",
+  effectiveDistributionsNb: 'Nb de distributions effectives',
   distribMinOrdersTotal: 'Minimum par distribution',
-  catalogMinOrdersTotal: 'Minimum sur le contrat',
+  catalogMinOrdersTotal: 'Minimum sur la durée du contrat',
+  proratedMinimum: 'au prorata des distributions restantes',
   editionDate: 'Contrat édité le',
   products: 'Produits souscrits',
   product: 'Produit',
@@ -32,42 +34,42 @@ export const CONTRACT_LABELS = {
   totalPerDistribution: 'Total par distribution',
   timesEffectiveDistributions: (nb: number): string => `× ${nb} distribution${nb > 1 ? 's' : ''} effective${nb > 1 ? 's' : ''}`,
   contractTotal: 'Total du contrat',
-  contractTotalEstimated: 'Total du contrat (estimé)',
+  deposit: 'Acompte',
+  depositOrdered: 'Acompte (total commandé)',
   variableContractNote:
-    "Contrat variable : les quantités indiquées correspondent à la commande par défaut enregistrée dans CAMAP. Les commandes réelles peuvent varier d'une distribution à l'autre dans le respect des minimums ci-dessus.",
+    "Contrat variable : les quantités indiquées correspondent à la commande par défaut enregistrée dans CAMAP. Les commandes réelles peuvent varier d'une distribution à l'autre dans le respect des minimums ci-dessus. Une régularisation est à prévoir en fin de contrat.",
   noProducts: 'Aucun produit souscrit.',
   orderedProducts: (date: string): string => `Produits commandés au ${date}`,
   totalQuantity: 'Qté totale',
   orderedTotal: 'Total commandé',
-  noDefaultOrderNote: (date: string, catalogMin: string | null): string =>
+  noDefaultOrderNote: (date: string, catalogMin: string | null, isProrated: boolean): string =>
     "Contrat variable sans commande par défaut : les quantités indiquées sont celles des commandes enregistrées dans CAMAP " +
     `au ${date}. D'autres commandes pourront s'ajouter` +
-    (catalogMin ? ` dans le respect du minimum sur le contrat (${catalogMin}).` : '.'),
+    (catalogMin
+      ? ` dans le respect du minimum sur la durée du contrat (${catalogMin}${isProrated ? ', montant au prorata des distributions restantes' : ''}).`
+      : '.') +
+    ' Une régularisation est à prévoir en fin de contrat.',
+  orderFormNote: (date: string): string =>
+    `Les quantités indiquées sont celles des commandes enregistrées dans CAMAP au ${date}.`,
   calendar: 'Calendrier des distributions',
   absenceLegend: '= absence déclarée',
   settlement: 'Règlement',
   alreadyPaid: 'Déjà versé',
   remaining: 'Reste à régler',
-  allowedPaymentTypes: 'Moyens de paiement acceptés :',
   checkOrder: "Chèques à l'ordre de :",
   paymentDate: 'Date',
   paymentType: 'Moyen',
   paymentAmount: 'Montant',
   noPayment: 'Aucun paiement enregistré.',
   paymentsRecordedOn: (date: string): string => `Paiements enregistrés dans CAMAP au ${date}.`,
-  madeAt: 'Fait à ........................................ le ....................',
-  readAndApproved: 'Lu et approuvé',
+  madeAt: (place: string | null, date: string | null): string =>
+    `Fait à ${place ?? '........................................'} le ${date ?? '....................'}`,
   footerLeft: (subscriptionId: number, catalogName: string): string =>
     `Souscription n° ${subscriptionId} – ${catalogName}`,
   footerRight: (editionDate: string, page: number, pageCount: number): string =>
     `Généré par CAMAP le ${editionDate} · reflet de la souscription enregistrée · page ${page}/${pageCount}`,
   piece: 'pièce',
   pieces: 'pièces',
-};
-
-export const CATALOG_TYPE_LABELS: Record<CatalogType, string> = {
-  [CatalogType.TYPE_CONSTORDERS]: 'Contrat classique',
-  [CatalogType.TYPE_VARORDER]: 'Contrat variable',
 };
 
 export const PAYMENT_TYPE_LABELS: Record<PaymentTypeId, string> = {

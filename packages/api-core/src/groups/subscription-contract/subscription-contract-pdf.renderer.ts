@@ -1,9 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { Column, Content, TableCell, TDocumentDefinitions, TFontDictionary } from 'pdfmake/interfaces';
-import { CatalogType } from '../../vendors/catalog.interface';
 import { htmlToPdfContent } from './subscription-contract-html';
-import { ContractParty, ContractTotals, SubscriptionContractData } from './subscription-contract.interface';
-import { CATALOG_TYPE_LABELS, CONTRACT_LABELS, PAYMENT_TYPE_LABELS } from './subscription-contract.labels';
+import { ContractParty, SubscriptionContractData } from './subscription-contract.interface';
+import { CONTRACT_LABELS, PAYMENT_TYPE_LABELS } from './subscription-contract.labels';
 import PdfPrinter = require('pdfmake');
 import vfsFonts = require('pdfmake/build/vfs_fonts');
 
@@ -64,20 +63,14 @@ const block = (title: string, content: Content[], unbreakable = true): Content =
   margin: [0, 0, 0, 5],
 });
 
-const checkbox = (label: string): Content => ({
-  columns: [
-    { width: 10, canvas: [{ type: 'rect', x: 0, y: 1.5, w: 7, h: 7, lineWidth: 0.7 }] },
-    { width: 'auto', text: label },
-  ],
-  columnGap: 0,
-});
+type KeyValueRow = [string, string | Content, boolean?];
 
-const keyValueTable = (rows: [string, string, boolean?][]): Content => ({
+const keyValueTable = (rows: KeyValueRow[]): Content => ({
   table: {
     widths: ['auto', '*'],
-    body: rows.map(([key, value, bold]) => [
-      { text: key, color: MUTED_COLOR },
-      { text: value, bold: !!bold },
+    body: rows.map(([key, value, bold]): TableCell[] => [
+      { text: key, color: MUTED_COLOR, noWrap: true },
+      typeof value === 'string' ? { text: value, bold: !!bold } : value,
     ]),
   },
   layout: {
@@ -96,14 +89,20 @@ const partyLines = (party: ContractParty): Content[] => [
   ...(party.phone ? [{ text: party.phone }] : []),
 ];
 
+const documentTitle = (data: SubscriptionContractData): string =>
+  data.kind === 'orderForm' ? CONTRACT_LABELS.orderFormTitle : CONTRACT_LABELS.title;
+
 const buildHeader = (data: SubscriptionContractData): Content[] => {
   const logo = (dataUrl: string | null): Content =>
     dataUrl ? { image: dataUrl, fit: [LOGO_SIZE, LOGO_SIZE], width: LOGO_SIZE } : { text: '', width: LOGO_SIZE };
   const { catalog } = data;
-  const season =
-    catalog.firstDistributionDate && catalog.lastDistributionDate
-      ? CONTRACT_LABELS.seasonFromTo(catalog.firstDistributionDate, catalog.lastDistributionDate)
-      : '';
+  let season = '';
+  if (catalog.firstDistributionDate && catalog.lastDistributionDate) {
+    season =
+      catalog.firstDistributionDate === catalog.lastDistributionDate
+        ? CONTRACT_LABELS.singleDistribution(catalog.firstDistributionDate)
+        : CONTRACT_LABELS.seasonFromTo(catalog.firstDistributionDate, catalog.lastDistributionDate);
+  }
   return [
     {
       columns: [
@@ -113,10 +112,9 @@ const buildHeader = (data: SubscriptionContractData): Content[] => {
           alignment: 'center',
           stack: [
             { text: data.groupName, bold: true, fontSize: 11 },
-            { text: CONTRACT_LABELS.title, bold: true, fontSize: 13.5, margin: [0, 2, 0, 0] },
+            { text: documentTitle(data), bold: true, fontSize: 13.5, margin: [0, 2, 0, 0] },
             { text: catalog.name, bold: true, fontSize: 13.5, color: ACCENT_COLOR },
             { text: season, margin: [0, 2, 0, 0] },
-            { text: CATALOG_TYPE_LABELS[catalog.type], color: ACCENT_COLOR, fontSize: 8, margin: [0, 2, 0, 0] },
           ],
         },
         logo(data.vendorLogo),
@@ -129,6 +127,17 @@ const buildHeader = (data: SubscriptionContractData): Content[] => {
     },
   ];
 };
+
+const coordinatorBlock = (coordinator: ContractParty): Content => ({
+  stack: [
+    { text: CONTRACT_LABELS.coordinator.toUpperCase(), bold: true, fontSize: 8, color: MUTED_COLOR, margin: [0, 0, 0, 3] },
+    ...partyLines(coordinator),
+  ],
+  italics: true,
+  color: MUTED_COLOR,
+  alignment: 'center',
+  margin: [0, 5, 0, 0],
+});
 
 const buildParties = (data: SubscriptionContractData): Content => {
   const [member, ...otherMembers] = data.members;
@@ -149,35 +158,53 @@ const buildParties = (data: SubscriptionContractData): Content => {
       : []),
   ];
 
-  const columns: Column[] = [
-    { width: '*', stack: [block(CONTRACT_LABELS.member, memberContent)] },
-    { width: '*', stack: [block(CONTRACT_LABELS.vendor, vendorContent)] },
-  ];
+  // the contract binds the subscriber and the vendor: the coordinator stands in between, in a lighter style
+  const columns: Column[] = [{ width: '*', stack: [block(CONTRACT_LABELS.member, memberContent)] }];
   if (data.coordinator) {
-    columns.push({ width: '*', stack: [block(CONTRACT_LABELS.coordinator, partyLines(data.coordinator))] });
+    columns.push({
+      width: '*',
+      stack: [coordinatorBlock(data.coordinator)],
+    });
   }
+  columns.push({ width: '*', stack: [block(CONTRACT_LABELS.vendor, vendorContent)] });
   return { columns, columnGap: 6 };
 };
 
 const buildEngagement = (data: SubscriptionContractData): Content => {
   const { engagement } = data;
-  const leftRows: [string, string, boolean?][] = [
+  const leftRows: KeyValueRow[] = [
     [CONTRACT_LABELS.engagementPeriod, CONTRACT_LABELS.periodFromTo(engagement.startDate, engagement.endDate)],
     [CONTRACT_LABELS.distributionsNb, `${engagement.distributionsNb}`],
     [CONTRACT_LABELS.absencesNb, `${engagement.absencesNb}`],
     [CONTRACT_LABELS.effectiveDistributionsNb, `${engagement.effectiveDistributionsNb}`, true],
   ];
-  const rightRows: [string, string, boolean?][] = [];
+  const rightRows: KeyValueRow[] = [];
   if (engagement.distribMinOrdersTotal !== null) {
     rightRows.push([CONTRACT_LABELS.distribMinOrdersTotal, formatPrice(engagement.distribMinOrdersTotal)]);
   }
   if (engagement.catalogMinOrdersTotal !== null) {
-    rightRows.push([CONTRACT_LABELS.catalogMinOrdersTotal, formatPrice(engagement.catalogMinOrdersTotal)]);
+    rightRows.push([
+      CONTRACT_LABELS.catalogMinOrdersTotal,
+      {
+        text: [
+          formatPrice(engagement.catalogMinOrdersTotal),
+          ...(engagement.catalogMinOrdersTotalIsProrated
+            ? [{ text: `\n${CONTRACT_LABELS.proratedMinimum}`, fontSize: 7.5, color: MUTED_COLOR, italics: true }]
+            : []),
+        ],
+      },
+    ]);
   }
   rightRows.push([CONTRACT_LABELS.editionDate, data.editionDate]);
 
   return block(CONTRACT_LABELS.engagement, [
-    { columns: [keyValueTable(leftRows), keyValueTable(rightRows)], columnGap: 12 },
+    {
+      columns: [
+        { width: '*', stack: [keyValueTable(leftRows)] },
+        { width: 'auto', stack: [keyValueTable(rightRows)] },
+      ],
+      columnGap: 16,
+    },
   ]);
 };
 
@@ -191,24 +218,32 @@ const noteBox = (text: string): Content => ({
   margin: [0, 5, 0, 0],
 });
 
-const contractTotalLabel = (totals: ContractTotals): string => {
-  if (totals.productsSource === 'orders') return CONTRACT_LABELS.orderedTotal;
-  return totals.isEstimated ? CONTRACT_LABELS.contractTotalEstimated : CONTRACT_LABELS.contractTotal;
+const contractTotalLabel = (data: SubscriptionContractData): string => {
+  if (data.kind === 'classic') return CONTRACT_LABELS.contractTotal;
+  if (data.kind === 'orderForm') return CONTRACT_LABELS.orderedTotal;
+  return data.totals.productsSource === 'orders' ? CONTRACT_LABELS.depositOrdered : CONTRACT_LABELS.deposit;
+};
+
+const productsNote = (data: SubscriptionContractData): string | null => {
+  const { engagement } = data;
+  if (data.kind === 'classic') return null;
+  if (data.kind === 'orderForm') return CONTRACT_LABELS.orderFormNote(data.editionDate);
+  if (data.totals.productsSource === 'defaultOrder') return CONTRACT_LABELS.variableContractNote;
+  return CONTRACT_LABELS.noDefaultOrderNote(
+    data.editionDate,
+    engagement.catalogMinOrdersTotal !== null ? formatPrice(engagement.catalogMinOrdersTotal) : null,
+    engagement.catalogMinOrdersTotalIsProrated,
+  );
 };
 
 const buildProducts = (data: SubscriptionContractData): Content => {
   const { products, totals, engagement } = data;
   const fromOrders = totals.productsSource === 'orders';
   const title = fromOrders ? CONTRACT_LABELS.orderedProducts(data.editionDate) : CONTRACT_LABELS.products;
-  const note = fromOrders
-    ? CONTRACT_LABELS.noDefaultOrderNote(
-        data.editionDate,
-        engagement.catalogMinOrdersTotal !== null ? formatPrice(engagement.catalogMinOrdersTotal) : null,
-      )
-    : CONTRACT_LABELS.variableContractNote;
+  const note = productsNote(data);
   if (products.length === 0) {
     const empty: Content[] = [{ text: CONTRACT_LABELS.noProducts, italics: true }];
-    if (fromOrders) empty.push(noteBox(note));
+    if (note && fromOrders) empty.push(noteBox(note));
     return block(title, empty);
   }
 
@@ -227,7 +262,7 @@ const buildProducts = (data: SubscriptionContractData): Content => {
     { text: value, alignment: 'right', bold: true, fontSize },
   ];
 
-  const isVariable = data.catalog.type === CatalogType.TYPE_VARORDER;
+  const isVariable = data.kind !== 'classic';
   const body: TableCell[][] = [
     [
       headerCell(CONTRACT_LABELS.product),
@@ -250,7 +285,7 @@ const buildProducts = (data: SubscriptionContractData): Content => {
   if (isVariable && !fromOrders) {
     body.push(footerRow(CONTRACT_LABELS.timesEffectiveDistributions(engagement.effectiveDistributionsNb), ''));
   }
-  body.push(footerRow(contractTotalLabel(totals), formatPrice(totals.contractTotal), 10.5));
+  body.push(footerRow(contractTotalLabel(data), formatPrice(totals.contractTotal), 10.5));
 
   const lastRowIndex = body.length;
   const content: Content[] = [
@@ -266,7 +301,7 @@ const buildProducts = (data: SubscriptionContractData): Content => {
       },
     },
   ];
-  if (isVariable) {
+  if (note) {
     content.push(noteBox(note));
   }
   return block(title, content, false);
@@ -324,8 +359,8 @@ const buildCalendar = (data: SubscriptionContractData): Content => {
 };
 
 const buildSettlement = (data: SubscriptionContractData): Content => {
-  const { settlement, totals } = data;
-  const totalLabel = contractTotalLabel(totals);
+  const { settlement } = data;
+  const totalLabel = contractTotalLabel(data);
 
   const left: Content[] = [
     {
@@ -343,20 +378,12 @@ const buildSettlement = (data: SubscriptionContractData): Content => {
       layout: 'noBorders',
     },
   ];
-  if (settlement.allowedPaymentTypes.length > 0) {
-    left.push({ text: CONTRACT_LABELS.allowedPaymentTypes, margin: [0, 4, 0, 1] });
-    left.push({
-      columns: settlement.allowedPaymentTypes.map((type) => ({ width: 'auto', stack: [checkbox(PAYMENT_TYPE_LABELS[type])] })),
-      columnGap: 10,
-    });
-  }
-  if (settlement.checkOrder) {
-    left.push({
-      text: [CONTRACT_LABELS.checkOrder, ' ', { text: settlement.checkOrder, bold: true }],
-      fontSize: 8,
-      margin: [0, 3, 0, 0],
-    });
-  }
+  // payment means depend on each vendor: only the check payee is given
+  left.push({
+    text: [CONTRACT_LABELS.checkOrder, ' ', { text: settlement.checkOrder, bold: true }],
+    fontSize: 8,
+    margin: [0, 4, 0, 0],
+  });
 
   const right: Content[] =
     settlement.payments.length === 0
@@ -394,25 +421,27 @@ const buildSettlement = (data: SubscriptionContractData): Content => {
   return block(CONTRACT_LABELS.settlement, [{ columns: [{ width: '*', stack: left }, { width: '*', stack: right }], columnGap: 14 }]);
 };
 
-const buildSignatures = (): Content => {
-  const signatureCell = (title: string, withApproval: boolean): TableCell => {
-    const approval: Content[] = withApproval
-      ? [{ stack: [checkbox(CONTRACT_LABELS.readAndApproved)], italics: true, margin: [0, 4, 0, 0] }]
-      : [];
-    const cell: Content = {
-      stack: [
-        { text: title.toUpperCase(), bold: true },
-        { text: CONTRACT_LABELS.madeAt, fontSize: 8, margin: [0, 3, 0, 0] },
-        ...approval,
-      ],
-      margin: [0, 0, 0, 42],
-    };
-    return cell;
-  };
+/**
+ * "Lu et approuvé" is not printed: it only has a legal value when handwritten.
+ * The vendor proposes the contract: its place and date are prefilled (vendor city, start of the engagement).
+ */
+const buildSignatures = (data: SubscriptionContractData): Content => {
+  const signatureCell = (title: string, madeAt: string): TableCell => ({
+    stack: [
+      { text: title.toUpperCase(), bold: true },
+      { text: madeAt, fontSize: 8, margin: [0, 3, 0, 0] },
+    ],
+    margin: [0, 0, 0, 48],
+  });
   return {
     table: {
       widths: ['*', '*'],
-      body: [[signatureCell(CONTRACT_LABELS.member, true), signatureCell(CONTRACT_LABELS.vendor, false)]],
+      body: [
+        [
+          signatureCell(CONTRACT_LABELS.member, CONTRACT_LABELS.madeAt(null, null)),
+          signatureCell(CONTRACT_LABELS.vendor, CONTRACT_LABELS.madeAt(data.vendor.city, data.engagement.startDate)),
+        ],
+      ],
       dontBreakRows: true,
     },
     layout: {
@@ -435,13 +464,15 @@ export const buildContractDocDefinition = (data: SubscriptionContractData): TDoc
   if (description.length) {
     content.push(block(CONTRACT_LABELS.description, description, false));
   }
-  content.push(buildEngagement(data), buildProducts(data), buildCalendar(data), buildSettlement(data), buildSignatures());
+  // an order form has no engagement
+  if (data.kind !== 'orderForm') content.push(buildEngagement(data));
+  content.push(buildProducts(data), buildCalendar(data), buildSettlement(data), buildSignatures(data));
 
   return {
     pageSize: 'A4',
     pageMargins: [PAGE_MARGIN_X, 24, PAGE_MARGIN_X, 32],
     info: {
-      title: `${CONTRACT_LABELS.title} – ${data.catalog.name}`,
+      title: `${documentTitle(data)} – ${data.catalog.name}`,
       creator: 'CAMAP',
     },
     defaultStyle: { font: 'Roboto', fontSize: 8.8, lineHeight: 1.08 },

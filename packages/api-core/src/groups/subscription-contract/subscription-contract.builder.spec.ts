@@ -3,6 +3,7 @@ import { CatalogType } from '../../vendors/catalog.interface';
 import {
   buildSubscriptionContractData,
   formatPackaging,
+  getContractKind,
   parseAbsentDistribIds,
   parseDefaultOrders,
   SubscriptionContractInput,
@@ -50,8 +51,6 @@ const buildInput = (overrides: Partial<SubscriptionContractInput> = {}): Subscri
   },
   group: {
     name: 'AMAP des Bords de Loire',
-    allowedPaymentsType: [PaymentTypeId.check, PaymentTypeId.moneypot, PaymentTypeId.transfer, PaymentTypeId.onthespot],
-    checkOrder: 'GAEC de la Chèvrerie',
   },
   members: [
     {
@@ -129,7 +128,37 @@ describe('subscription contract builder', () => {
     });
   });
 
+  describe('getContractKind', () => {
+    it.each([
+      [CatalogType.TYPE_CONSTORDERS, 0, 0, 'classic'],
+      [CatalogType.TYPE_VARORDER, 10, 0, 'variableDistribution'],
+      [CatalogType.TYPE_VARORDER, 10, 100, 'variableDistribution'],
+      [CatalogType.TYPE_VARORDER, 0, 100, 'variableCatalog'],
+      [CatalogType.TYPE_VARORDER, 0, 0, 'orderForm'],
+    ])('type %s, minimums %s / %s -> %s', (type, distribMinOrdersTotal, catalogMinOrdersTotal, kind) => {
+      expect(getContractKind({ type, distribMinOrdersTotal, catalogMinOrdersTotal })).toBe(kind);
+    });
+  });
+
   describe('buildSubscriptionContractData', () => {
+    it('lists the recorded orders of an order form, even with a default order', () => {
+      const input = buildInput({ orders: [{ productId: 1, quantity: 3, productPrice: 2.2 }], realOrdersTotal: 6.6 });
+      input.catalog.distribMinOrdersTotal = 0;
+      input.catalog.catalogMinOrdersTotal = 0;
+
+      const data = buildSubscriptionContractData(input);
+
+      expect(data.kind).toBe('orderForm');
+      expect(data.products).toEqual([
+        { name: 'Crottin frais', packaging: '1 pièce', unitPrice: 2.2, quantity: 3, subTotal: 6.6 },
+      ]);
+      expect(data.totals).toMatchObject({ productsSource: 'orders', contractTotal: 6.6 });
+    });
+
+    it('gives the vendor city for the prefilled signature', () => {
+      expect(buildSubscriptionContractData(buildInput()).vendor.city).toBe('Exempleville');
+    });
+
     it('keeps only subscribed products and estimates the total of a variable contract', () => {
       const data = buildSubscriptionContractData(buildInput());
 
@@ -211,7 +240,26 @@ describe('subscription contract builder', () => {
     it('floors the prorated catalog minimum like camap-hx', () => {
       const input = buildInput({ subscriptionDistributions: DISTRIBUTIONS.slice(0, 3) });
 
-      expect(buildSubscriptionContractData(input).engagement.catalogMinOrdersTotal).toBe(75);
+      const { engagement } = buildSubscriptionContractData(input);
+
+      expect(engagement.catalogMinOrdersTotal).toBe(75);
+      expect(engagement.catalogMinOrdersTotalIsProrated).toBe(true);
+    });
+
+    it('does not flag the catalog minimum as prorated for a full season', () => {
+      expect(buildSubscriptionContractData(buildInput()).engagement.catalogMinOrdersTotalIsProrated).toBe(false);
+    });
+
+    it('starts the engagement at the first distribution of the subscription', () => {
+      const input = buildInput({ subscriptionDistributions: DISTRIBUTIONS.slice(1) });
+      input.subscription.startDate = new Date(2026, 8, 5);
+
+      const data = buildSubscriptionContractData(input);
+
+      expect(data.engagement.startDate).toBe('17/09/2026');
+      expect(data.engagement.endDate).toBe('15/10/2026');
+      expect(data.catalog.firstDistributionDate).toBe('jeudi 17 septembre 2026');
+      expect(data.catalog.lastDistributionDate).toBe('jeudi 15 octobre 2026');
     });
 
     it('describes the common place and schedule of the distributions', () => {
@@ -242,7 +290,7 @@ describe('subscription contract builder', () => {
       });
     });
 
-    it('computes the settlement and filters the payment types', () => {
+    it('computes the settlement, checks being made out to the vendor', () => {
       const data = buildSubscriptionContractData(
         buildInput({
           payments: [
@@ -256,7 +304,6 @@ describe('subscription contract builder', () => {
         contractTotal: 36.8,
         paidTotal: 30,
         remaining: 6.8,
-        allowedPaymentTypes: [PaymentTypeId.check, PaymentTypeId.transfer],
         checkOrder: 'GAEC de la Chèvrerie',
       });
       expect(data.settlement.payments.map((payment) => payment.date)).toEqual(['28/08/2026', '01/10/2026']);

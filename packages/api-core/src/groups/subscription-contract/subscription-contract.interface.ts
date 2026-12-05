@@ -2,11 +2,21 @@ import { PaymentTypeId } from '../../payments/interfaces';
 import { CatalogType } from '../../vendors/catalog.interface';
 
 /**
+ * The 4 kinds of documents, depending on the catalog engagement:
+ * - classic: contrat AMAP classique
+ * - variableDistribution: contrat AMAP variable with a minimum per distribution
+ * - variableCatalog: contrat AMAP variable with a minimum over the contract duration only
+ * - orderForm: variable catalog without any engagement (0 € / 0 €), printed as a "bon de commande"
+ */
+export type ContractKind = 'classic' | 'variableDistribution' | 'variableCatalog' | 'orderForm';
+
+/**
  * Data needed to render the printable contract of a CSA subscription.
  * Every date is already formatted (dd/MM/yyyy) so the renderer has no timezone logic.
  */
 export interface SubscriptionContractData {
   subscriptionId: number;
+  kind: ContractKind;
   editionDate: string;
   groupName: string;
   groupLogo: string | null;
@@ -26,6 +36,7 @@ export interface ContractCatalog {
   name: string;
   type: CatalogType;
   description: string | null;
+  /** first / last distribution of the subscription, long format ("mercredi 16 décembre 2026") */
   firstDistributionDate: string | null;
   lastDistributionDate: string | null;
 }
@@ -40,6 +51,7 @@ export interface ContractParty {
 export interface ContractVendor extends ContractParty {
   companyName: string;
   companyNumber: string | null;
+  city: string | null;
 }
 
 export interface ContractEngagement {
@@ -50,6 +62,8 @@ export interface ContractEngagement {
   effectiveDistributionsNb: number;
   distribMinOrdersTotal: number | null;
   catalogMinOrdersTotal: number | null;
+  /** the catalog minimum was reduced because the subscription started after the first distribution */
+  catalogMinOrdersTotalIsProrated: boolean;
 }
 
 export interface ContractProductLine {
@@ -90,8 +104,8 @@ export interface ContractSettlement {
   paidTotal: number;
   remaining: number;
   payments: ContractPayment[];
-  allowedPaymentTypes: PaymentTypeId[];
-  checkOrder: string | null;
+  /** checks are made out to the vendor */
+  checkOrder: string;
 }
 
 export interface ContractPayment {

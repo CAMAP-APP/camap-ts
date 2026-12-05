@@ -120,8 +120,6 @@ export class SubscriptionContractService {
       },
       group: {
         name: group.name,
-        allowedPaymentsType: group.allowedPaymentsType,
-        checkOrder: group.checkOrder,
       },
       members: [member, member2]
         .filter((user): user is UserEntity => !!user)

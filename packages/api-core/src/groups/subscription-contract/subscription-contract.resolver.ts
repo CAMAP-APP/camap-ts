@@ -17,7 +17,8 @@ export const buildContractFileName = (data: SubscriptionContractData): string =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
-  return `contrat-${slug || data.subscriptionId}.pdf`;
+  const prefix = data.kind === 'orderForm' ? 'bon-de-commande' : 'contrat';
+  return `${prefix}-${slug || data.subscriptionId}.pdf`;
 };
 
 /**

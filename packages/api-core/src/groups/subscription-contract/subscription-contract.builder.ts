@@ -10,6 +10,7 @@ import {
   ContractDistributionDate,
   ContractDistributions,
   ContractEngagement,
+  ContractKind,
   ContractParty,
   ContractPayment,
   ContractProductLine,
@@ -106,8 +107,6 @@ export interface SubscriptionContractInput {
   };
   group: {
     name: string;
-    allowedPaymentsType: PaymentTypeId[] | null;
-    checkOrder: string | null;
   };
   members: ContractUserInput[];
   vendor: ContractVendorInput;
@@ -126,9 +125,6 @@ interface DefaultOrder {
   productId: number;
   quantity: number;
 }
-
-/** Payment types that make no sense on a signed paper contract */
-const EXCLUDED_PAYMENT_TYPES: PaymentTypeId[] = [PaymentTypeId.moneypot, PaymentTypeId.onthespot];
 
 const roundPrice = (value: number): number => Math.round(value * 100) / 100;
 
@@ -162,7 +158,23 @@ const toVendor = (vendor: ContractVendorInput): ContractVendor => ({
   addressLines: formatAddressLines(vendor),
   email: vendor.showEmail ? vendor.email || null : null,
   phone: vendor.showPhone ? vendor.phone || null : null,
+  city: vendor.city || null,
 });
+
+/**
+ * Same engagement rules as Catalog.hasConstraints() in camap-hx:
+ * a variable catalog without any minimum is a simple order form.
+ */
+export const getContractKind = (catalog: {
+  type: CatalogType;
+  distribMinOrdersTotal: number;
+  catalogMinOrdersTotal: number;
+}): ContractKind => {
+  if (catalog.type === CatalogType.TYPE_CONSTORDERS) return 'classic';
+  if (catalog.distribMinOrdersTotal > 0) return 'variableDistribution';
+  if (catalog.catalogMinOrdersTotal > 0) return 'variableCatalog';
+  return 'orderForm';
+};
 
 /**
  * Parse Subscription.defaultOrders (JSON array of CSAOrder).
@@ -306,14 +318,22 @@ const buildEngagement = (
     );
   }
 
+  // the engagement starts at the first distribution of the subscription
+  // (the next distribution when subscribing to a catalog which has already started)
+  const distributions = input.subscriptionDistributions;
+  const start = distributions.length > 0 ? distributions[0].start : subscription.startDate;
+  const end = distributions.length > 0 ? distributions[distributions.length - 1].start : subscription.endDate;
+
   return {
-    startDate: formatShortDate(subscription.startDate),
-    endDate: formatShortDate(subscription.endDate),
+    startDate: formatShortDate(start),
+    endDate: formatShortDate(end),
     distributionsNb,
     absencesNb,
     effectiveDistributionsNb,
     distribMinOrdersTotal: isVariable && catalog.distribMinOrdersTotal > 0 ? catalog.distribMinOrdersTotal : null,
     catalogMinOrdersTotal,
+    catalogMinOrdersTotalIsProrated:
+      catalogMinOrdersTotal !== null && effectiveDistributionsNb < catalog.distributionsNb,
   };
 };
 
@@ -338,6 +358,20 @@ const buildTotals = (
   };
 };
 
+/** First / last distribution of the subscription (catalog ones as a fallback) */
+const buildPeriod = (
+  input: SubscriptionContractInput,
+): { firstDistributionDate: string | null; lastDistributionDate: string | null } => {
+  const distributions = input.subscriptionDistributions;
+  const first = distributions.length > 0 ? distributions[0].start : input.catalog.firstDistributionDate;
+  const last =
+    distributions.length > 0 ? distributions[distributions.length - 1].start : input.catalog.lastDistributionDate;
+  return {
+    firstDistributionDate: first ? formatLongDate(first) : null,
+    lastDistributionDate: last ? formatLongDate(last) : null,
+  };
+};
+
 const buildPayments = (payments: ContractPaymentInput[]): ContractPayment[] =>
   [...payments]
     .sort((a, b) => a.date.getTime() - b.date.getTime())
@@ -349,6 +383,7 @@ const buildPayments = (payments: ContractPaymentInput[]): ContractPayment[] =>
 
 export const buildSubscriptionContractData = (input: SubscriptionContractInput): SubscriptionContractData => {
   const { catalog, subscription, group } = input;
+  const kind = getContractKind(catalog);
 
   const absentIds = parseAbsentDistribIds(subscription.absentDistribIds, catalog.absentDistribsMaxNb);
   const distributions = buildDistributions(input.subscriptionDistributions, absentIds);
@@ -356,10 +391,11 @@ export const buildSubscriptionContractData = (input: SubscriptionContractInput):
   const engagement = buildEngagement(input, distributions.dates.length, absencesNb);
 
   // a variable contract may have no default order (no minimum per distribution):
-  // the recorded orders are then the only reflect of the subscription
+  // the recorded orders are then the only reflect of the subscription.
+  // An order form always lists the recorded orders.
   const defaultOrderLines = buildProductLines(parseDefaultOrders(subscription.defaultOrders), input.products);
   const productsSource: ContractProductsSource =
-    catalog.type === CatalogType.TYPE_VARORDER && defaultOrderLines.length === 0 ? 'orders' : 'defaultOrder';
+    kind === 'orderForm' || (kind !== 'classic' && defaultOrderLines.length === 0) ? 'orders' : 'defaultOrder';
   const products =
     productsSource === 'orders' ? buildOrderedProductLines(input.orders, input.products) : defaultOrderLines;
   const totals = buildTotals(input, products, engagement.effectiveDistributionsNb, productsSource);
@@ -369,6 +405,7 @@ export const buildSubscriptionContractData = (input: SubscriptionContractInput):
 
   return {
     subscriptionId: subscription.id,
+    kind,
     editionDate: formatInTimeZone(input.editionDate, TZ_PARIS, 'dd/MM/yyyy'),
     groupName: group.name,
     groupLogo: input.groupLogo,
@@ -377,8 +414,7 @@ export const buildSubscriptionContractData = (input: SubscriptionContractInput):
       name: catalog.name,
       type: catalog.type,
       description: catalog.description?.trim() || null,
-      firstDistributionDate: catalog.firstDistributionDate ? formatLongDate(catalog.firstDistributionDate) : null,
-      lastDistributionDate: catalog.lastDistributionDate ? formatLongDate(catalog.lastDistributionDate) : null,
+      ...buildPeriod(input),
     },
     members: input.members.map(toParty),
     vendor: toVendor(input.vendor),
@@ -392,10 +428,7 @@ export const buildSubscriptionContractData = (input: SubscriptionContractInput):
       paidTotal,
       remaining: roundPrice(Math.max(totals.contractTotal - paidTotal, 0)),
       payments,
-      allowedPaymentTypes: (group.allowedPaymentsType ?? []).filter(
-        (type) => !EXCLUDED_PAYMENT_TYPES.includes(type),
-      ),
-      checkOrder: group.checkOrder || null,
+      checkOrder: input.vendor.name,
     },
   };
 };

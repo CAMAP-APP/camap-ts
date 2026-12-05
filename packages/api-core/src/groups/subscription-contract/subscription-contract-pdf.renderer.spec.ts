@@ -10,6 +10,7 @@ import {
 
 const buildData = (overrides: Partial<SubscriptionContractData> = {}): SubscriptionContractData => ({
   subscriptionId: 4821,
+  kind: 'variableDistribution',
   editionDate: '01/12/2026',
   groupName: 'AMAP des Bords de Loire',
   groupLogo: null,
@@ -29,6 +30,7 @@ const buildData = (overrides: Partial<SubscriptionContractData> = {}): Subscript
     addressLines: ['12 route des Prés'],
     email: null,
     phone: '0600000003',
+    city: 'Exempleville',
   },
   coordinator: { name: 'Julie Durand', addressLines: [], email: 'julie@example.org', phone: null },
   engagement: {
@@ -39,6 +41,7 @@ const buildData = (overrides: Partial<SubscriptionContractData> = {}): Subscript
     effectiveDistributionsNb: 2,
     distribMinOrdersTotal: 10,
     catalogMinOrdersTotal: 200,
+    catalogMinOrdersTotalIsProrated: true,
   },
   products: [{ name: 'Crottin frais', packaging: '1 pièce', unitPrice: 2.2, quantity: 2, subTotal: 4.4 }],
   totals: { productsSource: 'defaultOrder', perDistribution: 4.4, contractTotal: 8.8, isEstimated: true },
@@ -56,7 +59,6 @@ const buildData = (overrides: Partial<SubscriptionContractData> = {}): Subscript
     paidTotal: 4.4,
     remaining: 4.4,
     payments: [{ date: '28/08/2026', type: PaymentTypeId.check, amount: 4.4 }],
-    allowedPaymentTypes: [PaymentTypeId.check, PaymentTypeId.transfer],
     checkOrder: 'GAEC de la Chèvrerie',
   },
   ...overrides,
@@ -78,50 +80,103 @@ describe('SubscriptionContractPdfRenderer', () => {
     expect(formatPrice(12.7)).toBe('12,70 €');
   });
 
-  it('renders every section of a variable contract', () => {
+  it('renders every section of a variable contract with a minimum per distribution', () => {
     const texts = collectTexts(buildContractDocDefinition(buildData()).content);
 
     expect(texts).toEqual(
       expect.arrayContaining([
-        'AMAPIEN(NE)',
+        "Contrat d'engagement",
+        'Du jeudi 3 septembre 2026 au jeudi 27 mai 2027',
+        'SOUSCRIPTEUR·TRICE',
         'PRODUCTEUR·RICE',
         'COORDINATEUR·RICE',
         'OBJET DU CONTRAT',
         'ENGAGEMENT',
+        'Nb de distributions sur la période',
+        "Nb d'absences modifiables",
+        'Nb de distributions effectives',
+        'Minimum sur la durée du contrat',
         'PRODUITS SOUSCRITS',
         'CALENDRIER DES DISTRIBUTIONS',
         'RÈGLEMENT',
-        'Contrat variable',
-        'Total du contrat (estimé)',
+        'Acompte',
         'Crottin frais',
         'GAEC de la Chèvrerie',
+        'Fait à ........................................ le ....................',
+        'Fait à Exempleville le 03/09/2026',
       ]),
     );
-    expect(texts.some((text) => text.startsWith('Contrat variable : les quantités'))).toBe(true);
+    expect(texts.some((text) => text.endsWith('Une régularisation est à prévoir en fin de contrat.'))).toBe(true);
+    expect(texts.some((text) => text.includes('au prorata des distributions restantes'))).toBe(true);
+    expect(texts).not.toContain('Contrat variable');
+    expect(texts).not.toContain('AMAPIEN(NE)');
+    expect(texts).not.toContain('Lu et approuvé');
+    expect(texts.some((text) => text.startsWith('Moyens de paiement'))).toBe(false);
   });
 
-  it('does not show the default order note on a classic contract', () => {
-    const data = buildData({ totals: { productsSource: 'defaultOrder', perDistribution: 4.4, contractTotal: 13.2, isEstimated: false } });
+  it('puts the coordinator between the subscriber and the vendor', () => {
+    const parties = buildContractDocDefinition(buildData()).content as unknown[];
+    const titles = collectTexts(parties[2]).filter((text) => /^[A-ZÉ·]+$/.test(text));
+
+    expect(titles).toEqual(['SOUSCRIPTEUR·TRICE', 'COORDINATEUR·RICE', 'PRODUCTEUR·RICE']);
+  });
+
+  it('renders a classic contract without note nor deposit', () => {
+    const data = buildData({
+      kind: 'classic',
+      totals: { productsSource: 'defaultOrder', perDistribution: 4.4, contractTotal: 13.2, isEstimated: false },
+    });
     data.catalog.type = CatalogType.TYPE_CONSTORDERS;
 
     const texts = collectTexts(buildContractDocDefinition(data).content);
 
-    expect(texts).toContain('Contrat classique');
     expect(texts).toContain('Total du contrat');
+    expect(texts).not.toContain('Acompte');
+    expect(texts).not.toContain('Contrat classique');
     expect(texts.some((text) => text.startsWith('Contrat variable : les quantités'))).toBe(false);
   });
 
-  it('shows the recorded orders of a variable contract without default order', () => {
-    const data = buildData({ totals: { productsSource: 'orders', perDistribution: 0, contractTotal: 42, isEstimated: false } });
+  it('shows the recorded orders of a variable contract with a minimum over the duration', () => {
+    const data = buildData({
+      kind: 'variableCatalog',
+      totals: { productsSource: 'orders', perDistribution: 0, contractTotal: 42, isEstimated: false },
+    });
+    data.engagement.distribMinOrdersTotal = null;
 
     const texts = collectTexts(buildContractDocDefinition(data).content);
 
     expect(texts).toContain('PRODUITS COMMANDÉS AU 01/12/2026');
     expect(texts).toContain('Qté totale');
-    expect(texts).toContain('Total commandé');
+    expect(texts).toContain('Acompte (total commandé)');
     expect(texts).not.toContain('Total par distribution');
-    expect(texts).not.toContain('Total du contrat (estimé)');
-    expect(texts.some((text) => text.startsWith('Contrat variable sans commande par défaut'))).toBe(true);
+    expect(
+      texts.some(
+        (text) =>
+          text.startsWith('Contrat variable sans commande par défaut') &&
+          text.includes(`(${formatPrice(200)}, montant au prorata des distributions restantes)`),
+      ),
+    ).toBe(true);
+  });
+
+  it('renders an order form without engagement', () => {
+    const data = buildData({
+      kind: 'orderForm',
+      totals: { productsSource: 'orders', perDistribution: 0, contractTotal: 29.5, isEstimated: false },
+    });
+    data.catalog.firstDistributionDate = 'mercredi 16 décembre 2026';
+    data.catalog.lastDistributionDate = 'mercredi 16 décembre 2026';
+
+    const definition = buildContractDocDefinition(data);
+    const texts = collectTexts(definition.content);
+
+    expect(texts).toContain('Bon de commande');
+    expect(texts).not.toContain("Contrat d'engagement");
+    expect(texts).toContain('Le mercredi 16 décembre 2026');
+    expect(texts).not.toContain('ENGAGEMENT');
+    expect(texts).toContain('Total commandé');
+    expect(texts).toContain('Les quantités indiquées sont celles des commandes enregistrées dans CAMAP au 01/12/2026.');
+    expect(texts.some((text) => text.includes("D'autres commandes"))).toBe(false);
+    expect(definition.info?.title).toBe('Bon de commande – Fromages de chèvre 2026-2027');
   });
 
   it('handles a contract without description, coordinator, product nor payment', () => {
@@ -146,5 +201,8 @@ describe('SubscriptionContractPdfRenderer', () => {
 
   it('builds an ASCII file name', () => {
     expect(buildContractFileName(buildData())).toBe('contrat-fromages-de-chevre-2026-2027-marc-lefebvre.pdf');
+    expect(buildContractFileName(buildData({ kind: 'orderForm' }))).toBe(
+      'bon-de-commande-fromages-de-chevre-2026-2027-marc-lefebvre.pdf',
+    );
   });
 });
