@@ -424,6 +424,7 @@ export const buildSubscriptionContractData = (input: SubscriptionContractInput):
     subscriptionId: subscription.id,
     kind,
     editionDate: formatInTimeZone(input.editionDate, TZ_PARIS, 'dd/MM/yyyy'),
+    editionTime: formatInTimeZone(input.editionDate, TZ_PARIS, "H'h'mm"),
     groupName: group.name,
     groupLogo: input.groupLogo,
     vendorLogo: input.vendorLogo,

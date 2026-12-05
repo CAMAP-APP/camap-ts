@@ -25,6 +25,7 @@ export const CONTRACT_LABELS = {
   catalogMinOrdersTotal: 'Minimum sur la durée du contrat',
   proratedMinimum: 'au prorata des distributions restantes',
   editionDate: 'Contrat édité le',
+  dateAtTime: (date: string, time: string): string => `${date} à ${time}`,
   products: 'Produits souscrits',
   product: 'Produit',
   packaging: 'Conditionnement',
@@ -67,8 +68,8 @@ export const CONTRACT_LABELS = {
     `Fait à ${place ?? '........................................'} le ${date ?? '....................'}`,
   footerLeft: (subscriptionId: number, catalogName: string): string =>
     `Souscription n° ${subscriptionId} – ${catalogName}`,
-  footerRight: (editionDate: string, page: number, pageCount: number): string =>
-    `Généré par CAMAP le ${editionDate} · reflet de la souscription enregistrée · page ${page}/${pageCount}`,
+  footerRight: (editionDate: string, editionTime: string, page: number, pageCount: number): string =>
+    `Généré par CAMAP le ${editionDate} à ${editionTime} · reflet de la souscription enregistrée · page ${page}/${pageCount}`,
   piece: 'pièce',
   pieces: 'pièces',
 };

@@ -12,6 +12,7 @@ const buildData = (overrides: Partial<SubscriptionContractData> = {}): Subscript
   subscriptionId: 4821,
   kind: 'variableDistribution',
   editionDate: '01/12/2026',
+  editionTime: '11h05',
   groupName: 'AMAP des Bords de Loire',
   groupLogo: null,
   vendorLogo: null,
@@ -105,6 +106,7 @@ describe('SubscriptionContractPdfRenderer', () => {
         'GAEC de la Chèvrerie',
         'Fait à ........................................ le ....................',
         'Fait à Exempleville le 03/09/2026',
+        '01/12/2026 à 11h05',
       ]),
     );
     expect(texts.some((text) => text.endsWith('Une régularisation est à prévoir en fin de contrat.'))).toBe(true);
@@ -203,6 +205,13 @@ describe('SubscriptionContractPdfRenderer', () => {
     expect(texts).not.toContain('COORDINATEUR·RICE');
     expect(texts).toContain('Aucun produit souscrit.');
     expect(texts).toContain('Aucun paiement enregistré.');
+  });
+
+  it('gives the edition date and time in the footer', () => {
+    const { footer } = buildContractDocDefinition(buildData());
+    const texts = collectTexts(typeof footer === 'function' ? footer(1, 2, { width: 595, height: 842, orientation: 'portrait' }) : footer);
+
+    expect(texts).toContain('Généré par CAMAP le 01/12/2026 à 11h05 · reflet de la souscription enregistrée · page 1/2');
   });
 
   it('produces a PDF document', async () => {

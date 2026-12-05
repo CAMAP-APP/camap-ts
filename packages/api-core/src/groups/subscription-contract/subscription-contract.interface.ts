@@ -18,6 +18,8 @@ export interface SubscriptionContractData {
   subscriptionId: number;
   kind: ContractKind;
   editionDate: string;
+  /** Paris time of the edition, "14h05" */
+  editionTime: string;
   groupName: string;
   groupLogo: string | null;
   vendorLogo: string | null;

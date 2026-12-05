@@ -342,6 +342,8 @@ describe('subscription contract builder', () => {
       const data = buildSubscriptionContractData(buildInput());
 
       expect(data.editionDate).toBe('01/12/2026');
+      // 10:00 UTC = 11:00 in Paris (winter time)
+      expect(data.editionTime).toBe('11h00');
       expect(data.catalog.firstDistributionDate).toBe('jeudi 3 septembre 2026');
       expect(data.catalog.description).toBe('Fromages fermiers');
       expect(data.members[0]).toEqual({

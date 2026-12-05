@@ -203,7 +203,7 @@ const buildEngagement = (data: SubscriptionContractData): Content => {
       },
     ]);
   }
-  rightRows.push([CONTRACT_LABELS.editionDate, data.editionDate]);
+  rightRows.push([CONTRACT_LABELS.editionDate, CONTRACT_LABELS.dateAtTime(data.editionDate, data.editionTime)]);
 
   return block(CONTRACT_LABELS.engagement, [
     {
@@ -490,9 +490,14 @@ export const buildContractDocDefinition = (data: SubscriptionContractData): TDoc
     content,
     footer: (currentPage: number, pageCount: number): Content => ({
       columns: [
-        { text: CONTRACT_LABELS.footerLeft(data.subscriptionId, data.catalog.name) },
-        { text: CONTRACT_LABELS.footerRight(data.editionDate, currentPage, pageCount), alignment: 'right' },
+        { width: '*', text: CONTRACT_LABELS.footerLeft(data.subscriptionId, data.catalog.name) },
+        {
+          width: 'auto',
+          text: CONTRACT_LABELS.footerRight(data.editionDate, data.editionTime, currentPage, pageCount),
+          alignment: 'right',
+        },
       ],
+      columnGap: 12,
       fontSize: 7,
       color: '#777777',
       margin: [PAGE_MARGIN_X, 12, PAGE_MARGIN_X, 0],
