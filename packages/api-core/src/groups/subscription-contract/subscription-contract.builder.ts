@@ -101,6 +101,8 @@ export interface SubscriptionContractInput {
     distribMinOrdersTotal: number;
     catalogMinOrdersTotal: number;
     absentDistribsMaxNb: number;
+    absencesStartDate: Date | null;
+    absencesEndDate: Date | null;
     firstDistributionDate: Date | null;
     lastDistributionDate: Date | null;
     distributionsNb: number;
@@ -165,6 +167,15 @@ const toVendor = (vendor: ContractVendorInput): ContractVendor => ({
  * Same engagement rules as Catalog.hasConstraints() in camap-hx:
  * a variable catalog without any minimum is a simple order form.
  */
+/**
+ * Port of Catalog.hasAbsencesManagement() (camap-hx): absences only exist for classic contracts
+ * and variable contracts with a minimum per distribution, when an absence period is configured.
+ */
+export const hasAbsencesManagement = (catalog: SubscriptionContractInput['catalog']): boolean => {
+  if (catalog.type !== CatalogType.TYPE_CONSTORDERS && !(catalog.distribMinOrdersTotal > 0)) return false;
+  return catalog.absentDistribsMaxNb > 0 && !!catalog.absencesStartDate && !!catalog.absencesEndDate;
+};
+
 export const getContractKind = (catalog: {
   type: CatalogType;
   distribMinOrdersTotal: number;
@@ -305,6 +316,7 @@ const buildEngagement = (
   input: SubscriptionContractInput,
   distributionsNb: number,
   absencesNb: number,
+  hasAbsences: boolean,
 ): ContractEngagement => {
   const { catalog, subscription } = input;
   const effectiveDistributionsNb = distributionsNb - absencesNb;
@@ -325,6 +337,7 @@ const buildEngagement = (
   const end = distributions.length > 0 ? distributions[distributions.length - 1].start : subscription.endDate;
 
   return {
+    hasAbsences,
     startDate: formatShortDate(start),
     endDate: formatShortDate(end),
     distributionsNb,
@@ -385,10 +398,14 @@ export const buildSubscriptionContractData = (input: SubscriptionContractInput):
   const { catalog, subscription, group } = input;
   const kind = getContractKind(catalog);
 
-  const absentIds = parseAbsentDistribIds(subscription.absentDistribIds, catalog.absentDistribsMaxNb);
+  // absentDistribIds may remain from a former catalog setting: ignore them when absences are not managed
+  const hasAbsences = hasAbsencesManagement(catalog);
+  const absentIds = hasAbsences
+    ? parseAbsentDistribIds(subscription.absentDistribIds, catalog.absentDistribsMaxNb)
+    : [];
   const distributions = buildDistributions(input.subscriptionDistributions, absentIds);
   const absencesNb = distributions.dates.filter((date) => date.isAbsence).length;
-  const engagement = buildEngagement(input, distributions.dates.length, absencesNb);
+  const engagement = buildEngagement(input, distributions.dates.length, absencesNb, hasAbsences);
 
   // a variable contract may have no default order (no minimum per distribution):
   // the recorded orders are then the only reflect of the subscription.

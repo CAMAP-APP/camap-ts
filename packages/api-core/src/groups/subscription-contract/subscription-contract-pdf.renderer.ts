@@ -173,11 +173,19 @@ const buildParties = (data: SubscriptionContractData): Content => {
 const buildEngagement = (data: SubscriptionContractData): Content => {
   const { engagement } = data;
   const leftRows: KeyValueRow[] = [
-    [CONTRACT_LABELS.engagementPeriod, CONTRACT_LABELS.periodFromTo(engagement.startDate, engagement.endDate)],
+    [
+      CONTRACT_LABELS.engagementPeriod,
+      { text: CONTRACT_LABELS.periodFromTo(engagement.startDate, engagement.endDate), noWrap: true },
+    ],
     [CONTRACT_LABELS.distributionsNb, `${engagement.distributionsNb}`],
-    [CONTRACT_LABELS.absencesNb, `${engagement.absencesNb}`],
-    [CONTRACT_LABELS.effectiveDistributionsNb, `${engagement.effectiveDistributionsNb}`, true],
   ];
+  // without absences management, every distribution is effective: no need for these rows
+  if (engagement.hasAbsences) {
+    leftRows.push(
+      [CONTRACT_LABELS.absencesNb, `${engagement.absencesNb}`],
+      [CONTRACT_LABELS.effectiveDistributionsNb, `${engagement.effectiveDistributionsNb}`, true],
+    );
+  }
   const rightRows: KeyValueRow[] = [];
   if (engagement.distribMinOrdersTotal !== null) {
     rightRows.push([CONTRACT_LABELS.distribMinOrdersTotal, formatPrice(engagement.distribMinOrdersTotal)]);
@@ -283,7 +291,10 @@ const buildProducts = (data: SubscriptionContractData): Content => {
     body.push(footerRow(CONTRACT_LABELS.totalPerDistribution, formatPrice(totals.perDistribution)));
   }
   if (isVariable && !fromOrders) {
-    body.push(footerRow(CONTRACT_LABELS.timesEffectiveDistributions(engagement.effectiveDistributionsNb), ''));
+    const timesLabel = engagement.hasAbsences
+      ? CONTRACT_LABELS.timesEffectiveDistributions(engagement.effectiveDistributionsNb)
+      : CONTRACT_LABELS.timesDistributions(engagement.distributionsNb);
+    body.push(footerRow(timesLabel, ''));
   }
   body.push(footerRow(contractTotalLabel(data), formatPrice(totals.contractTotal), 10.5));
 

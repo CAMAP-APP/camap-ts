@@ -55,6 +55,8 @@ export interface ContractVendor extends ContractParty {
 }
 
 export interface ContractEngagement {
+  /** absences are managed on this catalog (else no absence nor effective distributions rows) */
+  hasAbsences: boolean;
   startDate: string;
   endDate: string;
   distributionsNb: number;

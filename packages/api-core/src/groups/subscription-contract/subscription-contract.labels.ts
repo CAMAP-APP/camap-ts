@@ -33,6 +33,7 @@ export const CONTRACT_LABELS = {
   subTotal: 'Sous-total',
   totalPerDistribution: 'Total par distribution',
   timesEffectiveDistributions: (nb: number): string => `× ${nb} distribution${nb > 1 ? 's' : ''} effective${nb > 1 ? 's' : ''}`,
+  timesDistributions: (nb: number): string => `× ${nb} distribution${nb > 1 ? 's' : ''}`,
   contractTotal: 'Total du contrat',
   deposit: 'Acompte',
   depositOrdered: 'Acompte (total commandé)',

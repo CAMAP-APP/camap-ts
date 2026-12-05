@@ -114,6 +114,8 @@ export class SubscriptionContractService {
         distribMinOrdersTotal: catalog.distribMinOrdersTotal,
         catalogMinOrdersTotal: catalog.catalogMinOrdersTotal,
         absentDistribsMaxNb: catalog.absentDistribsMaxNb,
+        absencesStartDate: catalog.absencesStartDate,
+        absencesEndDate: catalog.absencesEndDate,
         firstDistributionDate: firstDistribution ? firstDistribution.raw_date : catalog.startDate,
         lastDistributionDate: lastDistribution ? lastDistribution.raw_date : catalog.endDate,
         distributionsNb: catalogDistributions.length,

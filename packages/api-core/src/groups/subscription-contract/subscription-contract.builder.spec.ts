@@ -45,6 +45,8 @@ const buildInput = (overrides: Partial<SubscriptionContractInput> = {}): Subscri
     distribMinOrdersTotal: 10,
     catalogMinOrdersTotal: 100,
     absentDistribsMaxNb: 2,
+    absencesStartDate: new Date(2026, 8, 1),
+    absencesEndDate: new Date(2026, 9, 31),
     firstDistributionDate: new Date(2026, 8, 3, 18, 30),
     lastDistributionDate: new Date(2026, 9, 15, 18, 30),
     distributionsNb: 4,
@@ -235,6 +237,25 @@ describe('subscription contract builder', () => {
         catalogMinOrdersTotal: 50,
       });
       expect(data.totals.contractTotal).toBe(18.4);
+    });
+
+    it('ignores absences on a variable contract without minimum per distribution', () => {
+      const input = buildInput();
+      input.catalog.distribMinOrdersTotal = 0;
+      input.subscription.absentDistribIds = '12,13';
+
+      const data = buildSubscriptionContractData(input);
+
+      expect(data.engagement).toMatchObject({ hasAbsences: false, absencesNb: 0, effectiveDistributionsNb: 4 });
+      expect(data.distributions.dates.some((date) => date.isAbsence)).toBe(false);
+    });
+
+    it('ignores absences when no absence period is configured, like camap-hx', () => {
+      const input = buildInput();
+      input.catalog.absencesStartDate = null;
+      input.subscription.absentDistribIds = '12';
+
+      expect(buildSubscriptionContractData(input).engagement).toMatchObject({ hasAbsences: false, absencesNb: 0 });
     });
 
     it('floors the prorated catalog minimum like camap-hx', () => {

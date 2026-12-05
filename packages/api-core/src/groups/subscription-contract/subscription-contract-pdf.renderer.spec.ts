@@ -34,6 +34,7 @@ const buildData = (overrides: Partial<SubscriptionContractData> = {}): Subscript
   },
   coordinator: { name: 'Julie Durand', addressLines: [], email: 'julie@example.org', phone: null },
   engagement: {
+    hasAbsences: true,
     startDate: '03/09/2026',
     endDate: '27/05/2027',
     distributionsNb: 3,
@@ -156,6 +157,18 @@ describe('SubscriptionContractPdfRenderer', () => {
           text.includes(`(${formatPrice(200)}, montant au prorata des distributions restantes)`),
       ),
     ).toBe(true);
+  });
+
+  it('hides the absence rows when absences are not managed', () => {
+    const data = buildData({ kind: 'variableCatalog' });
+    data.engagement = { ...data.engagement, hasAbsences: false, absencesNb: 0, effectiveDistributionsNb: 3 };
+
+    const texts = collectTexts(buildContractDocDefinition(data).content);
+
+    expect(texts).toContain('Nb de distributions sur la période');
+    expect(texts).not.toContain("Nb d'absences modifiables");
+    expect(texts).not.toContain('Nb de distributions effectives');
+    expect(texts).toContain('× 3 distributions');
   });
 
   it('renders an order form without engagement', () => {

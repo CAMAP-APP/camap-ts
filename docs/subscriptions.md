@@ -86,7 +86,7 @@ Règles de calcul :
 - les parties sont le·la souscripteur·trice (à gauche) et le·la producteur·rice (à droite) ; le·la coordinateur·rice est affiché·e entre les deux, en retrait ;
 - le règlement n'affiche pas les moyens de paiement (propres à chaque producteur) ; les chèques sont à l'ordre du producteur (`Vendor.name`) ;
 - signatures : pas de « Lu et approuvé » (sans valeur s'il n'est pas manuscrit) ; côté producteur, « Fait à » est pré-rempli avec sa commune et la date de début de l'engagement ;
-- les absences (`absentDistribIds`, tronquées à `absentDistribsMaxNb`) sont barrées dans le calendrier et déduites des distributions effectives ;
+- les absences (`absentDistribIds`, tronquées à `absentDistribsMaxNb`) sont barrées dans le calendrier et déduites des distributions effectives, uniquement si le catalogue gère les absences (`hasAbsencesManagement`, comme en Haxe : contrat classique ou variable avec minimum par distribution, nombre d'absences et période d'absences renseignés) ; sinon les lignes « absences » et « distributions effectives » ne sont pas affichées et d'éventuels `absentDistribIds` résiduels sont ignorés ;
 - l'e-mail et le téléphone du producteur respectent `Vendor.showEmail` / `Vendor.showPhone` ;
 - la date de souscription n'étant pas stockée, le contrat affiche la période d'engagement et sa date d'édition.
 
