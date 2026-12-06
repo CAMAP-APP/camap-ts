@@ -1,0 +1,55 @@
+{
+  "title": "Import / export CSV des produits",
+  "backToProducts": "Retour aux produits",
+  "export": {
+    "title": "Exporter les produits",
+    "explanation": "Le fichier contient tous les produits du catalogue, y compris les produits désactivés. Il peut être modifié avec un tableur (Excel, LibreOffice…) puis réimporté dans ce catalogue ou dans un autre.",
+    "button": "Télécharger le fichier CSV ({{count}} produits)",
+    "noProduct": "Ce catalogue ne contient aucun produit."
+  },
+  "import": {
+    "title": "Importer des produits",
+    "explanation": "Les produits du fichier sont ajoutés au catalogue : les produits existants ne sont ni modifiés ni supprimés. Seule la colonne « Nom » est obligatoire ; les colonnes peuvent être dans n'importe quel ordre.",
+    "imageExplanation": "La colonne « Image » accepte l'adresse d'une image de produit Camap, telle qu'elle figure dans un export : l'image est alors copiée sur le nouveau produit.",
+    "dropzoneText": "Déposez un fichier CSV ici ou cliquez pour le choisir",
+    "dropReject": "Le fichier {{fileName}} a été refusé : seuls les fichiers CSV sont acceptés.",
+    "preview": "Produits à importer ({{count}})",
+    "checkPreview": "Avant de valider, vérifiez que les produits ci-dessous sont correctement remplis.",
+    "tryAgain": "Recommencer",
+    "confirm": "Importer {{count}} produits",
+    "fixErrors": "Corrigez les erreurs dans le fichier puis importez-le à nouveau.",
+    "success": "{{count}} produits ont été importés.",
+    "imageNotFound": "Ligne {{line}} : l'image n'a pas été trouvée, le produit a été créé sans image."
+  },
+  "fileErrors": {
+    "emptyFile": "Le fichier ne contient aucun produit.",
+    "missingNameColumn": "Le fichier doit contenir une colonne « Nom ».",
+    "unreadableFile": "Le fichier n'est pas un CSV valide : un guillemet n'est pas fermé."
+  },
+  "errors": {
+    "missingName": "Ligne {{line}} : le nom du produit est obligatoire.",
+    "nameTooLong": "Ligne {{line}} : le nom du produit dépasse 128 caractères.",
+    "refTooLong": "Ligne {{line}} : la référence « {{value}} » dépasse 32 caractères.",
+    "invalidPrice": "Ligne {{line}} : le prix « {{value}} » n'est pas valide.",
+    "invalidVat": "Ligne {{line}} : la TVA « {{value}} » n'est pas valide.",
+    "invalidQuantity": "Ligne {{line}} : la quantité « {{value}} » n'est pas valide.",
+    "invalidUnit": "Ligne {{line}} : l'unité « {{value}} » n'est pas reconnue (pièce, kg, g, L, cl, ml).",
+    "invalidBoolean": "Ligne {{line}} : la valeur « {{value}} » de la colonne « {{column}} » doit être oui ou non."
+  },
+  "columns": {
+    "name": "Nom",
+    "price": "Prix",
+    "ref": "Référence",
+    "desc": "Description",
+    "vat": "TVA",
+    "qt": "Quantité",
+    "unitType": "Unité",
+    "organic": "Bio",
+    "bulk": "Vrac",
+    "variablePrice": "Prix variable",
+    "active": "Actif",
+    "image": "Image"
+  },
+  "yes": "oui",
+  "no": "non"
+}

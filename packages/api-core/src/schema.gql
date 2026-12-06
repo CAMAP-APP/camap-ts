@@ -2,6 +2,20 @@
 # THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
 # ------------------------------------------------------
 
+type ProductImportWarning {
+  index: Int!
+  code: ProductImportWarningCode!
+}
+
+enum ProductImportWarningCode {
+  IMAGE_NOT_FOUND
+}
+
+type ProductImportResult {
+  importedCount: Int!
+  warnings: [ProductImportWarning!]!
+}
+
 type UserNotifications {
   hasEmailNotif4h: Boolean!
   hasEmailNotif24h: Boolean!
@@ -362,6 +376,21 @@ type MembershipOperationTypeData {
   year: Int!
 }
 
+type ExportedProduct {
+  name: String!
+  price: Float!
+  ref: String
+  desc: String
+  vat: Float!
+  qt: Float
+  unitType: Int
+  organic: Boolean!
+  bulk: Boolean!
+  variablePrice: Boolean!
+  active: Boolean!
+  imagePath: String
+}
+
 type File {
   id: Int!
   name: String
@@ -562,6 +591,7 @@ type Query {
   catalog(id: Int!): Catalog!
   getOrderableCatalogsFromMultiDistrib(multiDistribId: Int!): [Catalog!]!
   getActiveCatalogs(groupId: Int!): [Catalog!]!
+  catalogProductsForExport(catalogId: Int!): [ExportedProduct!]!
   vendorProductsSample(vendorId: Int!): [Product!]!
   group(id: Int!): Group!
   groupPreview(id: Int!): GroupPreview!
@@ -600,6 +630,7 @@ type Mutation {
   setVendorImage(vendorId: Int!, base64EncodedImage: String!, mimeType: String!, fileName: String!, maxWidth: Int!): Vendor!
   createVendorImage(vendorId: Int!, base64EncodedImage: String!, mimeType: String!, fileName: String!, maxWidth: Int!): VendorImage!
   setProductImage(productId: Int!, base64EncodedImage: String!, mimeType: String!, fileName: String!, maxWidth: Int!): Product!
+  importCatalogProducts(catalogId: Int!, products: [ProductImportInput!]!): ProductImportResult!
   quitGroup(groupId: Int!): UserGroup!
   quitGroupByControlKey(groupId: Int!, userId: Int!, controlKey: String!): UserGroup!
   setGroupImage(groupId: Int!, base64EncodedImage: String!, mimeType: String!, fileName: String!, maxWidth: Int!): Group!
@@ -658,6 +689,21 @@ input UpdateUserNotificationsInput {
   hasEmailNotif4h: Boolean
   hasEmailNotif24h: Boolean
   hasEmailNotifOuverture: Boolean
+}
+
+input ProductImportInput {
+  name: String!
+  price: Float!
+  ref: String
+  desc: String
+  vat: Float!
+  qt: Float
+  unitType: Int!
+  organic: Boolean!
+  bulk: Boolean!
+  variablePrice: Boolean!
+  active: Boolean!
+  imageUrl: String
 }
 
 input SendInvitesToNewMembersInput {
