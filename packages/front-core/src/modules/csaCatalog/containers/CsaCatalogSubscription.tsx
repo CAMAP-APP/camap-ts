@@ -12,6 +12,7 @@ import { useRestUpdateSubscriptionAbsencesPost } from '../requests';
 import CsaCatalogAbsences from './CsaCatalogAbsences';
 import CsaCatalogSubscriptionSold from './CsaCatalogSubscriptionSold';
 import CamapIcon, { CamapIconId } from '@components/utils/CamapIcon';
+import SubscriptionContractButton from '../../subscriptionContractButton/SubscriptionContractButton.module';
 
 const CsaCatalogSubscription = () => {
   const { t, tCommon } = useCamapTranslation(
@@ -189,6 +190,11 @@ const CsaCatalogSubscription = () => {
           >
             {t('orders')}
           </Button>
+          {catalog?.contractPdfEnabled && (
+            <Box component="span" sx={{ display: 'inline-block', mr: { xs: 0, sm: 2 }, mb: { xs: 1, sm: 0 } }}>
+              <SubscriptionContractButton subscriptionId={subscription.id} />
+            </Box>
+          )}
           <Button
             variant="outlined"
             startIcon={<CamapIcon id={CamapIconId.delete} />}
