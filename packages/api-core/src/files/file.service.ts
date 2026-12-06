@@ -70,6 +70,21 @@ export class FilesService {
   }
 
   /**
+   * Extract the File id from a signed file URL or path (…/file/<id>_<sign>[.ext]).
+   * Returns null if the URL is not a file URL or if its signature is not valid,
+   * so that an arbitrary File cannot be reached by guessing its id.
+   */
+  static getFileIdFromSignedUrl(url: string): number | null {
+    const match = /\/file\/(\d+)_([0-9a-f]{32})(?:\.[a-z0-9]+)?(?:[?#].*)?$/i.exec(url.trim());
+    if (!match) return null;
+    const id = parseInt(match[1], 10);
+    if (!id) return null;
+    const expectedSign = FilesService.makeSign(id);
+    if (expectedSign !== `${match[1]}_${match[2].toLowerCase()}`) return null;
+    return id;
+  }
+
+  /**
    * Return the url of a File record
    */
   getUrl(fileId?: number): string {
