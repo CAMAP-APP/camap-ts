@@ -11,10 +11,8 @@ import {
   Switch,
   Typography,
 } from '@mui/material';
-import { addressSchema, formatFirstName, formatLastName, phoneSchema, userSchema } from 'camap-common';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ValidationError } from 'yup';
 import AlertError from '../../../components/utils/AlertError';
 import CamapLink from '../../../components/utils/CamapLink';
 import CircularProgressBox from '../../../components/utils/CircularProgressBox';
@@ -28,12 +26,29 @@ import {
   useImportAndCreateMembersMutation,
   useSendInvitesToNewMembersMutation,
 } from '../../../gql';
+import { decodeCsvFile } from '../../../utils/csv';
 import { useCamapTranslation } from '../../../utils/hooks/use-camap-translation';
 import ImportMembersTables from '../components/ImportMembersTables';
+import {
+  MEMBER_CSV_COLUMNS,
+  MemberCsvColumn,
+  MemberCsvError,
+  MemberCsvParseResult,
+  parseMembersCsv,
+} from '../importMembers.utils';
 import { MembersContext } from '../MembersContext';
 
-const SPLIT_REGEX_WITH_COMMA = /,(?![^"]*"(?:(?:[^"]*"){2})*[^"]*$)/;
-const SPLIT_REGEX_WITH_SEMICOLON = /;(?![^"]*"(?:(?:[^"]*"){2})*[^"]*$)/;
+const LINE_ERROR_KEYS: Record<MemberCsvError['code'], string> = {
+  missingNames: 'errors.missingNames',
+  missingEmail: 'errors.missingEmail',
+  email: 'errors.lineEmail',
+  phone: 'errors.linePhone',
+  phone2: 'errors.linePhone2',
+  address1: 'errors.lineAddress1',
+  zipCode: 'errors.lineZipCode',
+  city: 'errors.lineCity',
+  invalidValue: 'errors.lineInvalidValue',
+};
 
 const ImportMembers = () => {
   const { t, tCommon } = useCamapTranslation({
@@ -79,23 +94,18 @@ const ImportMembers = () => {
     string[]
   >([]);
 
-  const headers = React.useMemo(() => {
-    return [
-      tCommon('firstName'),
-      tCommon('lastName'),
-      tCommon('email'),
-      tCommon('phone'),
-      tCommon('firstName2'),
-      tCommon('lastName2'),
-      tCommon('email2'),
-      tCommon('phone2'),
-      tCommon('address1'),
-      tCommon('address2'),
-      tCommon('zipCode'),
-      tCommon('city'),
-    ];
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const columnLabels = React.useMemo(
+    () =>
+      MEMBER_CSV_COLUMNS.reduce(
+        (labels, column) => ({ ...labels, [column]: tCommon(column) }),
+        {} as Record<MemberCsvColumn, string>,
+      ),
+    [tCommon],
+  );
+  const headers = React.useMemo(
+    () => MEMBER_CSV_COLUMNS.map((column) => columnLabels[column]),
+    [columnLabels],
+  );
 
   const { registeredUser, unregisteredUser } = React.useMemo(() => {
     if (!data?.getUsersFromEmails || !users.length) {
@@ -133,7 +143,7 @@ const ImportMembers = () => {
     setLoading(true);
     const file = files[0];
     setLoadedFileName(file.name);
-    processCSV(await file.text());
+    processCSV(await decodeCsvFile(file));
   };
 
   const getDropRejectMessage = (rejectedFile: File) => {
@@ -142,128 +152,49 @@ const ImportMembers = () => {
     });
   };
 
-  const processCSV = async (dataString: string) => {
-    const dataStringLines = dataString.split(/\r\n|\n/);
-    const newErrors: string[] = [];
-    const list: string[][] = [];
+  const formatFileError = (parseResult: MemberCsvParseResult): string => {
+    switch (parseResult.fileError) {
+      case 'unreadableFile':
+        return t('errors.unreadableFile');
+      case 'missingColumns':
+        return t('errors.missingColumns', {
+          columns: parseResult.missingColumns.map((column) => columnLabels[column]).join(', '),
+        });
+      default:
+        return t('errors.emptyCSV');
+    }
+  };
 
-    try {
-      const nbOfComma = dataStringLines[0].split(',').length - 1;
-      const nbOfSemicolon = dataStringLines[0].split(';').length - 1;
-      const splitWithComma = nbOfComma >= nbOfSemicolon;
+  const formatLineError = (error: MemberCsvError): string =>
+    t('errors.line', {
+      line: error.line,
+      message: t(LINE_ERROR_KEYS[error.code], {
+        firstName: error.firstName,
+        lastName: error.lastName,
+        email: error.email,
+      }),
+    });
 
-      dataStringLines.forEach((dataStringLine, index) => {
-        const row = dataStringLine
-          .split(
-            splitWithComma
-              ? SPLIT_REGEX_WITH_COMMA
-              : SPLIT_REGEX_WITH_SEMICOLON,
-          )
-          .slice(0, headers.length);
+  const processCSV = (dataString: string) => {
+    const parseResult = parseMembersCsv(dataString, columnLabels);
 
-        if (index === 0) {
-          return;
-        }
-
-        if (row.length !== headers.length) return;
-
-        // Remove CSV's quotes string separator
-        const user = row.map((r) => r.replace(/^"|"$/g, ''));
-
-        // Check nom+prenom
-        if (!user[0] || !user[1]) {
-          newErrors.push(t('errors.youShouldSetNames', { user }));
-        }
-        if (!user[2]) {
-          newErrors.push(
-            t('errors.shouldHaveEmail', {
-              firstName: user[0],
-              lastName: user[1],
-            }),
-          );
-        }
-        // First letter uppercase name
-        if (user[1]) user[1] = formatLastName(user[1].trim()); // lastName
-        if (user[5]) user[5] = formatLastName(user[5].trim()); // lastName2
-        if (user[0]) user[0] = formatFirstName(user[0].trim()); // firstName
-        if (user[4]) user[4] = formatFirstName(user[4].trim()); // firstName2
-        // Lowercase email
-        if (user[2]) {
-          user[2] = user[2].toLowerCase().trim();
-        }
-        if (user[6]) {
-          user[6] = user[6].toLowerCase().trim();
-        }
-        // Trim other strings
-        if (user[3]) user[3] = user[3].replace(/\s/g, '');
-        if (user[7]) user[7] = user[7].replace(/\s/g, '');
-        if (user[8]) user[8] = user[8].trim();
-        if (user[11]) user[11] = user[11].trim();
-
-        // Sometimes the leading 0 of the phone number is removed by the spreasheet software
-        if (user[3] && user[3].length === 9) user[3] = `0${user[3]}`;
-        if (user[7] && user[7].length === 9) user[7] = `0${user[7]}`;
-
-        // Validate other fields
-        try {
-          let validationSchema = userSchema;
-          if (user[3]) validationSchema = validationSchema.concat(phoneSchema);
-          if (user[10] || user[8] || user[11])
-            validationSchema = validationSchema.concat(addressSchema);
-          validationSchema.validateSync({
-            firstName: user[0],
-            lastName: user[1],
-            email: user[2],
-            phone: user[3],
-            firstName2: user[4],
-            lastName2: user[5],
-            email2: user[6],
-            phone2: user[7],
-            address1: user[8],
-            zipCode: user[10],
-            city: user[11],
-          });
-        } catch (e) {
-          const path = (e as ValidationError).path;
-          if (path === 'email') {
-            newErrors.push(
-              t(`errors.email`, {
-                email: user[2],
-                count: 2,
-              }),
-            );
-          } else {
-            newErrors.push(
-              t(`errors.${path}`, {
-                user,
-                count: 2,
-              }),
-            );
-          }
-        }
-
-        list.push(user);
-      });
-    } catch (e) {
-      newErrors.push(t('invalidFileFormat'));
+    if (parseResult.fileError) {
+      setErrors([formatFileError(parseResult)]);
+      setUsers([]);
       setLoading(false);
+      return;
     }
 
-    if (!list.length) {
-      newErrors.push(t('errors.emptyCSV'));
-      setLoading(false);
-    }
-    if (newErrors.length !== errors.length) setErrors(newErrors);
-
-    const emails = list.reduce((acc, l) => {
-      const email1 = l[2];
-      const email2 = l[6];
-      acc.push(email1);
+    setErrors(parseResult.errors.map(formatLineError));
+    const emails = parseResult.members.reduce<string[]>((acc, member) => {
+      const email1 = member[2];
+      const email2 = member[6];
+      if (email1) acc.push(email1);
       if (email2) acc.push(email2);
       return acc;
     }, []);
     getUsersFromEmails({ variables: { emails } });
-    setUsers(list);
+    setUsers(parseResult.members);
   };
 
   const onTryAgain = () => {
