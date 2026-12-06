@@ -1,0 +1,6 @@
+query SubscriptionContract($subscriptionId: Int!) {
+  subscriptionContract(subscriptionId: $subscriptionId) {
+    fileName
+    contentBase64
+  }
+}

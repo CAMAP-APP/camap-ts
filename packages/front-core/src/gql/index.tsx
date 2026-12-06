@@ -761,6 +761,7 @@ export type Query = {
   multiDistribution: MultiDistrib;
   myGroups: Array<GroupPreview>;
   place: Place;
+  subscriptionContract: SubscriptionContractFile;
   user: User;
   userGroup?: Maybe<UserGroup>;
   vendor: Vendor;
@@ -989,6 +990,11 @@ export type QueryPlaceArgs = {
 };
 
 
+export type QuerySubscriptionContractArgs = {
+  subscriptionId: Scalars['Int'];
+};
+
+
 export type QueryUserArgs = {
   id: Scalars['Int'];
 };
@@ -1075,6 +1081,12 @@ export enum StockTrackingPerDistribution {
   FrequencyBased = 'FrequencyBased',
   PerPeriod = 'PerPeriod'
 }
+
+export type SubscriptionContractFile = {
+  __typename?: 'SubscriptionContractFile';
+  contentBase64: Scalars['String'];
+  fileName: Scalars['String'];
+};
 
 export type SubscriptionTotalOperationTypeData = {
   __typename?: 'SubscriptionTotalOperationTypeData';
@@ -1702,6 +1714,13 @@ export type GetActiveVendorsFromGroupQueryVariables = Exact<{
 
 
 export type GetActiveVendorsFromGroupQuery = { __typename?: 'Query', getActiveVendorsFromGroup: Array<{ __typename?: 'Vendor', id: number, name: string, email?: string | null }> };
+
+export type SubscriptionContractQueryVariables = Exact<{
+  subscriptionId: Scalars['Int'];
+}>;
+
+
+export type SubscriptionContractQuery = { __typename?: 'Query', subscriptionContract: { __typename?: 'SubscriptionContractFile', fileName: string, contentBase64: string } };
 
 export type DeleteAccountMutationVariables = Exact<{
   userId: Scalars['Int'];
@@ -4402,6 +4421,42 @@ export function useGetActiveVendorsFromGroupLazyQuery(baseOptions?: ApolloReactH
 export type GetActiveVendorsFromGroupQueryHookResult = ReturnType<typeof useGetActiveVendorsFromGroupQuery>;
 export type GetActiveVendorsFromGroupLazyQueryHookResult = ReturnType<typeof useGetActiveVendorsFromGroupLazyQuery>;
 export type GetActiveVendorsFromGroupQueryResult = Apollo.QueryResult<GetActiveVendorsFromGroupQuery, GetActiveVendorsFromGroupQueryVariables>;
+export const SubscriptionContractDocument = gql`
+    query SubscriptionContract($subscriptionId: Int!) {
+  subscriptionContract(subscriptionId: $subscriptionId) {
+    fileName
+    contentBase64
+  }
+}
+    `;
+
+/**
+ * __useSubscriptionContractQuery__
+ *
+ * To run a query within a React component, call `useSubscriptionContractQuery` and pass it any options that fit your needs.
+ * When your component renders, `useSubscriptionContractQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useSubscriptionContractQuery({
+ *   variables: {
+ *      subscriptionId: // value for 'subscriptionId'
+ *   },
+ * });
+ */
+export function useSubscriptionContractQuery(baseOptions: ApolloReactHooks.QueryHookOptions<SubscriptionContractQuery, SubscriptionContractQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<SubscriptionContractQuery, SubscriptionContractQueryVariables>(SubscriptionContractDocument, options);
+      }
+export function useSubscriptionContractLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<SubscriptionContractQuery, SubscriptionContractQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<SubscriptionContractQuery, SubscriptionContractQueryVariables>(SubscriptionContractDocument, options);
+        }
+export type SubscriptionContractQueryHookResult = ReturnType<typeof useSubscriptionContractQuery>;
+export type SubscriptionContractLazyQueryHookResult = ReturnType<typeof useSubscriptionContractLazyQuery>;
+export type SubscriptionContractQueryResult = Apollo.QueryResult<SubscriptionContractQuery, SubscriptionContractQueryVariables>;
 export const DeleteAccountDocument = gql`
     mutation DeleteAccount($userId: Int!, $password: String!) {
   deleteAccount(userId: $userId, password: $password)

@@ -125,6 +125,11 @@ const modules: Record<string, {
     module: React.lazy(() => import('./modules/csaAttendanceSheet/VariableContractAttendanceModule')),
     wrapper: ApolloWrapper
   },
+  subscriptionContractButton: {
+    module: React.lazy(() => import('./modules/subscriptionContractButton/SubscriptionContractButton.module')),
+    props: { showFallback: false },
+    wrapper: ApolloWrapper
+  },
   vatBox: {
     module: React.lazy(() => import('./modules/vatBox/VatBox.module'))
   },

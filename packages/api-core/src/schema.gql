@@ -497,6 +497,11 @@ type MoveBackToWaitingListResponse {
   errors: [MoveBackToWaitingListError!]!
 }
 
+type SubscriptionContractFile {
+  fileName: String!
+  contentBase64: String!
+}
+
 type Message {
   id: Int!
   title: String!
@@ -575,6 +580,7 @@ type Query {
   getDistributionsUserLists(groupId: Int!): [UserList!]!
   getUserListInGroupByListType(listType: String!, groupId: Int!, data: String): [User!]!
   userGroup(groupId: Int!, userId: Int!): UserGroup
+  subscriptionContract(subscriptionId: Int!): SubscriptionContractFile!
   isEmailRegistered(email: String!): Boolean!
   getMessagesForGroup(groupId: Int!): [Message!]!
   getUserMessagesForGroup(groupId: Int!): [Message!]!

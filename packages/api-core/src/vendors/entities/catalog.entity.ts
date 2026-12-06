@@ -21,6 +21,10 @@ export enum CatalogFlags {
   UsersCanOrder, // adhérents peuvent saisir eux meme la commande en ligne
   StockManagement, // gestion des commandes
   PercentageOnOrders, // calcul d'une commission supplémentaire
+  DisplayPricesOnGroupPage, // affiche les prix des produits sur la page publique du groupe
+  NotifyVendorOnOrderEnd, // mail au producteur à la clôture des commandes
+  NotifyContactOnOrderEnd, // mail au coordinateur à la clôture des commandes
+  ContractPdfEnabled, // génération du contrat PDF des souscriptions
 }
 
 @Index('Catalog_vendorId', ['vendorId'], {})
