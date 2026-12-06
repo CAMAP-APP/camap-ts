@@ -182,6 +182,22 @@ export type EntityFile = {
   visibility: Scalars['String'];
 };
 
+export type ExportedProduct = {
+  __typename?: 'ExportedProduct';
+  active: Scalars['Boolean'];
+  bulk: Scalars['Boolean'];
+  desc?: Maybe<Scalars['String']>;
+  imagePath?: Maybe<Scalars['String']>;
+  name: Scalars['String'];
+  organic: Scalars['Boolean'];
+  price: Scalars['Float'];
+  qt?: Maybe<Scalars['Float']>;
+  ref?: Maybe<Scalars['String']>;
+  unitType?: Maybe<Scalars['Int']>;
+  variablePrice: Scalars['Boolean'];
+  vat: Scalars['Float'];
+};
+
 export type File = {
   __typename?: 'File';
   cDate?: Maybe<Scalars['DateTime']>;
@@ -398,6 +414,7 @@ export type Mutation = {
   deleteMembership: Scalars['String'];
   deleteOperation?: Maybe<Scalars['Int']>;
   importAndCreateMembers: SendInvitesToNewMembersResponse;
+  importCatalogProducts: ProductImportResult;
   login: User;
   loginAs: User;
   logout?: Maybe<Scalars['Int']>;
@@ -501,6 +518,12 @@ export type MutationImportAndCreateMembersArgs = {
   groupId: Scalars['Int'];
   withAccounts: Array<Scalars['Int']>;
   withoutAccounts: Array<SendInvitesToNewMembersInput>;
+};
+
+
+export type MutationImportCatalogProductsArgs = {
+  catalogId: Scalars['Int'];
+  products: Array<ProductImportInput>;
 };
 
 
@@ -712,12 +735,44 @@ export type Product = {
   wholesale: Scalars['Boolean'];
 };
 
+export type ProductImportInput = {
+  active: Scalars['Boolean'];
+  bulk: Scalars['Boolean'];
+  desc?: InputMaybe<Scalars['String']>;
+  imageUrl?: InputMaybe<Scalars['String']>;
+  name: Scalars['String'];
+  organic: Scalars['Boolean'];
+  price: Scalars['Float'];
+  qt?: InputMaybe<Scalars['Float']>;
+  ref?: InputMaybe<Scalars['String']>;
+  unitType: Scalars['Int'];
+  variablePrice: Scalars['Boolean'];
+  vat: Scalars['Float'];
+};
+
+export type ProductImportResult = {
+  __typename?: 'ProductImportResult';
+  importedCount: Scalars['Int'];
+  warnings: Array<ProductImportWarning>;
+};
+
+export type ProductImportWarning = {
+  __typename?: 'ProductImportWarning';
+  code: ProductImportWarningCode;
+  index: Scalars['Int'];
+};
+
+export enum ProductImportWarningCode {
+  IMAGE_NOT_FOUND = 'IMAGE_NOT_FOUND'
+}
+
 export type Query = {
   __typename?: 'Query';
   attendanceClassicContract: AttendanceClassicContract;
   attendanceVariableContract: AttendanceVariableContract;
   canManageAllCatalogs: Scalars['Boolean'];
   catalog: Catalog;
+  catalogProductsForExport: Array<ExportedProduct>;
   distributedMultiDistribs: Array<MultiDistrib>;
   distribution: Distribution;
   distributionCycles: Array<DistributionCycle>;
@@ -789,6 +844,11 @@ export type QueryCanManageAllCatalogsArgs = {
 
 export type QueryCatalogArgs = {
   id: Scalars['Int'];
+};
+
+
+export type QueryCatalogProductsForExportArgs = {
+  catalogId: Scalars['Int'];
 };
 
 
@@ -1405,6 +1465,21 @@ export type InitVendorPageQueryVariables = Exact<{
 
 
 export type InitVendorPageQuery = { __typename?: 'Query', vendor: { __typename?: 'Vendor', id: number, name: string, nextDistributions: Array<{ __typename?: 'VendorDistributions', group: { __typename?: 'Group', id: number, name: string }, distributions: Array<{ __typename?: 'Distribution', id: number, date: any, catalogId: number, orderEndDate: any, orderStartDate: any, end: any, catalog: { __typename?: 'Catalog', id: number, name: string }, place: { __typename?: 'Place', id: number, name: string, address1?: string | null, city: string, zipCode: string, lng?: number | null, lat?: number | null }, multiDistrib: { __typename?: 'MultiDistrib', id: number, distribStartDate: any, distribEndDate: any } }> }> } };
+
+export type CatalogProductsCsvQueryVariables = Exact<{
+  catalogId: Scalars['Int'];
+}>;
+
+
+export type CatalogProductsCsvQuery = { __typename?: 'Query', catalog: { __typename?: 'Catalog', id: number, name: string }, catalogProductsForExport: Array<{ __typename?: 'ExportedProduct', name: string, price: number, ref?: string | null, desc?: string | null, vat: number, qt?: number | null, unitType?: number | null, organic: boolean, bulk: boolean, variablePrice: boolean, active: boolean, imagePath?: string | null }> };
+
+export type ImportCatalogProductsMutationVariables = Exact<{
+  catalogId: Scalars['Int'];
+  products: Array<ProductImportInput> | ProductImportInput;
+}>;
+
+
+export type ImportCatalogProductsMutation = { __typename?: 'Mutation', importCatalogProducts: { __typename?: 'ProductImportResult', importedCount: number, warnings: Array<{ __typename?: 'ProductImportWarning', index: number, code: ProductImportWarningCode }> } };
 
 export type AttendanceClassicContractQueryVariables = Exact<{
   catalogId: Scalars['Int'];
@@ -2708,6 +2783,94 @@ export function useInitVendorPageLazyQuery(baseOptions?: ApolloReactHooks.LazyQu
 export type InitVendorPageQueryHookResult = ReturnType<typeof useInitVendorPageQuery>;
 export type InitVendorPageLazyQueryHookResult = ReturnType<typeof useInitVendorPageLazyQuery>;
 export type InitVendorPageQueryResult = Apollo.QueryResult<InitVendorPageQuery, InitVendorPageQueryVariables>;
+export const CatalogProductsCsvDocument = gql`
+    query catalogProductsCsv($catalogId: Int!) {
+  catalog(id: $catalogId) {
+    id
+    name
+  }
+  catalogProductsForExport(catalogId: $catalogId) {
+    name
+    price
+    ref
+    desc
+    vat
+    qt
+    unitType
+    organic
+    bulk
+    variablePrice
+    active
+    imagePath
+  }
+}
+    `;
+
+/**
+ * __useCatalogProductsCsvQuery__
+ *
+ * To run a query within a React component, call `useCatalogProductsCsvQuery` and pass it any options that fit your needs.
+ * When your component renders, `useCatalogProductsCsvQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useCatalogProductsCsvQuery({
+ *   variables: {
+ *      catalogId: // value for 'catalogId'
+ *   },
+ * });
+ */
+export function useCatalogProductsCsvQuery(baseOptions: ApolloReactHooks.QueryHookOptions<CatalogProductsCsvQuery, CatalogProductsCsvQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<CatalogProductsCsvQuery, CatalogProductsCsvQueryVariables>(CatalogProductsCsvDocument, options);
+      }
+export function useCatalogProductsCsvLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<CatalogProductsCsvQuery, CatalogProductsCsvQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<CatalogProductsCsvQuery, CatalogProductsCsvQueryVariables>(CatalogProductsCsvDocument, options);
+        }
+export type CatalogProductsCsvQueryHookResult = ReturnType<typeof useCatalogProductsCsvQuery>;
+export type CatalogProductsCsvLazyQueryHookResult = ReturnType<typeof useCatalogProductsCsvLazyQuery>;
+export type CatalogProductsCsvQueryResult = Apollo.QueryResult<CatalogProductsCsvQuery, CatalogProductsCsvQueryVariables>;
+export const ImportCatalogProductsDocument = gql`
+    mutation importCatalogProducts($catalogId: Int!, $products: [ProductImportInput!]!) {
+  importCatalogProducts(catalogId: $catalogId, products: $products) {
+    importedCount
+    warnings {
+      index
+      code
+    }
+  }
+}
+    `;
+export type ImportCatalogProductsMutationFn = Apollo.MutationFunction<ImportCatalogProductsMutation, ImportCatalogProductsMutationVariables>;
+
+/**
+ * __useImportCatalogProductsMutation__
+ *
+ * To run a mutation, you first call `useImportCatalogProductsMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useImportCatalogProductsMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [importCatalogProductsMutation, { data, loading, error }] = useImportCatalogProductsMutation({
+ *   variables: {
+ *      catalogId: // value for 'catalogId'
+ *      products: // value for 'products'
+ *   },
+ * });
+ */
+export function useImportCatalogProductsMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<ImportCatalogProductsMutation, ImportCatalogProductsMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<ImportCatalogProductsMutation, ImportCatalogProductsMutationVariables>(ImportCatalogProductsDocument, options);
+      }
+export type ImportCatalogProductsMutationHookResult = ReturnType<typeof useImportCatalogProductsMutation>;
+export type ImportCatalogProductsMutationResult = Apollo.MutationResult<ImportCatalogProductsMutation>;
+export type ImportCatalogProductsMutationOptions = Apollo.BaseMutationOptions<ImportCatalogProductsMutation, ImportCatalogProductsMutationVariables>;
 export const AttendanceClassicContractDocument = gql`
     query AttendanceClassicContract($catalogId: Int!, $startDate: DateTime, $endDate: DateTime) {
   attendanceClassicContract(

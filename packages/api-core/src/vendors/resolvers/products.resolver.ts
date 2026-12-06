@@ -1,4 +1,4 @@
-import { ForbiddenException, NotFoundException, UseGuards } from '@nestjs/common';
+import { ForbiddenException, NotFoundException, ParseArrayPipe, UseGuards } from '@nestjs/common';
 import { Args, Float, Int, Mutation, Parent, Query, ResolveField, Resolver } from '@nestjs/graphql';
 import { Transactional } from 'typeorm-transactional-cls-hooked';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -15,6 +15,9 @@ import { CatalogsLoader } from '../loaders/catalogs.loader';
 import { VendorsLoader } from '../loaders/vendors.loader';
 import { CatalogsService } from '../services/catalogs.service';
 import { ProductsService } from '../services/products.service';
+import { ExportedProduct } from '../types/exported-product.type';
+import { ProductImportInput } from '../types/product-import.input';
+import { ProductImportResult } from '../types/product-import-result.type';
 import { Product } from '../types/product.type';
 import { StockTracking } from '../product.interface';
 import DataLoader = require('dataloader');
@@ -80,6 +83,41 @@ export class ProductsResolver {
     });
       
     return { ...product, imageId: newImage.id };
+  }
+
+  /**
+   * Create products in a catalog from a CSV import
+   */
+  @Mutation(() => ProductImportResult)
+  async importCatalogProducts(
+    @Args({ name: 'catalogId', type: () => Int })
+    catalogId: number,
+    @Args(
+      { name: 'products', type: () => [ProductImportInput] },
+      new ParseArrayPipe({ items: ProductImportInput, whitelist: true }),
+    )
+    products: ProductImportInput[],
+    @CurrentUser() currentUser: UserEntity,
+  ): Promise<ProductImportResult> {
+    await this.assertUserCanManageCatalog(currentUser, catalogId);
+    return this.productsService.importProducts(catalogId, products);
+  }
+
+  /**
+   * QUERIES
+   */
+
+  /**
+   * Products of a catalog, for a CSV export
+   */
+  @Query(() => [ExportedProduct])
+  async catalogProductsForExport(
+    @Args({ name: 'catalogId', type: () => Int })
+    catalogId: number,
+    @CurrentUser() currentUser: UserEntity,
+  ): Promise<ExportedProduct[]> {
+    await this.assertUserCanManageCatalog(currentUser, catalogId);
+    return this.productsService.getCatalogProductsForExport(catalogId);
   }
 
   /**
@@ -200,6 +238,17 @@ export class ProductsResolver {
   /**
    * HELPERS
    */
+  private async assertUserCanManageCatalog(
+    currentUser: UserEntity,
+    catalogId: number,
+  ): Promise<void> {
+    const catalog = await this.catalogsService.findOneById(catalogId);
+    if (!catalog) throw new NotFoundException(`Catalog ${catalogId} does not exist`);
+    const hasRight = await this.userGroupsService.canManageCatalog(currentUser, catalog);
+    if (!hasRight)
+      throw new ForbiddenException(`Current user cannot access catalog ${catalogId}.`);
+  }
+
   private async userIsAllowedToManageCatalog(
     currentUser: UserEntity,
     catalogId: number,

@@ -1,0 +1,30 @@
+query catalogProductsCsv($catalogId: Int!) {
+  catalog(id: $catalogId) {
+    id
+    name
+  }
+  catalogProductsForExport(catalogId: $catalogId) {
+    name
+    price
+    ref
+    desc
+    vat
+    qt
+    unitType
+    organic
+    bulk
+    variablePrice
+    active
+    imagePath
+  }
+}
+
+mutation importCatalogProducts($catalogId: Int!, $products: [ProductImportInput!]!) {
+  importCatalogProducts(catalogId: $catalogId, products: $products) {
+    importedCount
+    warnings {
+      index
+      code
+    }
+  }
+}
