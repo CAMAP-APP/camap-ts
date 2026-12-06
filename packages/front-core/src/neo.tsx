@@ -48,6 +48,10 @@ const modules: Record<string, {
     module: React.lazy(() => import('./modules/batchOrder/BatchOrder.module')),
     wrapper: ApolloWrapper
   },
+  catalogProductsCsv: {
+    module: React.lazy(() => import('./modules/catalogProductsCsv/CatalogProductsCsv.module')),
+    wrapper: ApolloWrapper
+  },
   classicContractAttendance: {
     module: React.lazy(() => import('./modules/csaAttendanceSheet/ClassicContractAttendanceModule')),
     wrapper: ApolloWrapper
