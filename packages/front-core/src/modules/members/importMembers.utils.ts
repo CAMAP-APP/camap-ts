@@ -73,6 +73,8 @@ export type MemberCsvErrorCode =
 export interface MemberCsvError {
   /** Line number in the CSV file (header is line 1) */
   line: number;
+  /** Index of the member in MemberCsvParseResult.members */
+  memberIndex: number;
   code: MemberCsvErrorCode;
   firstName: string;
   lastName: string;
@@ -248,6 +250,7 @@ export const parseMembersCsv = (
     validateMember(member).forEach((code) =>
       result.errors.push({
         line: rowLine,
+        memberIndex: result.members.length,
         code,
         firstName: member.firstName,
         lastName: member.lastName,

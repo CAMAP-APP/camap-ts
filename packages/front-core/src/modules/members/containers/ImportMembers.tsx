@@ -81,7 +81,8 @@ const ImportMembers = () => {
   ] = useImportAndCreateMembersMutation();
 
   const [users, setUsers] = React.useState<string[][]>([]);
-  const [errors, setErrors] = React.useState<string[]>([]);
+  const [fileError, setFileError] = React.useState<string | null>(null);
+  const [lineErrors, setLineErrors] = React.useState<MemberCsvError[]>([]);
   const [loading, setLoading] = React.useState<boolean>(false);
   const [loadedFileName, setLoadedFileName] = React.useState<string>();
   const [accountCreationModeChecked, setAccountCreationModeChecked] =
@@ -131,6 +132,25 @@ const ImportMembers = () => {
     return { registeredUser: registered, unregisteredUser: unregistered };
   }, [data, users]);
 
+  // rows of existing accounts are not sent to the API (only their id) : their errors do not block the import
+  const errors = React.useMemo(() => {
+    if (fileError) return [fileError];
+    if (!registeredUser && !getUsersError) return [];
+    const registeredRows = new Set(registeredUser ?? []);
+    return lineErrors
+      .filter((error) => !registeredRows.has(users[error.memberIndex]))
+      .map((error) =>
+        t('errors.line', {
+          line: error.line,
+          message: t(LINE_ERROR_KEYS[error.code], {
+            firstName: error.firstName,
+            lastName: error.lastName,
+            email: error.email,
+          }),
+        }),
+      );
+  }, [fileError, lineErrors, registeredUser, getUsersError, users, t]);
+
   React.useEffect(() => {
     if (!getUsersError && !getUsersLoading) return;
 
@@ -165,27 +185,19 @@ const ImportMembers = () => {
     }
   };
 
-  const formatLineError = (error: MemberCsvError): string =>
-    t('errors.line', {
-      line: error.line,
-      message: t(LINE_ERROR_KEYS[error.code], {
-        firstName: error.firstName,
-        lastName: error.lastName,
-        email: error.email,
-      }),
-    });
-
   const processCSV = (dataString: string) => {
     const parseResult = parseMembersCsv(dataString, columnLabels);
 
     if (parseResult.fileError) {
-      setErrors([formatFileError(parseResult)]);
+      setFileError(formatFileError(parseResult));
+      setLineErrors([]);
       setUsers([]);
       setLoading(false);
       return;
     }
 
-    setErrors(parseResult.errors.map(formatLineError));
+    setFileError(null);
+    setLineErrors(parseResult.errors);
     const emails = parseResult.members.reduce<string[]>((acc, member) => {
       const email1 = member[2];
       const email2 = member[6];
@@ -198,7 +210,8 @@ const ImportMembers = () => {
   };
 
   const onTryAgain = () => {
-    setErrors([]);
+    setFileError(null);
+    setLineErrors([]);
     setUsers([]);
     setAccountCreationModeChecked(false);
     setAccountCreationConsent(false);

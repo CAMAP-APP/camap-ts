@@ -147,6 +147,9 @@ describe('parseMembersCsv', () => {
     expect(errors.sort()).toEqual(
       ['3:missingNames', '4:missingEmail', '5:email', '5:phone', '5:address1', '5:city'].sort(),
     );
+    // errors point to their member, to ignore those of existing accounts
+    expect(result.errors.find((error) => error.line === 4)?.memberIndex).toBe(2);
+    expect(result.errors.filter((error) => error.line === 5).every((error) => error.memberIndex === 3)).toBe(true);
   });
 
   it('refuses a file whose header misses a required column', () => {
