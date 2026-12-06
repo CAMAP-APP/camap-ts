@@ -30,6 +30,7 @@ import { decodeCsvFile } from '../../../utils/csv';
 import { useCamapTranslation } from '../../../utils/hooks/use-camap-translation';
 import ImportMembersTables from '../components/ImportMembersTables';
 import {
+  isExistingAccount,
   MEMBER_CSV_COLUMNS,
   MemberCsvColumn,
   MemberCsvError,
@@ -113,18 +114,7 @@ const ImportMembers = () => {
       return { registeredUser: undefined, unregisteredUser: undefined };
     }
 
-    const registered = users.filter((u) => {
-      const email1 = u[2];
-      const email2 = u[6];
-      return (
-        data?.getUsersFromEmails.findIndex(
-          (r) =>
-            r.email === email1 ||
-            (email2 && (r.email === email2 || r.email2 === email2)) ||
-            (r.email2 && r.email2 === email1),
-        ) !== -1
-      );
-    });
+    const registered = users.filter((u) => isExistingAccount(u, data.getUsersFromEmails));
 
     const unregistered = users.filter((u) => !registered.includes(u));
 

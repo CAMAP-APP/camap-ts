@@ -96,6 +96,11 @@ export interface MemberCsvParseResult {
 
 export type ExportableMember = Partial<Record<MemberCsvColumn, string | null>>;
 
+export interface AccountEmails {
+  email: string;
+  email2?: string | null;
+}
+
 const KNOWN_ERROR_CODES: MemberCsvErrorCode[] = ['email', 'phone', 'phone2', 'address1', 'zipCode', 'city'];
 
 /**
@@ -114,6 +119,26 @@ export const buildMembersCsv = (
     { delimiter: CSV_DELIMITER, newline: '\r\n', quotes: true },
   );
   return `${UTF8_BOM}${csv}`;
+};
+
+/**
+ * Whether a member of the file matches an account (by its email or its partner email).
+ * Emails are compared case-insensitively : imported emails are lowercased,
+ * whereas some accounts were saved with uppercase letters.
+ */
+export const isExistingAccount = (member: string[], accounts: AccountEmails[]): boolean => {
+  const normalizeEmail = (email?: string | null) => (email ?? '').trim().toLowerCase();
+  const memberEmails = [
+    member[MEMBER_CSV_COLUMNS.indexOf('email')],
+    member[MEMBER_CSV_COLUMNS.indexOf('email2')],
+  ]
+    .map(normalizeEmail)
+    .filter((email) => email !== '');
+  return accounts.some((account) =>
+    [account.email, account.email2]
+      .map(normalizeEmail)
+      .some((accountEmail) => accountEmail !== '' && memberEmails.includes(accountEmail)),
+  );
 };
 
 /**

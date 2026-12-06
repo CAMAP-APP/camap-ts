@@ -1,5 +1,6 @@
 import {
   buildMembersCsv,
+  isExistingAccount,
   MEMBER_CSV_COLUMNS,
   MemberCsvColumn,
   parseMembersCsv,
@@ -168,6 +169,29 @@ describe('parseMembersCsv', () => {
   it('reports an empty file', () => {
     expect(parseMembersCsv('', LABELS).fileError).toBe('emptyFile');
     expect(parseMembersCsv(csv(TEMPLATE_HEADER, ''), LABELS).fileError).toBe('emptyFile');
+  });
+});
+
+describe('isExistingAccount', () => {
+  const member = (email: string, email2 = '') => {
+    const row = MEMBER_CSV_COLUMNS.map(() => '');
+    row[MEMBER_CSV_COLUMNS.indexOf('email')] = email;
+    row[MEMBER_CSV_COLUMNS.indexOf('email2')] = email2;
+    return row;
+  };
+
+  it('matches an account whose email has uppercase letters', () => {
+    expect(isExistingAccount(member('anne.martin@test.fr'), [{ email: 'Anne.Martin@Test.fr' }])).toBe(true);
+  });
+
+  it('matches by the partner email on either side', () => {
+    expect(isExistingAccount(member('anne@test.fr', 'paul@test.fr'), [{ email: 'Paul@test.fr' }])).toBe(true);
+    expect(isExistingAccount(member('anne@test.fr'), [{ email: 'paul@test.fr', email2: 'ANNE@test.fr' }])).toBe(true);
+  });
+
+  it('does not match other accounts nor empty emails', () => {
+    expect(isExistingAccount(member('anne@test.fr'), [{ email: 'paul@test.fr', email2: null }])).toBe(false);
+    expect(isExistingAccount(member(''), [{ email: 'paul@test.fr', email2: '' }])).toBe(false);
   });
 });
 
