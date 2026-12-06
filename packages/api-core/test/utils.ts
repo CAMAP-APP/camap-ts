@@ -1,9 +1,8 @@
 import { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
-import { ApolloError } from 'apollo-server-core';
 import * as cookieParser from 'cookie-parser';
-import { DocumentNode, print } from 'graphql';
+import { DocumentNode, GraphQLFormattedError, print } from 'graphql';
 import * as request from 'supertest';
 import { Connection } from 'typeorm';
 import {
@@ -20,6 +19,7 @@ patchTypeORMRepositoryWithBaseRepository();
 
 type ApolloTestResponse<TData> = {
   data?: TData;
+  errors?: ReadonlyArray<GraphQLFormattedError>;
 };
 
 type StringOrAst = string | DocumentNode;
@@ -147,7 +147,7 @@ export const createApolloClient = (
         });
       return { data: data || undefined, errors: errors || undefined } as
         | { data: TData; errors: undefined }
-        | { data: undefined; errors: ApolloError[] };
+        | { data: undefined; errors: ReadonlyArray<GraphQLFormattedError> };
     } catch (error) {
       console.log(error);
       throw error;
