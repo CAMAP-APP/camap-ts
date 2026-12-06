@@ -10,6 +10,7 @@ type Member = Pick<
   | 'city'
   | 'zipCode'
   | 'address1'
+  | 'address2'
   | 'phone'
   | 'email'
   | 'phone2'

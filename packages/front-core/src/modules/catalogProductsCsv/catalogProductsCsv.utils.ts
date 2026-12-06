@@ -1,7 +1,14 @@
 import Papa from 'papaparse';
+import {
+  countLineBreaks,
+  CSV_DELIMITER,
+  detectDelimiter,
+  isEmptyCsvRow,
+  normalizeHeader,
+  stripBom,
+  UTF8_BOM,
+} from '../../utils/csv';
 
-export const CSV_DELIMITER = ';';
-const UTF8_BOM = String.fromCharCode(0xfeff);
 const DEFAULT_VAT = 5.5;
 const MAX_NAME_LENGTH = 128;
 const MAX_REF_LENGTH = 32;
@@ -125,16 +132,6 @@ export interface ProductCsvParseResult {
   /** Columns found in the file */
   columns: ProductCsvColumn[];
 }
-
-/**
- * lowercase, without accents, spaces, dashes or underscores
- */
-const normalizeHeader = (header: string): string =>
-  header
-    .normalize('NFD')
-    .replace(/\p{Mn}/gu, '')
-    .replace(/[\s_\-'.]/g, '')
-    .toLowerCase();
 
 const formatNumber = (value: number): string => String(value).replace('.', ',');
 
@@ -282,20 +279,6 @@ const readProductRow = (
 };
 
 /**
- * The delimiter is the most frequent of ";", "," and tab in the header line.
- * Papaparse guessing is not reliable on short files or files with empty lines.
- */
-export const detectDelimiter = (content: string): string => {
-  const headerLine = content.split(/\r?\n/)[0];
-  const countOccurrences = (delimiter: string) => headerLine.split(delimiter).length - 1;
-  return [CSV_DELIMITER, ',', '\t'].reduce((best, delimiter) =>
-    countOccurrences(delimiter) > countOccurrences(best) ? delimiter : best,
-  );
-};
-
-const isEmptyRow = (row: string[]): boolean => row.every((cell) => cell.trim() === '');
-
-/**
  * Parse the content of a products CSV file (separator ";" or ",", quoted fields with line breaks).
  * Columns are found by their header, whatever their order.
  */
@@ -311,7 +294,7 @@ export const parseProductsCsv = (
     columns: [],
   };
 
-  const csvContent = content.startsWith(UTF8_BOM) ? content.slice(UTF8_BOM.length) : content;
+  const csvContent = stripBom(content);
   const parsed = Papa.parse<string[]>(csvContent, {
     delimiter: detectDelimiter(csvContent),
     skipEmptyLines: false,
@@ -321,7 +304,7 @@ export const parseProductsCsv = (
     return { ...emptyResult, fileError: 'unreadableFile' };
   }
   const rows = parsed.data;
-  if (!rows.length || isEmptyRow(rows[0])) return { ...emptyResult, fileError: 'emptyFile' };
+  if (!rows.length || isEmptyCsvRow(rows[0])) return { ...emptyResult, fileError: 'emptyFile' };
 
   const headerColumns = mapHeaders(rows[0], columnLabels);
   if (!headerColumns.includes('name')) {
@@ -333,13 +316,12 @@ export const parseProductsCsv = (
     columns: headerColumns.filter((column): column is ProductCsvColumn => column !== null),
   };
 
-  // Papaparse row index does not match the file line when cells contain line breaks
-  let line = 1 + (rows[0].join('').match(/\n/g)?.length ?? 0);
+  let line = 1 + countLineBreaks(rows[0]);
   rows.slice(1).forEach((row) => {
     line += 1;
     const rowLine = line;
-    line += row.join('').match(/\n/g)?.length ?? 0;
-    if (isEmptyRow(row)) return;
+    line += countLineBreaks(row);
+    if (isEmptyCsvRow(row)) return;
 
     const readCell: CellReader = (column) => {
       const index = headerColumns.indexOf(column);
