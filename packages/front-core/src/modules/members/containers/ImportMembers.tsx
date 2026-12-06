@@ -28,8 +28,9 @@ import {
 } from '../../../gql';
 import { decodeCsvFile } from '../../../utils/csv';
 import { useCamapTranslation } from '../../../utils/hooks/use-camap-translation';
-import ImportMembersTables from '../components/ImportMembersTables';
+import ImportMembersTables, { FoundAccountCell } from '../components/ImportMembersTables';
 import {
+  findExistingAccount,
   isExistingAccount,
   MEMBER_CSV_COLUMNS,
   MemberCsvColumn,
@@ -121,6 +122,25 @@ const ImportMembers = () => {
     setLoading(false);
     return { registeredUser: registered, unregisteredUser: unregistered };
   }, [data, users]);
+
+  // the account found may be someone else (e.g. the email of the file is the second email of an account)
+  const foundAccounts = React.useMemo((): FoundAccountCell[] | undefined => {
+    if (!registeredUser || !data?.getUsersFromEmails) return undefined;
+    return registeredUser.map((member) => {
+      const match = findExistingAccount(member, data.getUsersFromEmails);
+      if (!match) return { label: '', warning: false };
+      return {
+        label: t('foundAccountLabel', {
+          firstName: match.account.firstName,
+          lastName: match.account.lastName,
+          email: match.matchedEmail,
+        }),
+        warning: !match.sameName,
+        warningLabel: t('foundAccountOtherName'),
+      };
+    });
+  }, [registeredUser, data, t]);
+  const hasFoundAccountWithOtherName = !!foundAccounts?.some((account) => account.warning);
 
   // rows of existing accounts are not sent to the API (only their id) : their errors do not block the import
   const errors = React.useMemo(() => {
@@ -346,9 +366,18 @@ const ImportMembers = () => {
                       )}
                     </Alert>
                   </Box>
+                  {hasFoundAccountWithOtherName && (
+                    <Box mb={1} width="fit-content">
+                      <Alert severity="warning">
+                        {t('foundAccountOtherNameWarning')}
+                      </Alert>
+                    </Box>
+                  )}
                   <ImportMembersTables
                     users={registeredUser}
                     headers={headers}
+                    foundAccountHeader={t('foundAccount')}
+                    foundAccounts={foundAccounts}
                   />
                 </Box>
               )}

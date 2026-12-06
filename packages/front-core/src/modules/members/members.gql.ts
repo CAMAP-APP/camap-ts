@@ -150,6 +150,8 @@ export const getUsersFromEmails = gql`
   query getUsersFromEmails($emails: [String!]!) {
     getUsersFromEmails(emails: $emails) {
       id
+      firstName
+      lastName
       email
       email2
     }

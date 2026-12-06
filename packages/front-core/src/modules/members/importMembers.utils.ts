@@ -96,9 +96,19 @@ export interface MemberCsvParseResult {
 
 export type ExportableMember = Partial<Record<MemberCsvColumn, string | null>>;
 
-export interface AccountEmails {
+export interface ExistingAccount {
+  firstName?: string | null;
+  lastName?: string | null;
   email: string;
   email2?: string | null;
+}
+
+export interface ExistingAccountMatch<Account extends ExistingAccount> {
+  account: Account;
+  /** Email of the file that matched the account */
+  matchedEmail: string;
+  /** Whether the account has the name of the member or of the partner */
+  sameName: boolean;
 }
 
 const KNOWN_ERROR_CODES: MemberCsvErrorCode[] = ['email', 'phone', 'phone2', 'address1', 'zipCode', 'city'];
@@ -121,25 +131,43 @@ export const buildMembersCsv = (
   return `${UTF8_BOM}${csv}`;
 };
 
+const normalizeEmail = (email?: string | null): string => (email ?? '').trim().toLowerCase();
+
+const normalizeName = (firstName?: string | null, lastName?: string | null): string =>
+  normalizeHeader(`${firstName ?? ''}${lastName ?? ''}`);
+
 /**
- * Whether a member of the file matches an account (by its email or its partner email).
+ * Find the account matching a member of the file (by its email or its partner email,
+ * in the email or email2 of the account).
  * Emails are compared case-insensitively : imported emails are lowercased,
  * whereas some accounts were saved with uppercase letters.
+ * The account may belong to someone else than the member of the file
+ * (e.g. the email of the file is the second email of another account) : see sameName.
  */
-export const isExistingAccount = (member: string[], accounts: AccountEmails[]): boolean => {
-  const normalizeEmail = (email?: string | null) => (email ?? '').trim().toLowerCase();
-  const memberEmails = [
-    member[MEMBER_CSV_COLUMNS.indexOf('email')],
-    member[MEMBER_CSV_COLUMNS.indexOf('email2')],
-  ]
-    .map(normalizeEmail)
-    .filter((email) => email !== '');
-  return accounts.some((account) =>
-    [account.email, account.email2]
-      .map(normalizeEmail)
-      .some((accountEmail) => accountEmail !== '' && memberEmails.includes(accountEmail)),
-  );
+export const findExistingAccount = <Account extends ExistingAccount>(
+  member: string[],
+  accounts: Account[],
+): ExistingAccountMatch<Account> | null => {
+  const cell = (column: MemberCsvColumn) => member[MEMBER_CSV_COLUMNS.indexOf(column)];
+  const memberEmails = [cell('email'), cell('email2')].map(normalizeEmail).filter((email) => email !== '');
+
+  for (const account of accounts) {
+    const accountEmails = [account.email, account.email2].map(normalizeEmail);
+    const matchedEmail = memberEmails.find((email) => accountEmails.includes(email));
+    if (!matchedEmail) continue;
+
+    const accountName = normalizeName(account.firstName, account.lastName);
+    const memberNames = [
+      normalizeName(cell('firstName'), cell('lastName')),
+      normalizeName(cell('firstName2'), cell('lastName2')),
+    ];
+    return { account, matchedEmail, sameName: accountName === '' || memberNames.includes(accountName) };
+  }
+  return null;
 };
+
+export const isExistingAccount = (member: string[], accounts: ExistingAccount[]): boolean =>
+  findExistingAccount(member, accounts) !== null;
 
 /**
  * Map each column of the file to a known member column, using its header

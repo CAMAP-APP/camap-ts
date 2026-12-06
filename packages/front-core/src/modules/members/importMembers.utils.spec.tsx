@@ -1,5 +1,6 @@
 import {
   buildMembersCsv,
+  findExistingAccount,
   isExistingAccount,
   MEMBER_CSV_COLUMNS,
   MemberCsvColumn,
@@ -187,6 +188,32 @@ describe('isExistingAccount', () => {
   it('matches by the partner email on either side', () => {
     expect(isExistingAccount(member('anne@test.fr', 'paul@test.fr'), [{ email: 'Paul@test.fr' }])).toBe(true);
     expect(isExistingAccount(member('anne@test.fr'), [{ email: 'paul@test.fr', email2: 'ANNE@test.fr' }])).toBe(true);
+  });
+
+  it('tells whether the account found has the name of the member or of the partner', () => {
+    const row = member('michel@test.fr', 'micheline@test.fr');
+    row[MEMBER_CSV_COLUMNS.indexOf('firstName')] = 'Michel';
+    row[MEMBER_CSV_COLUMNS.indexOf('lastName')] = 'GALABRU';
+    row[MEMBER_CSV_COLUMNS.indexOf('firstName2')] = 'Micheline';
+    row[MEMBER_CSV_COLUMNS.indexOf('lastName2')] = 'GALABRU';
+
+    const sameMember = findExistingAccount(row, [{ firstName: 'Michel', lastName: 'Galabru', email: 'MICHEL@test.fr' }]);
+    expect(sameMember).toMatchObject({ matchedEmail: 'michel@test.fr', sameName: true });
+
+    // the partner email is the second email of the partner account, accents and case ignored
+    const partner = findExistingAccount(row, [
+      { firstName: 'Michéline', lastName: 'galabru', email: 'x@mozmail.com', email2: 'micheline@test.fr' },
+    ]);
+    expect(partner).toMatchObject({ matchedEmail: 'micheline@test.fr', sameName: true });
+
+    // the partner email is the second email of someone else
+    const otherPerson = findExistingAccount(row, [
+      { firstName: 'Pierre', lastName: 'KIROULE', email: 'y@mozmail.com', email2: 'micheline@test.fr' },
+    ]);
+    expect(otherPerson?.account.lastName).toBe('KIROULE');
+    expect(otherPerson?.sameName).toBe(false);
+
+    expect(findExistingAccount(row, [{ email: 'z@test.fr' }])).toBeNull();
   });
 
   it('does not match other accounts nor empty emails', () => {

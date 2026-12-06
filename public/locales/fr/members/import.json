@@ -2,7 +2,11 @@
   "importMembers": "Importer des membres",
   "fileNameLoading": "Chargement de {{fileName}}...",
   "peopleToImport": "Personnes à importer",
-  "existingAccounts": "Comptes existants",
+  "existingAccounts": "Personnes ayant déjà un compte sur {{theme.name}}",
+  "foundAccount": "Compte trouvé",
+  "foundAccountLabel": "{{firstName}} {{lastName}} (via {{email}})",
+  "foundAccountOtherName": "Nom différent du fichier",
+  "foundAccountOtherNameWarning": "Pour certaines lignes, l'email du fichier correspond à un compte qui porte un autre nom (par exemple l'email partenaire d'un autre compte). C'est ce compte qui sera invité ou ajouté à votre groupe : vérifiez ces lignes avant de valider.",
   "dropzone": {
     "text": "Glissez et déposez le fichier CSV ou cliquez ici",
     "dropReject": "Impossible d'ajouter le fichier {{ fileName }}. Le fichier doit être au format CSV."
