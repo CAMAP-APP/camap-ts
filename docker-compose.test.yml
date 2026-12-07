@@ -29,7 +29,7 @@ services:
       retries: 40
 
   tests:
-    image: node:20.19.5-slim
+    image: node:24.23.0-slim
     # Partage le réseau de MySQL : .env.test (DB_HOST=localhost) fonctionne tel quel
     network_mode: service:mysql
     depends_on:
