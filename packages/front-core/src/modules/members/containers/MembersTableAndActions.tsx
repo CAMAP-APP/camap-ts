@@ -10,14 +10,13 @@ import {
   InputAdornment,
   OutlinedInput,
   Paper,
-  styled,
   SxProps,
   Theme,
   Typography
 } from '@mui/material';
 import { debounce, deburr } from 'lodash';
+import { saveAs } from 'file-saver';
 import React from 'react';
-import { CSVLink } from 'react-csv';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import AlertError from '../../../components/utils/AlertError';
@@ -28,6 +27,7 @@ import {
 } from '../../../gql';
 import { formatUserList } from '../../../utils/fomat';
 import { useCamapTranslation } from '../../../utils/hooks/use-camap-translation';
+import { buildMembersCsv, MEMBER_CSV_COLUMNS, MemberCsvColumn } from '../importMembers.utils';
 import { MembersContext } from '../MembersContext';
 import Member from '../MemberType';
 import MemberLists from './MemberLists';
@@ -121,14 +121,6 @@ const SearchInput = ({
   );
 };
 
-const StyledCSVLink = styled(CSVLink)(({ theme }) => ({
-  textDecoration: 'none',
-
-  '&:focus,&:hover': {
-    textDecoration: 'none',
-  },
-}));
-
 const ButtonBottomIconSx = {
   fontSize: '1rem',
   marginRight: 0.5,
@@ -158,19 +150,24 @@ const MembersTableAndActions = () => {
 
   const members = membersData && membersData.getUserListInGroupByListType;
 
-  const csvHeaders: { key: keyof Member; label: string }[] =
-    React.useMemo(() => {
-      if (!filteredMembers || !filteredMembers.length) return [];
-      return Object.keys(filteredMembers[0]).map((key: string) => ({
-        key: key as keyof Member,
-        label: tCommon(key),
-      }));
-    }, [filteredMembers, tCommon]);
+  const csvColumnLabels = React.useMemo(
+    () =>
+      MEMBER_CSV_COLUMNS.reduce(
+        (labels, column) => ({ ...labels, [column]: tCommon(column) }),
+        {} as Record<MemberCsvColumn, string>,
+      ),
+    [tCommon],
+  );
 
   const csvFilename = React.useMemo(
     () => `${formatUserList(selectedUserList, tLists, false)}.csv`,
     [selectedUserList, tLists],
   );
+
+  const onExportClick = () => {
+    const csv = buildMembersCsv(filteredMembers || [], csvColumnLabels);
+    saveAs(new Blob([csv], { type: 'text/csv;charset=utf-8' }), csvFilename);
+  };
 
   const [unexpectedUnauthorizedError, setUnexpectedUnauthorizedError] =
     React.useState<boolean>(false);
@@ -307,18 +304,10 @@ const MembersTableAndActions = () => {
             </Button>
           </Grid>
           <Grid item>
-            <StyledCSVLink
-              data={filteredMembers || []}
-              headers={csvHeaders}
-              separator=";"
-              filename={csvFilename}
-              target="_blank"
-            >
-              <Button variant="outlined">
-                <CamapIcon id={CamapIconId.download} sx={ButtonBottomIconSx} />
-                {t('export')}
-              </Button>
-            </StyledCSVLink>
+            <Button variant="outlined" onClick={onExportClick}>
+              <CamapIcon id={CamapIconId.download} sx={ButtonBottomIconSx} />
+              {t('export')}
+            </Button>
           </Grid>
           <Grid item>
             <Button variant="outlined" onClick={onImportMembersClick}>

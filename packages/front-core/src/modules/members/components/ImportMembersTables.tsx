@@ -1,4 +1,5 @@
 import {
+  Box,
   Table,
   TableBody,
   TableCell,
@@ -7,12 +8,27 @@ import {
 } from '@mui/material';
 import React from 'react';
 
+export interface FoundAccountCell {
+  label: string;
+  /** The account does not have the name of the member : highlight it */
+  warning: boolean;
+  warningLabel?: string;
+}
+
 interface ImportMembersTablesProps {
   users: string[][];
   headers: string[];
+  /** Optional extra column : the CAMAP account found for each row */
+  foundAccountHeader?: string;
+  foundAccounts?: FoundAccountCell[];
 }
 
-const ImportMembersTables = ({ users, headers }: ImportMembersTablesProps) => {
+const ImportMembersTables = ({
+  users,
+  headers,
+  foundAccountHeader,
+  foundAccounts,
+}: ImportMembersTablesProps) => {
   return (
     <Table padding="checkbox" size="small">
       <TableHead>
@@ -20,6 +36,7 @@ const ImportMembersTables = ({ users, headers }: ImportMembersTablesProps) => {
           {headers.map((h) => (
             <TableCell key={h}>{h}</TableCell>
           ))}
+          {foundAccounts && <TableCell>{foundAccountHeader}</TableCell>}
         </TableRow>
       </TableHead>
       <TableBody>
@@ -34,6 +51,22 @@ const ImportMembersTables = ({ users, headers }: ImportMembersTablesProps) => {
                   {userProp}
                 </TableCell>
               ))}
+              {foundAccounts && (
+                <TableCell
+                  sx={{
+                    wordBreak: 'break-word',
+                    color: foundAccounts[index]?.warning ? 'warning.dark' : undefined,
+                    fontWeight: foundAccounts[index]?.warning ? 'bold' : undefined,
+                  }}
+                >
+                  {foundAccounts[index]?.label}
+                  {foundAccounts[index]?.warning && (
+                    <Box component="span" display="block">
+                      {foundAccounts[index]?.warningLabel}
+                    </Box>
+                  )}
+                </TableCell>
+              )}
             </TableRow>
           );
         })}

@@ -24,6 +24,7 @@ import {
   useCatalogProductsCsvQuery,
   useImportCatalogProductsMutation,
 } from '../../gql';
+import { decodeCsvFile } from '../../utils/csv';
 import { useCamapTranslation } from '../../utils/hooks/use-camap-translation';
 import {
   buildProductsCsv,
@@ -41,19 +42,6 @@ export interface Props {
 const ACCEPTED_FILES = [
   '.csv, text/csv, application/vnd.ms-excel, application/csv, text/x-csv, application/x-csv, text/comma-separated-values, text/x-comma-separated-values',
 ];
-
-/**
- * Spreadsheets save CSV files in UTF-8 or in Windows-1252 (Excel "CSV (séparateur : point-virgule)")
- */
-const decodeCsvFile = async (file: File): Promise<string> => {
-  const buffer = await file.arrayBuffer();
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(buffer);
-  } catch (error) {
-    if (!(error instanceof TypeError)) throw error;
-    return new TextDecoder('windows-1252').decode(buffer);
-  }
-};
 
 const CatalogProductsCsv = ({ catalogId }: Props) => {
   const { t } = useCamapTranslation({ t: 'catalog-products-csv' });

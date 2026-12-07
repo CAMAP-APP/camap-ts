@@ -1660,7 +1660,7 @@ export type GetUsersFromEmailsQueryVariables = Exact<{
 }>;
 
 
-export type GetUsersFromEmailsQuery = { __typename?: 'Query', getUsersFromEmails: Array<{ __typename?: 'User', id: number, email: string, email2?: string | null }> };
+export type GetUsersFromEmailsQuery = { __typename?: 'Query', getUsersFromEmails: Array<{ __typename?: 'User', id: number, firstName: string, lastName: string, email: string, email2?: string | null }> };
 
 export type SendInvitesToNewMembersMutationVariables = Exact<{
   groupId: Scalars['Int'];
@@ -3849,6 +3849,8 @@ export const GetUsersFromEmailsDocument = gql`
     query getUsersFromEmails($emails: [String!]!) {
   getUsersFromEmails(emails: $emails) {
     id
+    firstName
+    lastName
     email
     email2
   }
