@@ -191,8 +191,11 @@ export class UsersService {
     userId: number,
   ): Promise<UserEntity | undefined> {
     const user = await this.findOne(userId);
+    if (!user) return;
 
-    const isRefreshTokenMatching = await this.cryptoService.bcryptCompare(
+    // tokens hashed with bcrypt before the switch to SHA-256 never match:
+    // the user has to log in again
+    const isRefreshTokenMatching = this.cryptoService.isTokenMatching(
       refreshToken,
       user.currentRefreshToken,
     );
@@ -205,7 +208,7 @@ export class UsersService {
   @Transactional()
   async setCurrentRefreshToken(refreshToken: string, userId: number) {
     await this.lock(userId);
-    const currentHashedRefreshToken = await this.cryptoService.bcrypt(refreshToken);
+    const currentHashedRefreshToken = this.cryptoService.hashToken(refreshToken);
     await this.usersRepo.update(userId, {
       currentRefreshToken: currentHashedRefreshToken,
       ldate: new Date(),
