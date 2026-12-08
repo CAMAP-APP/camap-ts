@@ -1,15 +1,18 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Response } from 'express';
 import { Transactional } from 'typeorm-transactional-cls-hooked';
 import { setFlag } from '../common/haxeCompat';
-import { CacheService } from '../tools/cache.service';
 import { CryptoService } from '../tools/crypto.service';
 import { VariableNames, VariableService } from '../tools/variable.service';
 import { UserFlags } from '../users/models/user-flags';
 import { UserEntity } from '../users/models/user.entity';
 import { UsersService } from '../users/users.service';
+import {
+  getBlockingDelayReachedAt,
+  LoginAttemptService,
+} from './login-attempt.service';
 import { SessionService } from './session.service';
 import TokenPayload from './tokenPayload.interface';
 
@@ -27,37 +30,77 @@ export type UserWrappedWithCookies = {
 
 @Injectable()
 export class AuthService {
+  private readonly loginAttemptsLogger = new Logger('LoginAttempts');
+
   constructor(
     private readonly configService: ConfigService,
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
-    private readonly cacheService: CacheService,
     private readonly variableService: VariableService,
     private readonly sessionService: SessionService,
     private readonly cryptoService: CryptoService,
+    private readonly loginAttemptService: LoginAttemptService,
   ) {}
+
+  /**
+   * Login with a limit of attempts per account (see LoginAttemptService).
+   * Not transactional: the attempt must be recorded even if the login fails.
+   */
+  async loginWithAttemptLimit(
+    email: string,
+    password: string,
+    sid: string,
+  ): Promise<UserWrappedWithCookies> {
+    const reservation = await this.loginAttemptService.reserveAttempt(email);
+    if (!reservation.allowed) {
+      this.loginAttemptsLogger.warn(
+        `event=login-refused account=${await this.getAccountLogId(email)} attempts=${reservation.attempts}`,
+      );
+      throw new UnauthorizedException('bruteForce');
+    }
+
+    try {
+      const userAndCookies = await this.login(email, password, sid);
+      await this.loginAttemptService.clearAttempts(email);
+      return userAndCookies;
+    } catch (error) {
+      await this.logBlockingIfReached(email, reservation.attempts);
+      throw error;
+    }
+  }
+
+  /** Log when a failed attempt blocks the account (once per threshold) */
+  private async logBlockingIfReached(email: string, attempts: number) {
+    const delayInSeconds = getBlockingDelayReachedAt(attempts);
+    if (delayInSeconds === undefined) return;
+
+    this.loginAttemptsLogger.warn(
+      `event=login-blocked account=${await this.getAccountLogId(email)} attempts=${attempts} wait=${delayInSeconds}s`,
+    );
+  }
+
+  /** Identify an account in logs without writing the email: user id, or start of the email hash */
+  private async getAccountLogId(email: string): Promise<string> {
+    const user = await this.usersService.findOneByEmail(email);
+    if (user) return `user:${user.id}`;
+
+    const emailHash = this.cryptoService.hashToken(email.trim().toLowerCase());
+    return `unknown:${emailHash.slice(0, 12)}`;
+  }
 
   @Transactional()
   async login(
     email: string,
     password: string,
-    ip: string,
     sid: string,
   ): Promise<UserWrappedWithCookies> {
+    // same error for an unknown email and a wrong password: do not reveal which accounts exist
     const user = await this.usersService.findOneByEmail(email, true);
     if (!user) throw new UnauthorizedException('wrongCredentials');
 
-    // Anti bruteforce (désactivable temporairement via config)
-    if (this.isBruteForceEnabled()) {
-      const isIpBanned = await this.isBanned(ip);
-      if (isIpBanned) {
-        throw new UnauthorizedException('bruteForce');
-      }
-    }
-
     const isValidPassword = await this.isValidPassword(user, password);
     if (!isValidPassword) {
-      throw new UnauthorizedException('wrongPassword');
+      throw new UnauthorizedException('wrongCredentials');
     }
 
     // Update user
@@ -112,7 +155,8 @@ export class AuthService {
     user.firstName2 = firstName2;
     user.lastName2 = lastName2;
     user.phone2 = phone2;
-    user.pass = this.hashPasswordWithMD5(password);
+    // legacy MD5 hash no longer stored: bcrypt only
+    user.pass = '';
     user.pass2 = await this.hashPasswordWithBcrypt(password);
     user.flags = setFlag(UserFlags.HasEmailNotif24h, user.flags);
     user.lang = 'fr';
@@ -126,7 +170,6 @@ export class AuthService {
     password: string,
     firstName: string,
     lastName: string,
-    ip: string,
     sid: string,
     phone?: string,
     address1?: string,
@@ -152,7 +195,7 @@ export class AuthService {
       phone2,
     );
 
-    return this.login(user.email, password, ip, sid);
+    return this.login(user.email, password, sid);
   }
 
   getPayloadFromToken(
@@ -277,37 +320,6 @@ export class AuthService {
     )}; ${this.getDomainProperty()}`;
   }
 
-  private isBruteForceEnabled(): boolean {
-    return this.configService.get('DISABLE_BRUTE_FORCE') !== 'true';
-  }
-
-  @Transactional()
-  private async isBanned(ip: string) {
-    const badTriesString = await this.getIpBan(ip);
-
-    if (!badTriesString) return false;
-    if (parseInt(badTriesString, 10) < 5) return false;
-
-    return true;
-  }
-
-  @Transactional()
-  async recordBadLogin(_ip: string) {
-    if (!this.isBruteForceEnabled()) {
-      return 0;
-    }
-
-    const badTriesString = await this.getIpBan(_ip);
-    let badTries = parseInt(badTriesString, 10) || 0;
-    badTries += 1;
-    await this.cacheService.set(
-      this.getIpBanCacheName(_ip),
-      badTries.toString(),
-      60 * 10,
-    );
-    return badTries;
-  }
-
   hashPasswordWithMD5(password: string): string {
     return this.cryptoService.md5(password);
   }
@@ -327,18 +339,29 @@ export class AuthService {
       user.pass2 != null &&
       (await this.cryptoService.bcryptCompare(plainTextPassword, user.pass2));
 
-    if (isBcryptPasswordMatching) return true;
+    if (isBcryptPasswordMatching) {
+      if (this.cryptoService.bcryptNeedsRehash(user.pass2)) {
+        await this.usersService.update({
+          id: user.id,
+          pass2: await this.hashPasswordWithBcrypt(plainTextPassword),
+        });
+      }
+      return true;
+    }
 
-    // Then, check the md5 password
+    // Then, check the legacy md5 password
+    const hasMD5Password = user.pass != '' && user.pass != null;
     const isMD5PasswordMatching =
+      hasMD5Password &&
       this.hashPasswordWithMD5(plainTextPassword) === user.pass;
 
     if (!isMD5PasswordMatching) return false;
 
-    // MD5 password is correct, we can encrypt it to Bcrypt and store it
+    // MD5 password is correct: store it with Bcrypt and drop the MD5 hash
     const pass2 = await this.hashPasswordWithBcrypt(plainTextPassword);
     await this.usersService.update({
       id: user.id,
+      pass: '',
       pass2,
     });
 
@@ -355,13 +378,4 @@ export class AuthService {
 
     return `Domain=${host}`;
   };
-
-  @Transactional()
-  private async getIpBan(ip: string) {
-    return this.cacheService.get(this.getIpBanCacheName(ip));
-  }
-
-  private getIpBanCacheName(ip: string) {
-    return `${CacheService.PREFIXES.ipBan}-${ip}`;
-  }
 }
