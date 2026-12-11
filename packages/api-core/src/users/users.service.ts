@@ -342,8 +342,11 @@ export class UsersService {
 
   @Transactional()
   async create(user: UserEntity) {
+    // `pass` (legacy MD5) is NOT NULL: an empty string means "no MD5 hash" and must not become null
+    const pass = user.pass ?? '';
     return this.usersRepo.save({
       ...convertAllEmptyStringsToNull(user),
+      pass,
       cdate: new Date(),
     });
   }
