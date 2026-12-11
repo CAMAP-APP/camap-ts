@@ -144,7 +144,10 @@ export class UsersService {
     ) {
       throw new UpdateUserMailAlreadyInUse();
     }
-    return this.usersRepo.save(convertAllEmptyStringsToNull(user));
+    // `pass` (legacy MD5) is NOT NULL: an empty string means "no MD5 hash" and must not become null
+    const pass = user.pass;
+    const converted = convertAllEmptyStringsToNull(user);
+    return this.usersRepo.save(pass === undefined ? converted : { ...converted, pass: pass ?? '' });
   }
 
   @Transactional()
