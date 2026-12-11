@@ -1,7 +1,7 @@
 import { ConfigService } from '@nestjs/config';
+import { Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
-import { CacheService } from '../tools/cache.service';
 import { CryptoService } from '../tools/crypto.service';
 import { VariableService } from '../tools/variable.service';
 import { UserEntity } from '../users/models/user.entity';
@@ -11,6 +11,7 @@ import {
   AuthService,
   REFRESH_COOKIE_NAME,
 } from './auth.service';
+import { LoginAttemptService } from './login-attempt.service';
 import { SessionService } from './session.service';
 
 // should be place somewhere else to be available to all tests?
@@ -30,9 +31,6 @@ const MOCK_USER = {
 
 describe('AuthService', () => {
   let service: AuthService;
-  let config: {
-    DISABLE_BRUTE_FORCE?: string;
-  };
 
   const mockUserService = {
     findOneByEmail: () => {
@@ -43,9 +41,9 @@ describe('AuthService', () => {
     setCurrentRefreshToken: jest.fn(),
   };
 
-  const mockCacheService = {
-    get: jest.fn(),
-    set: jest.fn(),
+  const mockLoginAttemptService = {
+    reserveAttempt: jest.fn(),
+    clearAttempts: jest.fn(),
   };
 
   const mockSessionService = {
@@ -63,17 +61,13 @@ describe('AuthService', () => {
 
   const mockCryptoService = {
     bcryptCompare: jest.fn(),
+    bcryptNeedsRehash: jest.fn().mockReturnValue(false),
     md5: (s: string) => s,
     bcrypt: (s: string) => s,
   };
 
   beforeEach(async () => {
-    config = {};
-
     jest.clearAllMocks();
-    // clearAllMocks keeps queued `mockResolvedValueOnce` values: a value left
-    // unused by a test (e.g. when brute force is disabled) would leak into the next one.
-    mockCacheService.get.mockReset();
 
     const module = await Test.createTestingModule({
       providers: [
@@ -87,14 +81,12 @@ describe('AuthService', () => {
                 return JWT_ACCESS_TOKEN_EXPIRATION_TIME;
               if (key === 'JWT_REFRESH_TOKEN_EXPIRATION_TIME')
                 return JWT_REFRESH_TOKEN_EXPIRATION_TIME;
-              if (key === 'DISABLE_BRUTE_FORCE')
-                return config.DISABLE_BRUTE_FORCE;
             },
           },
         },
         { provide: UsersService, useValue: mockUserService },
         { provide: JwtService, useValue: mockJwtService },
-        { provide: CacheService, useValue: mockCacheService },
+        { provide: LoginAttemptService, useValue: mockLoginAttemptService },
         { provide: VariableService, useValue: mockVariableService },
         { provide: SessionService, useValue: mockSessionService },
         { provide: CryptoService, useValue: mockCryptoService },
@@ -115,30 +107,8 @@ describe('AuthService', () => {
         .mockResolvedValueOnce(undefined as never);
 
       await expect(
-        service.login('email@alilo.fr', 'password', '192.0.0.1', 'sid'),
+        service.login('email@alilo.fr', 'password', 'sid'),
       ).rejects.toThrow('wrongCredentials');
-    });
-
-    it('If is banned, should throw error', async () => {
-      jest.spyOn(mockCacheService, 'get').mockResolvedValueOnce('5');
-
-      await expect(
-        service.login('email@alilo.fr', 'password', '192.0.0.1', 'sid'),
-      ).rejects.toThrow('bruteForce');
-    });
-
-    it('If brute force is disabled, should not throw bruteForce even if cache says banned', async () => {
-      config.DISABLE_BRUTE_FORCE = 'true';
-
-      jest.spyOn(mockCacheService, 'get').mockResolvedValueOnce('5');
-      jest.spyOn(service, 'isValidPassword').mockResolvedValueOnce(true);
-      jest.spyOn(mockSessionService, 'getBySid').mockResolvedValueOnce({});
-      jest.spyOn(mockJwtService, 'sign').mockReturnValueOnce('jwttoken');
-      jest.spyOn(mockJwtService, 'sign').mockReturnValueOnce('wtrefreshtoken');
-
-      await expect(
-        service.login('email@alilo.fr', 'password', '192.0.0.1', 'sid'),
-      ).resolves.toBeDefined();
     });
 
     it(`If password is correct, 
@@ -154,12 +124,10 @@ describe('AuthService', () => {
       const result = await service.login(
         'email@alilo.fr',
         'password',
-        '192.0.0.1',
         'sid',
       );
       const date = dateSpy.mock.instances[0];
 
-      expect(mockCacheService.set).not.toHaveBeenCalled();
       expect(mockSessionService.update).toHaveBeenCalledTimes(1);
       expect(mockSessionService.update).toHaveBeenCalledWith({
         uid: 1,
@@ -180,10 +148,77 @@ describe('AuthService', () => {
       );
     });
 
-    it('If password is wrong, should throw an error', async () => {
+    it('If password is wrong, should throw the same error as an unknown email', async () => {
       await expect(
-        service.login('email@alilo.fr', 'password', '192.0.0.1', 'sid'),
-      ).rejects.toThrow('wrongPassword');
+        service.login('email@alilo.fr', 'password', 'sid'),
+      ).rejects.toThrow('wrongCredentials');
+    });
+  });
+
+  describe('loginWithAttemptLimit', () => {
+    it('If the account is blocked, should throw without checking the password', async () => {
+      mockLoginAttemptService.reserveAttempt.mockResolvedValueOnce({
+        allowed: false,
+        attempts: 7,
+      });
+      const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+      const isValidPasswordSpy = jest.spyOn(service, 'isValidPassword');
+
+      await expect(
+        service.loginWithAttemptLimit('email@alilo.fr', 'password', 'sid'),
+      ).rejects.toThrow('bruteForce');
+      expect(isValidPasswordSpy).not.toHaveBeenCalled();
+      expect(warnSpy).toHaveBeenCalledWith(
+        'event=login-refused account=user:1 attempts=7',
+      );
+    });
+
+    it('If the login fails, should keep the attempt counted', async () => {
+      mockLoginAttemptService.reserveAttempt.mockResolvedValueOnce({
+        allowed: true,
+        attempts: 2,
+      });
+      const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+
+      await expect(
+        service.loginWithAttemptLimit('email@alilo.fr', 'password', 'sid'),
+      ).rejects.toThrow('wrongCredentials');
+      expect(mockLoginAttemptService.clearAttempts).not.toHaveBeenCalled();
+      expect(warnSpy).not.toHaveBeenCalled();
+    });
+
+    it('If a failed login reaches a threshold, should log the blocking', async () => {
+      mockLoginAttemptService.reserveAttempt.mockResolvedValueOnce({
+        allowed: true,
+        attempts: 5,
+      });
+      const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+
+      await expect(
+        service.loginWithAttemptLimit('email@alilo.fr', 'password', 'sid'),
+      ).rejects.toThrow('wrongCredentials');
+      expect(warnSpy).toHaveBeenCalledWith(
+        'event=login-blocked account=user:1 attempts=5 wait=300s',
+      );
+    });
+
+    it('If the login succeeds, should reset the attempts', async () => {
+      const mockLoginResult = {
+        user: MOCK_USER as UserEntity,
+        cookies: { withAccessToken: '' },
+      };
+      mockLoginAttemptService.reserveAttempt.mockResolvedValueOnce({
+        allowed: true,
+        attempts: 1,
+      });
+      jest.spyOn(service, 'login').mockResolvedValueOnce(mockLoginResult);
+
+      await expect(
+        service.loginWithAttemptLimit('email@alilo.fr', 'password', 'sid'),
+      ).resolves.toEqual(mockLoginResult);
+      expect(mockLoginAttemptService.clearAttempts).toHaveBeenCalledWith(
+        'email@alilo.fr',
+      );
     });
   });
 
@@ -195,7 +230,6 @@ describe('AuthService', () => {
           'password',
           'firstname',
           'lastname',
-          '192.0.0.1',
           'sid',
         ),
       ).rejects.toThrow('emailAlreadyRegistered');
@@ -223,7 +257,6 @@ describe('AuthService', () => {
         'password',
         firstName,
         lastName,
-        '192.0.0.1',
         'sid',
       );
 
@@ -234,8 +267,8 @@ describe('AuthService', () => {
       expect(createdUser.email).toEqual(email);
       expect(createdUser.firstName).toEqual(firstName);
       expect(createdUser.lastName).toEqual(lastName);
-      expect(createdUser.pass).toBeDefined();
-      expect(createdUser.pass2).toBeDefined();
+      expect(createdUser.pass).toEqual('');
+      expect(createdUser.pass2).toBeTruthy();
     });
   });
 
@@ -255,10 +288,30 @@ describe('AuthService', () => {
       );
 
       expect(result).toBe(true);
+      expect(mockUserService.update).not.toHaveBeenCalled();
+    });
+
+    it(`If bcrypt password is correct but hashed with an old cost,
+        Should return true and rehash it`, async () => {
+      jest
+        .spyOn(mockCryptoService, 'bcryptCompare')
+        .mockResolvedValueOnce(Promise.resolve(true));
+      mockCryptoService.bcryptNeedsRehash.mockReturnValueOnce(true);
+
+      const result = await service.isValidPassword(
+        { pass2: 'oldCostHash', id: 1 } as UserEntity,
+        'password',
+      );
+
+      expect(result).toBe(true);
+      expect(mockUserService.update).toHaveBeenCalledWith({
+        id: 1,
+        pass2: 'password',
+      });
     });
 
     it(`If the bcrypt password is not correct but the MD5 password is correct,
-        Should return true and set the bcrypt password`, async () => {
+        Should return true, set the bcrypt password and clear the MD5 password`, async () => {
       const mockPassword = 'password';
       const md5EncryptedPassword = service.hashPasswordWithMD5(mockPassword);
       const bcryptPasswordSpy = jest.spyOn(service, 'hashPasswordWithBcrypt');
@@ -278,8 +331,19 @@ describe('AuthService', () => {
 
       expect(mockUserService.update).toHaveBeenCalledWith({
         id: 1,
+        pass: '',
         pass2: bcryptEncryptedPassword,
       });
+    });
+
+    it(`If there is neither a bcrypt nor an MD5 password,
+       Should return false`, async () => {
+      const result = await service.isValidPassword(
+        { pass2: '', pass: '', id: 1 } as UserEntity,
+        '',
+      );
+
+      expect(result).toBe(false);
     });
 
     it(`If both the bcrypt password and the MD5 password are not correct,
@@ -294,25 +358,6 @@ describe('AuthService', () => {
       );
 
       expect(result).toBe(false);
-    });
-  });
-
-  describe('recordBadLogin', () => {
-    it('Should increment and return the number of bad login', async () => {
-      jest.spyOn(mockCacheService, 'get').mockResolvedValueOnce('1');
-      const badLogin = await service.recordBadLogin('ip');
-      expect(badLogin).toBe(2);
-      expect(mockCacheService.set).toHaveBeenCalled();
-    });
-
-    it('Should do nothing if brute force is disabled', async () => {
-      config.DISABLE_BRUTE_FORCE = 'true';
-
-      const badLogin = await service.recordBadLogin('ip');
-
-      expect(badLogin).toBe(0);
-      expect(mockCacheService.get).not.toHaveBeenCalled();
-      expect(mockCacheService.set).not.toHaveBeenCalled();
     });
   });
 });
