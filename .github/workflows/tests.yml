@@ -1,7 +1,7 @@
 name: Tests (camap-ts)
 
 # Lance les tests de docker-compose.test.yml (voir docs/tests.md) sur chaque PR
-# vers staging ou master : unitaires et e2e api-core (MySQL 8), front-core src/utils.
+# vers staging ou master : unitaires et e2e api-core (MySQL 8), front-core hors src/components.
 on:
   pull_request:
     branches:
