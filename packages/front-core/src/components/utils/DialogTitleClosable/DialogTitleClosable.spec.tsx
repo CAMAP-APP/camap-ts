@@ -7,13 +7,13 @@ import Component from './DialogTitleClosable';
 describe('Components/utils/DialogTitleClosable', () => {
   afterEach(cleanup);
 
-  it('shoul return a h2', () => {
+  it('should return a h2', () => {
     const title = 'A title';
-    const { getByText } = render(<Component>{title}</Component>);
-    getByText(title, { selector: 'h2' });
+    const { getByRole } = render(<Component>{title}</Component>);
+    getByRole('heading', { level: 2, name: title });
   });
 
-  it('shoul return a h4', () => {
+  it('should return a h4', () => {
     const title = 'A title';
     const { getByText } = render(
       <Component disableTypography>
@@ -23,7 +23,7 @@ describe('Components/utils/DialogTitleClosable', () => {
     getByText(title, { selector: 'h4' });
   });
 
-  it('shoul return an action', () => {
+  it('should return an action', () => {
     const onClose = jest.fn();
     const title = 'A title';
     const { container } = render(<Component onClose={onClose}>{title}</Component>);

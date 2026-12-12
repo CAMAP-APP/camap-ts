@@ -1,4 +1,4 @@
-# Environnement de tests camap-ts (unitaires + e2e + front) — voir docs/tests.md
+# Environnement de tests camap-ts (camap-common, api-core unitaires + e2e, front-core) — voir docs/tests.md
 #
 #   docker compose -f docker-compose.test.yml run --rm tests
 #   docker compose -f docker-compose.test.yml down
@@ -53,10 +53,10 @@ services:
         tar -C /src --exclude=node_modules --exclude=.git --exclude=dist -cf - . | tar -xf -
         npm install --no-audit --no-fund
         npm run build:common
+        npm test --prefix packages/camap-common
         npm test --prefix packages/api-core
         npm run test:e2e --prefix packages/api-core
-        # Les specs de composants (src/components) sont obsolètes : elles sont exclues
-        npm test --prefix packages/front-core -- --testPathIgnorePatterns /src/components/
+        npm test --prefix packages/front-core
 
 volumes:
   node_modules_root:

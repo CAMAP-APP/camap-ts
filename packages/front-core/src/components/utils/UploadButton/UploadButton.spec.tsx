@@ -28,11 +28,22 @@ describe('Components/utils/UploadButton', () => {
     });
     const { input } = setup(
       {
+        loading: false,
         onChange,
       },
       'A label',
     );
     fireEvent.change(input, { target: { files: [file] } });
     expect(onChange).toHaveBeenCalled();
+  });
+
+  it('should display a loader instead of the label while loading', () => {
+    const { getByRole, queryByText } = render(
+      <Component loading onChange={() => {}}>
+        A label
+      </Component>,
+    );
+    getByRole('progressbar');
+    expect(queryByText('A label')).toBeNull();
   });
 });

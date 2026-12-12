@@ -5,16 +5,17 @@ Le code TS utilise Jest pour les tests unitaires et e2e (end to end). Les tests 
 | Package | Jest | Tests | Lancés en CI |
 | --- | --- | --- | --- |
 | `api-core` | 27 (ts-jest) | unitaires `src/**/*.spec.ts`, e2e `test/**/*.e2e-spec.ts` (MySQL) | oui |
-| `front-core` | 28 (babel-jest, jsdom) | `src/**/*.spec.tsx`, sauf `src/components` (obsolètes) | oui |
-| `camap-common` | 30 | `src/**/*.spec.ts` | non : ils échouent en l'état avant même de s'exécuter (`Cannot use import statement outside a module`, syntaxe TypeScript non reconnue), configuration Jest/Babel à réparer |
+| `front-core` | 28 (babel-jest, jsdom) | `src/**/*.spec.tsx` | oui |
+| `camap-common` | 30 (babel-jest) | `src/**/*.spec.ts` | oui |
 
 ## Lancer tous les tests dans Docker (recommandé)
 
 `docker-compose.test.yml` fournit un MySQL 8 configuré et un conteneur Node 24 qui copie les sources (le dépôt et les `node_modules` de l'hôte ne sont ni modifiés ni utilisés), puis lance :
 
-1. les tests unitaires d'api-core ;
-2. les tests e2e d'api-core ;
-3. les tests de front-core, hors `src/components`.
+1. les tests de camap-common ;
+2. les tests unitaires d'api-core ;
+3. les tests e2e d'api-core ;
+4. les tests de front-core.
 
 ```bash
 docker compose -f docker-compose.test.yml run --rm tests
@@ -67,11 +68,11 @@ Les deux scripts utilisent `--forceExit` : le message « Force exiting Jest: Hav
 
 ### front-core
 
-Depuis `packages/front-core` : `npm run test` (ou `npm run test:watch`). Pour reproduire la CI :
+Depuis `packages/front-core` : `npm run test` (ou `npm run test:watch`).
 
-```bash
-npm run test -- --testPathIgnorePatterns /src/components/
-```
+### camap-common
+
+Depuis `packages/camap-common` : `npm run test` (ou `npm run test:watch`).
 
 ## Configuration Jest d'api-core
 
@@ -89,4 +90,12 @@ Les tests e2e ont un délai de 18 s par test (`testTimeout`).
 
 Jest 28 avec `jest-environment-jsdom` et `babel-jest` ; utilitaires de test dans `packages/front-core/test` (`setupTests.js`, i18n, MUI pickers).
 
-Les specs de `src/components` sont antérieures à la migration MUI v5 / React 18 et ne passent plus (`@testing-library/react` 10, assertions sur l'ancien DOM MUI v4, import de `test/fix-react-16-8` absent) ; elles restent à réécrire. Une fois réparées, retirer l'exclusion `--testPathIgnorePatterns /src/components/` de `docker-compose.test.yml`.
+Points d'attention avec MUI v5 et `@testing-library/react` 10 :
+
+- chercher les éléments par rôle (`getByRole('dialog')`, `getByRole('button', { name })`, `getByRole('heading', { level: 2, name })`) plutôt que par balise : MUI v5 ajoute des `div` intermédiaires et plusieurs éléments `role="presentation"` ;
+- `Autocomplete` remet à zéro le texte saisi si le champ n'a pas le focus : donner le focus au champ (`act(() => input.focus())`) avant `fireEvent.change` ;
+- les composants contrôlés (ex. `ISO31661Selector`) se testent avec un parent qui garde la valeur dans un state, comme le fait Formik.
+
+## Configuration Jest de camap-common
+
+Jest 30 avec `babel-jest` et `babel.config.js` (`@babel/preset-env`, `@babel/preset-typescript`) ; le build, lui, passe par rollup et TypeScript. `rootDir` doit rester le dossier du package (les tests sont cherchés dans `src` via `roots`) : babel-jest cherche `babel.config.js` dans `rootDir`.
