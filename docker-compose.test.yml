@@ -53,6 +53,9 @@ services:
         tar -C /src --exclude=node_modules --exclude=.git --exclude=dist -cf - . | tar -xf -
         npm install --no-audit --no-fund
         npm run build:common
+        # Vérification des types (le build webpack et Jest ne la font pas)
+        npm run tsc --prefix packages/api-core
+        npm run tsc --prefix packages/front-core
         npm test --prefix packages/camap-common
         npm test --prefix packages/api-core
         npm run test:e2e --prefix packages/api-core
