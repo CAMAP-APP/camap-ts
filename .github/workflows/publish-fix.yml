@@ -26,7 +26,7 @@ jobs:
     # Ne s’exécute que pour branches/tags "fix"
     if: startsWith(github.ref, 'refs/heads/fix-') || startsWith(github.ref, 'refs/tags/fix-')
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
 
       - name: (Optional) block if commit already in master/staging
@@ -51,12 +51,12 @@ jobs:
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/fix-') || startsWith(github.ref, 'refs/heads/fix-')
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
 
       - name: Login to GHCR
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -82,7 +82,7 @@ jobs:
 
       - name: Build & push (tag fix-*)
         if: github.ref_type == 'tag'
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         env: { BUILDKIT_PROGRESS: plain }
         with:
           context: .
@@ -118,7 +118,7 @@ jobs:
 
       - name: Build & push (fix branches)
         if: github.ref_type == 'branch'
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         env: { BUILDKIT_PROGRESS: plain }
         with:
           context: .
