@@ -1,7 +1,6 @@
 import React from 'react';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import { Typography } from '@mui/material';
-import userEvent from '@testing-library/user-event';
 import Component from './DialogTitleClosable';
 
 describe('Components/utils/DialogTitleClosable', () => {
@@ -16,7 +15,7 @@ describe('Components/utils/DialogTitleClosable', () => {
   it('should return a h4', () => {
     const title = 'A title';
     const { getByText } = render(
-      <Component disableTypography>
+      <Component>
         <Typography variant="h4">{title}</Typography>
       </Component>,
     );
@@ -29,7 +28,7 @@ describe('Components/utils/DialogTitleClosable', () => {
     const { container } = render(<Component onClose={onClose}>{title}</Component>);
     const buttonList = container.querySelectorAll('button[type=button]');
     expect(buttonList.length).toBe(1);
-    userEvent.click(buttonList[0]);
+    fireEvent.click(buttonList[0]);
     expect(onClose).toBeCalled();
   });
 });
