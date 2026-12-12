@@ -3,7 +3,7 @@
 Le code TS utilise Jest pour les tests unitaires et e2e (end to end). Les tests en Haxe (camap-hx) sont tombés en désuétude.
 
 | Package | Jest | Tests | Lancés en CI |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `api-core` | 27 (ts-jest) | unitaires `src/**/*.spec.ts`, e2e `test/**/*.e2e-spec.ts` (MySQL) | oui |
 | `front-core` | 28 (babel-jest, jsdom) | `src/**/*.spec.tsx`, sauf `src/components` (obsolètes) | oui |
 | `camap-common` | 30 | `src/**/*.spec.ts` | non : ils échouent en l'état avant même de s'exécuter (`Cannot use import statement outside a module`, syntaxe TypeScript non reconnue), configuration Jest/Babel à réparer |
@@ -49,7 +49,7 @@ Les workflows `publish-*.yml` et `docker-publish.yml` ne lancent pas de tests : 
 Depuis `packages/api-core` (le `package.json` racine ne définit pas de script `test`) :
 
 | Commande | Rôle |
-|---|---|
+| --- | --- |
 | `npm run test ['<filtre>']` | tests unitaires (`src/**/*.spec.ts`), avec `TZ=UTC` |
 | `npm run test:e2e ['<filtre>']` | tests e2e (`test/**/*.e2e-spec.ts`), avec `TZ=UTC`, en série (`-i`) car toutes les suites partagent la base ; compile d'abord les templates de mails (`pretest:e2e` → `mails/dist`) |
 | `npm run test:cov` | couverture des tests unitaires |
@@ -85,7 +85,7 @@ Jest 27 nécessite quelques adaptations, présentes à l'identique dans `jest.co
 
 Les tests e2e ont un délai de 18 s par test (`testTimeout`).
 
-## front-core
+## Configuration Jest de front-core
 
 Jest 28 avec `jest-environment-jsdom` et `babel-jest` ; utilitaires de test dans `packages/front-core/test` (`setupTests.js`, i18n, MUI pickers).
 
