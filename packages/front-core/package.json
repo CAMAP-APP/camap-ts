@@ -10,7 +10,8 @@
     "precommit": "lint-staged",
     "storybook": "storybook dev -p 6006 --no-open",
     "test": "jest",
-    "test:watch": "jest --watch"
+    "test:watch": "jest --watch",
+    "tsc": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
     "@apollo/client": "^3.7.3",

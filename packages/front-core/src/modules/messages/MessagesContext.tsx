@@ -1,7 +1,7 @@
 import { ApolloError } from '@apollo/client';
 import { UserLists } from 'camap-common';
 import React, { useCallback, useRef } from 'react';
-import { AttachmentFileInput, Group, Message, User } from '../../gql';
+import { AttachmentFileInput, GetLatestMessagesQuery, User } from '../../gql';
 import { clearImageFiles } from './utils/imageFileRegistry';
 
 interface MessagesContextProviderProps {
@@ -21,12 +21,8 @@ export type Recipient = Partial<
     | 'email2'
   >
 >;
-export type LatestMessagesType = Pick<
-  Message,
-  'title' | 'date' | 'slateContent' | 'recipientListId' | 'attachments'
-> & {
-  group?: Pick<Group, 'name'> | null | undefined;
-};
+/** A message of the getLatestMessages query, as received (attachments included) */
+export type LatestMessagesType = GetLatestMessagesQuery['getLatestMessages'][number];
 
 export type EmbeddedImagesFlushResult = {
   attachments: AttachmentFileInput[];

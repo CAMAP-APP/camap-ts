@@ -18,3 +18,6 @@ if (typeof window !== 'undefined') {
     window._Camap = window._Camap || {};
     window._Camap.clearNotifications = clearNotifications;
 }
+
+// Module (isolatedModules) : ce fichier n'exporte rien, il est chargé pour ses effets
+export {};

@@ -48,6 +48,7 @@ const MembersTableBody = <H extends string, T extends DefaultFormattedMember & M
             let idProp = {};
             if (hasCheckbox && cellIndex === 0)
               idProp = { id: checkboxLabelId };
+            const value = row[cell];
             cells.push(
               <TableCell
                 key={`${row.id}${String(cell)}`}
@@ -56,11 +57,9 @@ const MembersTableBody = <H extends string, T extends DefaultFormattedMember & M
                   wordBreak: 'break-word',
                 }}
               >
-                {
-                  (typeof row[cell] === 'object' && row[cell] instanceof Date)
-                    ? formatAbsoluteDate(row[cell] as unknown as Date, true, true, true)
-                    : row[cell]
-                }
+                {value instanceof Date
+                  ? formatAbsoluteDate(value, true, true, true)
+                  : value}
               </TableCell>,
             );
           });
