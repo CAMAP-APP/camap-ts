@@ -24,7 +24,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # Dossier de l'hôte monté sur /root/.npm du conteneur (docker-compose.test.yml)
       - name: Dossier du cache npm
@@ -33,7 +33,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/npm-cache"
 
       - name: Cache npm
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ env.NPM_CACHE }}
           key: npm-tests-${{ runner.os }}-${{ hashFiles('**/package-lock.json') }}
