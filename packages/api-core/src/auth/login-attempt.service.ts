@@ -73,22 +73,23 @@ export class LoginAttemptService {
     const name = this.getCacheName(email);
     const expire = addSeconds(now, LOGIN_ATTEMPTS_TTL_SECONDS);
 
-    const incremented = await this.incrementIfAllowed(name, now, expire);
-    if (incremented) return incremented;
+    // The counter is created first: the UPDATE below then always finds a row, so that
+    // an UPDATE without effect really means a blocked account, even with parallel attempts.
+    // A second round is only needed if the counter is cleared (successful login) in between.
+    for (let round = 0; round < 2; round += 1) {
+      const inserted: MysqlOkPacket = await this.cacheRepo.query(
+        `INSERT IGNORE INTO Cache (name, value, expire, cdate) VALUES (?, '1', ?, ?)`,
+        [name, expire, now],
+      );
+      if (inserted.affectedRows === 1) return { allowed: true, attempts: 1 };
 
-    const inserted: MysqlOkPacket = await this.cacheRepo.query(
-      `INSERT IGNORE INTO Cache (name, value, expire, cdate) VALUES (?, '1', ?, ?)`,
-      [name, expire, now],
-    );
-    if (inserted.affectedRows === 1) return { allowed: true, attempts: 1 };
+      const incremented = await this.incrementIfAllowed(name, now, expire);
+      if (incremented !== undefined) return { allowed: true, attempts: incremented };
 
-    // the row was created by a parallel attempt in the meantime
-    return (
-      (await this.incrementIfAllowed(name, now, expire)) ?? {
-        allowed: false,
-        attempts: await this.getAttempts(name),
-      }
-    );
+      const attempts = await this.getAttempts(name);
+      if (attempts > 0) return { allowed: false, attempts };
+    }
+    return { allowed: false, attempts: 0 };
   }
 
   /** Reset the counter after a successful login */
@@ -97,14 +98,14 @@ export class LoginAttemptService {
   }
 
   /**
-   * @returns undefined if there is no counter yet for this email,
-   * a reservation with allowed = false if the account is blocked
+   * @returns the new number of attempts, or undefined if the account is blocked
+   * (or if there is no counter for this email)
    */
   private async incrementIfAllowed(
     name: string,
     now: Date,
     expire: Date,
-  ): Promise<LoginAttemptReservation | undefined> {
+  ): Promise<number | undefined> {
     // - assignments are evaluated from left to right: `value` reads the previous `expire`
     // - LAST_INSERT_ID(x) returns x in `insertId`: the new counter is read atomically
     const updated: MysqlOkPacket = await this.cacheRepo.query(
@@ -116,13 +117,7 @@ export class LoginAttemptService {
           AND (expire < ? OR cdate <= DATE_SUB(?, INTERVAL ${MIN_DELAY_SQL} SECOND))`,
       [now, now, expire, name, now, now],
     );
-    if (updated.affectedRows === 1) {
-      return { allowed: true, attempts: updated.insertId };
-    }
-
-    const attempts = await this.getAttempts(name);
-    if (attempts === 0) return undefined;
-    return { allowed: false, attempts };
+    return updated.affectedRows === 1 ? updated.insertId : undefined;
   }
 
   private async getAttempts(name: string): Promise<number> {
