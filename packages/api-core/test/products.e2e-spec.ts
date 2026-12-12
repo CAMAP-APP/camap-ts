@@ -1,5 +1,5 @@
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { gql } from 'apollo-server-core';
+import { gql } from 'graphql-tag';
 import { Unit } from 'camap-common';
 import { Repository } from 'typeorm';
 import { DatasetGenerators } from '../src/dev/dataset-generator';
