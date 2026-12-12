@@ -1,5 +1,5 @@
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { gql } from 'apollo-server-core';
+import { gql } from 'graphql-tag';
 import { Repository } from 'typeorm';
 import { DatasetGenerators } from '../src/dev/dataset-generator';
 import { GroupEntity } from '../src/groups/entities/group.entity';
