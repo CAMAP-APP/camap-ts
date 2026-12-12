@@ -123,11 +123,14 @@ function BaseLeafStatic({
         return <React.Fragment key={index}>{leafElement}</React.Fragment>;
     });
 
-    return renderText({
-        attributes: { 'data-slate-node': 'text' as const, ref: null },
-        children: leafElements,
-        text: text as Text,
-    });
+    // renderText may return undefined: a component must return null instead
+    return (
+        renderText({
+            attributes: { 'data-slate-node': 'text' as const, ref: null },
+            children: leafElements,
+            text: text as Text,
+        }) ?? null
+    );
 }
 
 export const LeafStatic = React.memo(BaseLeafStatic, (prev, next) => {

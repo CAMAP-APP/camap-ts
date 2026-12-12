@@ -12,10 +12,13 @@ Le code TS utilise Jest pour les tests unitaires et e2e (end to end). Les tests 
 
 `docker-compose.test.yml` fournit un MySQL 8 configuré et un conteneur Node 24 qui copie les sources (le dépôt et les `node_modules` de l'hôte ne sont ni modifiés ni utilisés), puis lance :
 
-1. les tests de camap-common ;
-2. les tests unitaires d'api-core ;
-3. les tests e2e d'api-core ;
-4. les tests de front-core.
+1. la vérification des types (`npm run tsc`) d'api-core puis de front-core ;
+2. les tests de camap-common ;
+3. les tests unitaires d'api-core ;
+4. les tests e2e d'api-core ;
+5. les tests de front-core.
+
+La vérification des types est nécessaire : ni le build webpack du front (`babel-loader`) ni Jest (`isolatedModules` en e2e, `babel-jest` côté front) ne la font.
 
 ```bash
 docker compose -f docker-compose.test.yml run --rm tests
@@ -55,7 +58,7 @@ Depuis `packages/api-core` (le `package.json` racine ne définit pas de script `
 | `npm run test:e2e ['<filtre>']` | tests e2e (`test/**/*.e2e-spec.ts`), avec `TZ=UTC`, en série (`-i`) car toutes les suites partagent la base ; compile d'abord les templates de mails (`pretest:e2e` → `mails/dist`) |
 | `npm run test:cov` | couverture des tests unitaires |
 | `npm run test:watch` | tests unitaires en mode watch |
-| `npm run tsc` | vérification des types, tests compris (`tsconfig.check.json`) ; non lancée par la CI |
+| `npm run tsc` | vérification des types, tests compris (`tsconfig.check.json`) ; lancée par la CI |
 
 Filtre : [documentation Jest](https://jestjs.io/docs/cli#jest-regexfortestfiles).
 
@@ -68,7 +71,7 @@ Les deux scripts utilisent `--forceExit` : le message « Force exiting Jest: Hav
 
 ### front-core
 
-Depuis `packages/front-core` : `npm run test` (ou `npm run test:watch`).
+Depuis `packages/front-core` : `npm run test` (ou `npm run test:watch`) ; `npm run tsc` pour la vérification des types (`tsconfig.json`), lancée par la CI.
 
 ### camap-common
 

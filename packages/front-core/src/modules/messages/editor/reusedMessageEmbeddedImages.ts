@@ -1,13 +1,15 @@
 import type { BaseNode } from 'slate';
-import {
-  AttachmentFileInput,
-  AttachmentUnion,
-  EmbeddedImageAttachment,
-} from '../../../gql';
+import { AttachmentFileInput, EmbeddedImageAttachment } from '../../../gql';
 import { getContentAndTypeFromBase64EncodedImage } from '../../../utils/image';
 import { isUrl } from '@utils/url';
 import { getCid } from '../utils/cid';
 import { hydrateMessageImagesFromAttachments } from './hydrateMessageImagesFromAttachments';
+
+/**
+ * Attachments of a reused message, as received from a query: only the embedded
+ * images (with a cid) are used here, the other attachments are ignored.
+ */
+type ReusedMessageAttachment = EmbeddedImageAttachment | { fileName: string };
 
 /**
  * Build AttachmentFileInput list for images in a reused message, and hydrate
@@ -15,12 +17,10 @@ import { hydrateMessageImagesFromAttachments } from './hydrateMessageImagesFromA
  */
 export const reusedMessageEmbeddedImages = (
   newContentValue: BaseNode[],
-  attachments: AttachmentUnion[] | undefined,
+  attachments: ReusedMessageAttachment[] | undefined,
 ): AttachmentFileInput[] => {
   const embeddedImageAttachments =
-    attachments
-      ?.map((a) => ('cid' in a ? (a as EmbeddedImageAttachment) : null))
-      .filter((a): a is EmbeddedImageAttachment => !!a) || [];
+    attachments?.filter((a): a is EmbeddedImageAttachment => 'cid' in a) || [];
 
   hydrateMessageImagesFromAttachments(
     newContentValue as Parameters<typeof hydrateMessageImagesFromAttachments>[0],
