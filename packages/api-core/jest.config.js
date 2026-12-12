@@ -2,9 +2,20 @@ module.exports = {
   moduleFileExtensions: ['js', 'json', 'ts', 'node'],
   rootDir: 'src',
   testRegex: '.spec.ts$',
+  // List each test, as the e2e run does with --verbose
+  verbose: true,
   transform: {
-    '^.+\\.(t|j)s$': 'ts-jest',
+    // ESM-only dependencies of sanitize-html (must come before ts-jest)
+    '[/\\\\]node_modules[/\\\\]sanitize-html[/\\\\]node_modules[/\\\\].+\\.js$':
+      '<rootDir>/../test/esm-to-cjs.transformer.js',
+    // Only TypeScript: other .js files are already CommonJS (ts-jest would
+    // only warn that it cannot compile them without `allowJs`)
+    '^.+\\.ts$': 'ts-jest',
   },
+  transformIgnorePatterns: [
+    '^(?!.*[/\\\\]node_modules[/\\\\]sanitize-html[/\\\\]node_modules[/\\\\]).*[/\\\\]node_modules[/\\\\]',
+  ],
+  resolver: '<rootDir>/../test/jest-resolver.js',
   coverageDirectory: '../coverage',
   collectCoverageFrom: ['**/*.ts', '!main.ts', '!**/*.{module,entity,type,input}.ts'],
   testEnvironment: '<rootDir>/../test/jest-node-environment.js',
