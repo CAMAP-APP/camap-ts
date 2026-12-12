@@ -1,0 +1,53 @@
+name: Tests (camap-ts)
+
+# Lance les tests de docker-compose.test.yml (voir docs/tests.md) sur chaque PR
+# vers staging ou master : unitaires et e2e api-core (MySQL 8), front-core src/utils.
+on:
+  pull_request:
+    branches:
+      - staging
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Un nouveau push sur la PR annule le lancement précédent
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Tests api-core et front-core
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Dossier de l'hôte monté sur /root/.npm du conteneur (docker-compose.test.yml)
+      - name: Dossier du cache npm
+        run: |
+          echo "NPM_CACHE=$RUNNER_TEMP/npm-cache" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/npm-cache"
+
+      - name: Cache npm
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.NPM_CACHE }}
+          key: npm-tests-${{ runner.os }}-${{ hashFiles('**/package-lock.json') }}
+          restore-keys: |
+            npm-tests-${{ runner.os }}-
+
+      - name: Lancer les tests
+        run: docker compose -f docker-compose.test.yml run --rm tests
+
+      - name: Arrêter les conteneurs
+        if: always()
+        run: docker compose -f docker-compose.test.yml down -v
+
+      # Le conteneur écrit le cache en root : le runner doit pouvoir l'archiver
+      - name: Droits sur le cache npm
+        if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" "$NPM_CACHE" || true

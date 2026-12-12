@@ -39,7 +39,11 @@ docker compose -f docker-compose.test.yml run --rm tests
 docker compose -f docker-compose.test.yml down
 ```
 
-Les `node_modules` sont conservés dans des volumes Docker pour accélérer les lancements suivants (`down -v` pour les supprimer).
+Les `node_modules` et le cache npm sont conservés dans des volumes Docker pour accélérer les lancements suivants (`down -v` pour les supprimer).
+
+### Intégration continue
+
+Le workflow `.github/workflows/tests.yml` lance la même commande (`docker compose -f docker-compose.test.yml run --rm tests`) sur chaque pull request vers `staging` ou `master`, et à la demande (*Run workflow*). Le cache npm est un dossier du runner (variable `NPM_CACHE`) conservé entre les lancements par `actions/cache`, avec pour clé les `package-lock.json`.
 
 ### Configuration Jest d'api-core
 
