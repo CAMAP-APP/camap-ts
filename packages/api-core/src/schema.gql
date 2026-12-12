@@ -403,6 +403,14 @@ type VendorProfession {
   name: String!
 }
 
+type ExistingAccount {
+  id: Int!
+  firstName: String!
+  lastName: String!
+  email: String!
+  email2: String
+}
+
 type InvitedUser {
   firstName: String!
   lastName: String!
@@ -569,7 +577,7 @@ type Query {
   isGroupAdmin(groupId: Int!): Boolean!
   canManageAllCatalogs(groupId: Int!): Boolean!
   getEmailRecipientsByUserIds(inGroup: Int!, ids: [Int!]!): [User!]!
-  getUsersFromEmails(emails: [String!]!): [User!]!
+  getUsersFromEmails(groupId: Int!, emails: [String!]!): [ExistingAccount!]!
   getInvitedUserToRegister(email: String!): InvitedUser
   distribution(id: Int!): Distribution!
   multiDistribution(id: Int!): MultiDistrib!
@@ -646,7 +654,7 @@ type Mutation {
   validateOperation(id: Int!, type: PaymentTypeId): Operation!
   deleteOperation(id: Int!): Int
   login(input: LoginInput!): User!
-  recordBadLogin: Int!
+  recordBadLogin: Int! @deprecated(reason: "Failed logins are counted by the server")
   register(input: RegisterInput!): User!
   logout: Int
   loginAs(userId: Int!, groupId: Int): User!
