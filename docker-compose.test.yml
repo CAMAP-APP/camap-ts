@@ -44,6 +44,8 @@ services:
       - node_modules_api:/srv/packages/api-core/node_modules
       - node_modules_front:/srv/packages/front-core/node_modules
       - node_modules_common:/srv/packages/camap-common/node_modules
+      # Cache npm : volume nommé en local, dossier de l'hôte en CI (NPM_CACHE, cf. tests.yml)
+      - ${NPM_CACHE:-npm_cache}:/root/.npm
     command:
       - bash
       - -euc
@@ -61,3 +63,4 @@ volumes:
   node_modules_api:
   node_modules_front:
   node_modules_common:
+  npm_cache:
