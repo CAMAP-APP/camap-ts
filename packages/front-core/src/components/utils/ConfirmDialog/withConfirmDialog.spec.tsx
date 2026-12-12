@@ -16,14 +16,14 @@ describe('withConfirmDialog', () => {
 
   it('should be not open', () => {
     const { queryByRole } = render(<ButtonWithConfirm>{buttonLabel}</ButtonWithConfirm>);
-    expect(queryByRole('presentation')).toBeNull();
+    expect(queryByRole('dialog')).toBeNull();
   });
 
   it('onClick should be not called', () => {
     const onClick = jest.fn();
     const { getByText, getByRole } = render(<ButtonWithConfirm onClick={onClick}>{buttonLabel}</ButtonWithConfirm>);
     fireEvent.click(getByText(buttonLabel));
-    getByRole('presentation');
+    getByRole('dialog');
     fireEvent.click(getByText(cancelButtonLabelValue));
     expect(onClick).toHaveBeenCalledTimes(0);
   });
@@ -32,7 +32,7 @@ describe('withConfirmDialog', () => {
     const onClick = jest.fn();
     const { getByText, getByRole } = render(<ButtonWithConfirm onClick={onClick}>{buttonLabel}</ButtonWithConfirm>);
     fireEvent.click(getByText(buttonLabel));
-    getByRole('presentation');
+    getByRole('dialog');
     fireEvent.click(getByText(confirmButtonLabelValue));
     expect(onClick).toHaveBeenCalled();
   });

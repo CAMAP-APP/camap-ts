@@ -21,12 +21,12 @@ describe('ConfirmDialog', () => {
 
   it('should be not open', async () => {
     const { queryByRole } = render(<Component {...props} open={false} />);
-    expect(queryByRole('presentation')).toBeNull();
+    expect(queryByRole('dialog')).toBeNull();
   });
 
   it('should be open', async () => {
     const { getByRole, getByText } = render(<Component {...props} />);
-    getByRole('presentation');
+    getByRole('dialog');
     const title = getByText(titleValue);
     expect(title.tagName).toBe('H2');
     const message = getByText(messageValue);
@@ -45,19 +45,15 @@ describe('ConfirmDialog', () => {
 
   it('onCancel should be called', async () => {
     const onCancel = jest.fn();
-    const { getByText } = render(<Component {...props} onCancel={onCancel} />);
-    const cancelButtonLabel = getByText(cancelButtonLabelValue);
-    expect(cancelButtonLabel.parentElement?.tagName).toBe('BUTTON');
-    fireEvent.click(cancelButtonLabel);
+    const { getByRole } = render(<Component {...props} onCancel={onCancel} />);
+    fireEvent.click(getByRole('button', { name: cancelButtonLabelValue }));
     expect(onCancel).toHaveBeenCalled();
   });
 
   it('onConfirm should be called', async () => {
     const onConfirm = jest.fn();
-    const { getByText } = render(<Component {...props} onConfirm={onConfirm} />);
-    const confirmButtonLabel = getByText(confirmButtonLabelValue);
-    expect(confirmButtonLabel.parentElement?.tagName).toBe('BUTTON');
-    fireEvent.click(confirmButtonLabel);
+    const { getByRole } = render(<Component {...props} onConfirm={onConfirm} />);
+    fireEvent.click(getByRole('button', { name: confirmButtonLabelValue }));
     expect(onConfirm).toHaveBeenCalled();
   });
 });
