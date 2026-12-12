@@ -21,9 +21,7 @@ export const runSass = (w = false) => {
 
   const compileSass = (src: string, dest: string) => {
     mkdirSync(dirname(dest), { recursive: true });
-    const { css } = nodeSass.renderSync({
-      file: src,
-    });
+    const { css } = nodeSass.compile(src);
     writeFileSync(dest, css);
   };
 

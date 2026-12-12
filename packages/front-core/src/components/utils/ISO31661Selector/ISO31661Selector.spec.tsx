@@ -50,9 +50,15 @@ describe('ISO31661Selector', () => {
   const renderLoaded = async (props: React.ComponentProps<typeof ControlledSelector>) => {
     fetch.mockResponse(JSON.stringify(iso31661FrenchDatas));
     const utils = render(<ControlledSelector {...props} />);
-    await waait(0);
+    await waitForFetch();
     return { ...utils, input: utils.getByTestId('input') as HTMLInputElement };
   };
+
+  /** Let the mocked fetch resolve: the resulting state updates must happen inside act */
+  const waitForFetch = () =>
+    act(async () => {
+      await waait(0);
+    });
 
   /** Type as a user: without focus, the Autocomplete (MUI v5) resets the typed text */
   const type = (input: HTMLInputElement, text: string) => {
@@ -66,12 +72,13 @@ describe('ISO31661Selector', () => {
     fetch.mockResponse(JSON.stringify(iso31661FrenchDatas));
     const { getByRole } = render(<ControlledSelector onChange={() => {}} />);
     getByRole('progressbar');
+    await waitForFetch();
   });
 
   it('should display error', async () => {
     fetch.mockRejectOnce(new Error('Error'));
     const { getByRole, getByText } = render(<ControlledSelector onChange={() => {}} />);
-    await waait(0);
+    await waitForFetch();
     getByRole('alert');
     getByText('error');
   });

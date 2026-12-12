@@ -1,8 +1,7 @@
 import React from 'react';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import { Typography, IconButton } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
-import userEvent from '@testing-library/user-event';
 import Component from './DialogTitleActions';
 
 describe('Components/utils/DialogTitleActions', () => {
@@ -17,7 +16,7 @@ describe('Components/utils/DialogTitleActions', () => {
   it('should return a h4', () => {
     const title = 'A title';
     const { getByText } = render(
-      <Component disableTypography>
+      <Component>
         <Typography variant="h4">{title}</Typography>
       </Component>,
     );
@@ -40,7 +39,7 @@ describe('Components/utils/DialogTitleActions', () => {
     );
     const buttonList = container.querySelectorAll('button[type=button]');
     expect(buttonList.length).toBe(1);
-    userEvent.click(buttonList[0]);
+    fireEvent.click(buttonList[0]);
     expect(actionCallback).toBeCalled();
   });
 
