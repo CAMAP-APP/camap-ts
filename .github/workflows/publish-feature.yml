@@ -127,7 +127,7 @@ jobs:
           push: true
           platforms: linux/amd64
           build-args: |
-            GIT_COMMIT_SHORT=${{ steps.tag_meta.outputs.sha8 }}
+            GIT_COMMIT_SHORT=${{ steps.branch_meta.outputs.sha8 }}
           tags: |
             ${{ env.IMAGE_NAME }}:${{ steps.branch_meta.outputs.branch }}
             ${{ env.IMAGE_NAME }}:${{ steps.branch_meta.outputs.branch_sha }}
