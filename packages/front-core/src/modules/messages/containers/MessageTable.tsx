@@ -13,11 +13,17 @@ import {
 import { formatUserName, UserLists, UserListsType } from 'camap-common';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { OtherAttachment, useGetMessageByIdLazyQuery } from '../../../gql';
+import { GetMessageByIdQuery, useGetMessageByIdLazyQuery } from '../../../gql';
 import { formatAbsoluteDate } from '../../../utils/fomat';
 import { PlateMessageViewer } from '../editor/PlateMessageViewer';
 import { getMessageEditorValueFromSlateContent } from '../editor/messageEditorSchema';
 import { hydrateMessageImagesFromAttachments } from '../editor/hydrateMessageImagesFromAttachments';
+
+type MessageAttachment = NonNullable<
+  NonNullable<GetMessageByIdQuery['message']>['attachments']
+>[number];
+/** Attached file (as opposed to an image embedded in the message body) */
+type MessageOtherAttachment = Extract<MessageAttachment, { fileName: string }>;
 
 export interface MessageTableProps {
   messageId: number;
@@ -89,9 +95,9 @@ const MessageTable = ({ messageId }: MessageTableProps) => {
 
   const isDynamicList = listName && UserLists.isDynamic(listName);
 
-  const otherAttachments = message?.attachments?.filter(
-    (a) => 'fileName' in a,
-  ) as OtherAttachment[];
+  const otherAttachments = (message?.attachments ?? []).filter(
+    (attachment): attachment is MessageOtherAttachment => 'fileName' in attachment,
+  );
 
   return (
     <>
@@ -158,7 +164,7 @@ const MessageTable = ({ messageId }: MessageTableProps) => {
                 />
                 <TableCell>
                   <Box display="flex" flexWrap="wrap">
-                    {otherAttachments.map((r: OtherAttachment) => (
+                    {otherAttachments.map((r) => (
                       <Box m={0.5} key={r.fileName} maxWidth="100%">
                         <Chip
                           size={

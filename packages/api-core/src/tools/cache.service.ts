@@ -60,7 +60,7 @@ export class CacheService {
 
   static PREFIXES = {
     invitation: 'invitation',
-    ipBan: 'ip-ban',
+    loginAttempts: 'login-attempts',
     changePassword: 'chp',
     productsExcerpt: 'productsExcerpt',
   };

@@ -5,10 +5,13 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { subDays } from 'date-fns';
 import * as inlineCSS from 'inline-css';
 import * as path from 'path';
-import { TwingEnvironment, TwingLoaderFilesystem, TwingTemplate } from 'twing';
+import { TwingEnvironment, TwingTemplate } from 'twing';
 import { IsNull, LessThan, Repository } from 'typeorm';
 import { Transactional } from 'typeorm-transactional-cls-hooked';
-import { initTwig } from '../common/mailer/adapters/twing.adapter';
+import {
+  createMailTwingEnvironment,
+  renderMailTemplate,
+} from '../common/mailer/adapters/twing.adapter';
 import { MAILS_TEMPLATE_DIR } from '../common/mailer/constants/mailer.constant';
 import {
   Address,
@@ -36,7 +39,6 @@ type RecipientType = {
 @Injectable()
 export class MailsService {
   private readonly logger = new Logger('MailService');
-  private readonly loader: TwingLoaderFilesystem;
   private readonly twing: TwingEnvironment;
   private precompiledTemplates: Map<string, TwingTemplate> = new Map();
 
@@ -48,9 +50,7 @@ export class MailsService {
     private readonly cryptoService: CryptoService,
     private readonly variableService: VariableService,
   ) {
-    this.loader = new TwingLoaderFilesystem('mails/dist/');
-    this.twing = new TwingEnvironment(this.loader);
-    initTwig(this.twing);
+    this.twing = createMailTwingEnvironment('mails/dist/');
   }
 
   private isValidEmail(email?: string): boolean {
@@ -359,16 +359,18 @@ export class MailsService {
     if (!this.precompiledTemplates.has(completeTemplateName)) {
       this.precompiledTemplates.set(
         completeTemplateName,
-        await this.twing.load(completeTemplateName),
+        await this.twing.loadTemplate(completeTemplateName),
       );
     }
 
-    const rendered = await this.precompiledTemplates
-      .get(completeTemplateName)
-      .render({
+    const rendered = await renderMailTemplate(
+      this.twing,
+      this.precompiledTemplates.get(completeTemplateName),
+      {
         host: this.configService.get('CAMAP_HOST'),
         ...context,
-      });
+      },
+    );
 
     return inlineCSS(rendered, {
       url: `file://${MAILS_TEMPLATE_DIR}/`,

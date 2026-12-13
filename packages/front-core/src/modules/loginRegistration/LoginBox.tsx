@@ -8,7 +8,7 @@ import React from 'react';
 import AlertError from '../../components/utils/AlertError';
 import CamapLink from '../../components/utils/CamapLink';
 import ApolloErrorAlert from '../../components/utils/errors/ApolloErrorAlert';
-import { useLoginMutation, useRecordBadLoginMutation } from '../../gql';
+import { useLoginMutation } from '../../gql';
 import i18n from '../../lib/i18n';
 import { useCamapTranslation } from '../../utils/hooks/use-camap-translation';
 import { LoginRegistrationProps } from './LoginRegistration.module';
@@ -33,7 +33,6 @@ const LoginBox = ({
   });
 
   const [login, { error: unexpectedError }] = useLoginMutation();
-  const [recordBadLoginMutation] = useRecordBadLoginMutation();
 
   const [error, setError] = React.useState<string>();
   const [showPassword, setShowPassword] = React.useState(false);
@@ -61,11 +60,7 @@ const LoginBox = ({
           password: '',
         },
       });
-      let errorMessage = (e instanceof Error) ? e.message : '' + e;
-      if (errorMessage === 'wrongPassword') {
-        await recordBadLoginMutation();
-        errorMessage = 'wrongCredentials';
-      }
+      const errorMessage = (e instanceof Error) ? e.message : '' + e;
       if (!errorMessage || !i18n.exists(`errors:${errorMessage}`)) return;
       setError(errorMessage);
     }

@@ -201,6 +201,9 @@ function createAuthGuard(type?: string | string[]): Type<IAuthGuard> {
           refreshToken,
           refreshTokenPayload.id,
         );
+        if (!user) {
+          throw new UnauthorizedException('Refresh token does not match');
+        }
 
         // 5. Génération nouveaux tokens
         const newAccessToken = this.authService.getAccessToken(user);

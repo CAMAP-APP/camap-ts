@@ -1,4 +1,4 @@
-# Environnement de tests camap-ts (unitaires + e2e) — voir docs/tests.md
+# Environnement de tests camap-ts (camap-common, api-core unitaires + e2e, front-core) — voir docs/tests.md
 #
 #   docker compose -f docker-compose.test.yml run --rm tests
 #   docker compose -f docker-compose.test.yml down
@@ -29,7 +29,7 @@ services:
       retries: 40
 
   tests:
-    image: node:20.19.5-slim
+    image: node:24.23.0-slim
     # Partage le réseau de MySQL : .env.test (DB_HOST=localhost) fonctionne tel quel
     network_mode: service:mysql
     depends_on:
@@ -44,6 +44,8 @@ services:
       - node_modules_api:/srv/packages/api-core/node_modules
       - node_modules_front:/srv/packages/front-core/node_modules
       - node_modules_common:/srv/packages/camap-common/node_modules
+      # Cache npm : volume nommé en local, dossier de l'hôte en CI (NPM_CACHE, cf. tests.yml)
+      - ${NPM_CACHE:-npm_cache}:/root/.npm
     command:
       - bash
       - -euc
@@ -51,13 +53,17 @@ services:
         tar -C /src --exclude=node_modules --exclude=.git --exclude=dist -cf - . | tar -xf -
         npm install --no-audit --no-fund
         npm run build:common
+        # Vérification des types (le build webpack et Jest ne la font pas)
+        npm run tsc --prefix packages/api-core
+        npm run tsc --prefix packages/front-core
+        npm test --prefix packages/camap-common
         npm test --prefix packages/api-core
         npm run test:e2e --prefix packages/api-core
-        # Les specs de composants (src/components) sont obsolètes : seules src/utils sont lancées
-        npm test --prefix packages/front-core -- src/utils
+        npm test --prefix packages/front-core
 
 volumes:
   node_modules_root:
   node_modules_api:
   node_modules_front:
   node_modules_common:
+  npm_cache:

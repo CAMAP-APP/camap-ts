@@ -215,7 +215,7 @@ const ImportMembers = () => {
       if (email2) acc.push(email2);
       return acc;
     }, []);
-    getUsersFromEmails({ variables: { emails } });
+    getUsersFromEmails({ variables: { groupId, emails } });
     setUsers(parseResult.members);
   };
 

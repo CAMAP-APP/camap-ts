@@ -4,12 +4,14 @@ import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { GroupsModule } from '../groups/groups.module';
+import { CacheEntity } from '../tools/models/cache.entity';
 import { SessionEntity } from '../tools/models/session.entity';
 import { ToolsModule } from '../tools/tools.module';
 import { UsersModule } from '../users/users.module';
 import { AuthResolver } from './auth.resolver';
 import { AuthService } from './auth.service';
 import { AuthBridgeController } from './controllers/auth-bridge.controller';
+import { LoginAttemptService } from './login-attempt.service';
 import { SessionService } from './session.service';
 import { BridgeStrategy } from './strategies/bridge.strategy';
 import { CookieStrategy } from './strategies/cookie.strategy';
@@ -19,7 +21,7 @@ import { VoidStrategy } from './strategies/void.strategy';
 @Global()
 @Module({
   imports: [
-    TypeOrmModule.forFeature([SessionEntity]),
+    TypeOrmModule.forFeature([SessionEntity, CacheEntity]),
     PassportModule.register({
       defaultStrategy: ['jwt', 'cookie'],
     }),
@@ -47,6 +49,7 @@ import { VoidStrategy } from './strategies/void.strategy';
     BridgeStrategy,
     AuthResolver,
     SessionService,
+    LoginAttemptService,
   ],
   controllers: [AuthBridgeController],
   exports: [AuthService, SessionService],

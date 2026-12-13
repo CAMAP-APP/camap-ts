@@ -19,7 +19,6 @@ import { Request, Response } from 'express';
 import { Transactional } from 'typeorm-transactional-cls-hooked';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { MaybeCurrentUser } from '../common/decorators/maybe-current-user.decorator';
-import { UserIp } from '../common/decorators/user-ip.decorator';
 import { GqlAuthGuard } from '../common/guards/gql-auth.guard';
 import { MaybeAuthGuard } from '../common/guards/maybe-auth.guard';
 import { UserGroupsService } from '../groups/services/user-groups.service';
@@ -43,34 +42,34 @@ export class AuthResolver {
   ) {}
 
   /** */
-  @Transactional()
+  // not transactional: failed attempts must be recorded (see AuthService.loginWithAttemptLimit)
   @Mutation(() => User)
   async login(
     @Args('input') input: LoginInput,
-    @UserIp() ip: string,
     @Context() context: GraphQLExecutionContext,
   ) {
     await loginSchema.validate(input);
 
-    const userAndCookies = await this.authService.login(
+    const userAndCookies = await this.authService.loginWithAttemptLimit(
       input.email,
       input.password,
-      ip,
       input.sid,
     );
     return this.setCookieHeaderAndReturnUser(context, userAndCookies, input.sid);
   }
 
-  @Mutation(() => Int)
-  async recordBadLogin(@UserIp() ip: string) {
-    return this.authService.recordBadLogin(ip);
+  /** @deprecated failed logins are now counted by the server: kept for older clients */
+  @Mutation(() => Int, {
+    deprecationReason: 'Failed logins are counted by the server',
+  })
+  async recordBadLogin() {
+    return 0;
   }
 
   @Transactional()
   @Mutation(() => User)
   async register(
     @Args('input') input: RegisterInput,
-    @UserIp() ip: string,
     @Context() context: GraphQLExecutionContext,
   ) {
     let validationSchema = userRegistrationSchema;
@@ -84,7 +83,6 @@ export class AuthResolver {
       input.password,
       input.firstName,
       input.lastName,
-      ip,
       input.sid,
       input.phone,
       input.address1,

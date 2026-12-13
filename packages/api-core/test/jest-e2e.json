@@ -4,8 +4,13 @@
   "testEnvironment": "<rootDir>/jest-node-environment.js",
   "testRegex": ".e2e-spec.ts$",
   "transform": {
+    "[/\\\\]node_modules[/\\\\]sanitize-html[/\\\\]node_modules[/\\\\].+\\.js$": "<rootDir>/esm-to-cjs.transformer.js",
     "^.+\\.(t)s$": "ts-jest"
   },
+  "transformIgnorePatterns": [
+    "^(?!.*[/\\\\]node_modules[/\\\\]sanitize-html[/\\\\]node_modules[/\\\\]).*[/\\\\]node_modules[/\\\\]"
+  ],
+  "resolver": "<rootDir>/jest-resolver.js",
   "modulePaths": ["<rootDir>/.."],
   "moduleNameMapper": {
     "^axios$": "<rootDir>/../node_modules/axios/dist/node/axios.cjs",

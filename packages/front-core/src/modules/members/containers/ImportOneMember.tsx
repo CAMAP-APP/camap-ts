@@ -241,6 +241,7 @@ const ImportOneMember = () => {
       if (values.email2) emails.push(values.email2);
       getUsersFromEmails({
         variables: {
+          groupId,
           emails,
         },
       });

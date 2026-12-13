@@ -1,4 +1,9 @@
-import { ForbiddenException, NotFoundException, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+  UseGuards,
+} from '@nestjs/common';
 import {
   Args,
   Int,
@@ -16,12 +21,22 @@ import { GroupEntity } from '../groups/entities/group.entity';
 import { GroupsLoader } from '../groups/loaders/groups.loader';
 import { GroupsService } from '../groups/services/groups.service';
 import { UserGroupsService } from '../groups/services/user-groups.service';
+import { WaitingListsService } from '../groups/services/waitingLists.service';
 import { Group } from '../groups/types/group.type';
 import { MailsService } from '../mails/mails.service';
 import { UserEntity } from '../users/models/user.entity';
 import { User } from '../users/types/user.type';
 import { UsersService } from '../users/users.service';
 import { CreateMessageInput } from './dto/create-message.input';
+import { sanitizeMessageHtml } from './message-html.sanitizer';
+import {
+  assertMessageSizeAllowed,
+  getMaxRecipients,
+  normalizeRecipients,
+  normalizeSenderEmail,
+  normalizeSenderName,
+  normalizeSubject,
+} from './message-input.validator';
 import { MessagesService } from './messages.service';
 import { AttachmentUnion, Message } from './models/message.type';
 import DataLoader = require('dataloader');
@@ -35,6 +50,7 @@ export class MessagesResolver {
     private readonly userGroupService: UserGroupsService,
     private readonly mailsService: MailsService,
     private readonly groupsService: GroupsService,
+    private readonly waitingListsService: WaitingListsService,
   ) {}
 
   @Query(() => [Message])
@@ -61,10 +77,9 @@ export class MessagesResolver {
     @CurrentUser() currentUser: UserEntity,
   ): Promise<Message> {
     const message = await this.messagesService.findOneById(id);
+    if (!message) throw new NotFoundException('Message not found');
 
     await this.userIsAllowedToAccessMessages(currentUser, message.amapId);
-
-    if (!message) throw new NotFoundException('Message not found');
 
     let recipients: string[];
     try {
@@ -149,21 +164,37 @@ export class MessagesResolver {
     }: CreateMessageInput,
     @CurrentUser() currentUser: UserEntity,
   ) {
+    await this.userIsAllowedToAccessMessages(currentUser, group.id);
+
+    // Group name and id come from the database, never from the client.
+    const groupEntity = await this.groupsService.findOne(group.id);
+    if (!groupEntity) throw new NotFoundException('Group not found');
+
+    const validRecipients = normalizeRecipients(recipients);
+    if (validRecipients.length === 0) {
+      throw new BadRequestException('No valid recipient.');
+    }
+    await this.assertRecipientsCountAllowed(
+      groupEntity.id,
+      validRecipients.length,
+    );
+    assertMessageSizeAllowed(htmlBody, attachments);
+
     const mail = await this.mailsService.createBufferedJsonMail(
       'message.twig',
       {
-        text: htmlBody,
-        quitGroupLink: this.mailsService.getQuitGroupLink(group.id),
-        groupName: group.name,
-        groupId: group.id,
+        text: sanitizeMessageHtml(htmlBody),
+        quitGroupLink: this.mailsService.getQuitGroupLink(groupEntity.id),
+        groupName: groupEntity.name,
+        groupId: groupEntity.id,
         list: list?.name,
       },
-      title,
-      recipients,
+      normalizeSubject(title),
+      validRecipients,
       {
-        firstName: senderName,
+        firstName: normalizeSenderName(senderName, groupEntity.name),
         lastName: '',
-        email: senderEmail,
+        email: normalizeSenderEmail(senderEmail),
         id: currentUser.id,
       },
       true,
@@ -191,8 +222,8 @@ export class MessagesResolver {
       title,
       body: mail.htmlBody,
       senderId: currentUser.id,
-      recipients: JSON.stringify(recipients.map((r) => r.email) as [string]),
-      amapId: group.id,
+      recipients: JSON.stringify(validRecipients.map((r) => r.email)),
+      amapId: groupEntity.id,
       date: mail.cdate,
       recipientListId: list.type,
       raw_attachments: JSON.stringify(messageAttachments),
@@ -203,6 +234,21 @@ export class MessagesResolver {
   /**
    * HELPERS
    */
+  private async assertRecipientsCountAllowed(
+    groupId: number,
+    numberOfRecipients: number,
+  ) {
+    const [numberOfMembers, numberOfWaitingUsers] = await Promise.all([
+      this.userGroupService.getNumberOfMembers(groupId),
+      this.waitingListsService.getNumberOfWaitingUsersInGroup(groupId),
+    ]);
+    const maxRecipients = getMaxRecipients(numberOfMembers, numberOfWaitingUsers);
+    if (numberOfRecipients > maxRecipients)
+      throw new BadRequestException(
+        `Too many recipients (${numberOfRecipients}, max ${maxRecipients}).`,
+      );
+  }
+
   private async userIsAllowedToAccessMessages(
     currentUser: UserEntity,
     groupId: number,

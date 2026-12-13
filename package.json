@@ -1,7 +1,7 @@
 {
   "name": "camap-ts",
   "engines": {
-    "node": "20.19.5"
+    "node": "24.23.0"
   },
   "cacheDirectories": [
     "node_modules"
@@ -40,6 +40,6 @@
     "webpack": "^5.98.0"
   },
   "volta": {
-    "node": "20.19.5"
+    "node": "24.23.0"
   }
 }

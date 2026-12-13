@@ -182,6 +182,15 @@ export type EntityFile = {
   visibility: Scalars['String'];
 };
 
+export type ExistingAccount = {
+  __typename?: 'ExistingAccount';
+  email: Scalars['String'];
+  email2?: Maybe<Scalars['String']>;
+  firstName: Scalars['String'];
+  id: Scalars['Int'];
+  lastName: Scalars['String'];
+};
+
 export type ExportedProduct = {
   __typename?: 'ExportedProduct';
   active: Scalars['Boolean'];
@@ -421,6 +430,7 @@ export type Mutation = {
   moveBackToWaitingList: MoveBackToWaitingListResponse;
   quitGroup: UserGroup;
   quitGroupByControlKey: UserGroup;
+  /** @deprecated Failed logins are counted by the server */
   recordBadLogin: Scalars['Int'];
   register: User;
   removeUsersFromGroup: RemoveUsersFromGroupResponse;
@@ -795,7 +805,7 @@ export type Query = {
   getUserLists: Array<UserList>;
   getUserMemberships: Array<Membership>;
   getUserMessagesForGroup: Array<Message>;
-  getUsersFromEmails: Array<User>;
+  getUsersFromEmails: Array<ExistingAccount>;
   getVendorProfessions: Array<VendorProfession>;
   getVendorWithEmailCheck: Vendor;
   getVendorsByUserId: Array<Vendor>;
@@ -969,6 +979,7 @@ export type QueryGetUserMessagesForGroupArgs = {
 
 export type QueryGetUsersFromEmailsArgs = {
   emails: Array<Scalars['String']>;
+  groupId: Scalars['Int'];
 };
 
 
@@ -1656,11 +1667,12 @@ export type CreateMembershipsMutationVariables = Exact<{
 export type CreateMembershipsMutation = { __typename?: 'Mutation', createMemberships: { __typename?: 'CreateMembershipsResponse', success: Array<{ __typename?: 'Membership', date: any, amount: number }>, errors: Array<{ __typename?: 'CreateMembershipsResponseError', userId: number, message: string }> } };
 
 export type GetUsersFromEmailsQueryVariables = Exact<{
+  groupId: Scalars['Int'];
   emails: Array<Scalars['String']> | Scalars['String'];
 }>;
 
 
-export type GetUsersFromEmailsQuery = { __typename?: 'Query', getUsersFromEmails: Array<{ __typename?: 'User', id: number, firstName: string, lastName: string, email: string, email2?: string | null }> };
+export type GetUsersFromEmailsQuery = { __typename?: 'Query', getUsersFromEmails: Array<{ __typename?: 'ExistingAccount', id: number, firstName: string, lastName: string, email: string, email2?: string | null }> };
 
 export type SendInvitesToNewMembersMutationVariables = Exact<{
   groupId: Scalars['Int'];
@@ -3846,8 +3858,8 @@ export type CreateMembershipsMutationHookResult = ReturnType<typeof useCreateMem
 export type CreateMembershipsMutationResult = Apollo.MutationResult<CreateMembershipsMutation>;
 export type CreateMembershipsMutationOptions = Apollo.BaseMutationOptions<CreateMembershipsMutation, CreateMembershipsMutationVariables>;
 export const GetUsersFromEmailsDocument = gql`
-    query getUsersFromEmails($emails: [String!]!) {
-  getUsersFromEmails(emails: $emails) {
+    query getUsersFromEmails($groupId: Int!, $emails: [String!]!) {
+  getUsersFromEmails(groupId: $groupId, emails: $emails) {
     id
     firstName
     lastName
@@ -3869,6 +3881,7 @@ export const GetUsersFromEmailsDocument = gql`
  * @example
  * const { data, loading, error } = useGetUsersFromEmailsQuery({
  *   variables: {
+ *      groupId: // value for 'groupId'
  *      emails: // value for 'emails'
  *   },
  * });

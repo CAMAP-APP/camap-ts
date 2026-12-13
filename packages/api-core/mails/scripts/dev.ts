@@ -1,11 +1,13 @@
-import { TwingEnvironment, TwingLoaderFilesystem } from 'twing';
 // eslint-disable-next-line import/no-extraneous-dependencies
 import * as express from 'express';
 import { existsSync } from 'fs';
 import * as inlineCSS from 'inline-css';
 import { join } from 'path';
 import { clean, runSass, copyTwigs, conf } from './utils';
-import { initTwig } from '../../src/common/mailer/adapters/twing.adapter';
+import {
+  createMailTwingEnvironment,
+  renderMailTemplate,
+} from '../../src/common/mailer/adapters/twing.adapter';
 
 const PORT = 1234;
 const server = express();
@@ -19,21 +21,20 @@ server.get('/:template', async ({ params: { template }, query }, res) => {
   const exists = existsSync(join(conf.DIST_DIR, `${template}.twig`));
   if (!exists) res.end('Error');
 
-  const loader = new TwingLoaderFilesystem(conf.DIST_DIR);
-  const twing = new TwingEnvironment(loader, { cache: false });
+  // a new environment for each request: templates are reloaded after each change
+  const twing = createMailTwingEnvironment(conf.DIST_DIR);
 
   console.log(query);
 
-  initTwig(twing).then(() => {
-    return twing
-      .render(`${template}.twig`, query)
-      .then((output) => {
-        return inlineCSS(output, { url: `file://${conf.DIST_DIR}/` });
-      })
-      .then((output) => {
-        res.end(output);
-      });
-  });
+  twing
+    .loadTemplate(`${template}.twig`)
+    .then((loadedTemplate) => renderMailTemplate(twing, loadedTemplate, query))
+    .then((output) => {
+      return inlineCSS(output, { url: `file://${conf.DIST_DIR}/` });
+    })
+    .then((output) => {
+      res.end(output);
+    });
 });
 
 server.listen(PORT, () => {

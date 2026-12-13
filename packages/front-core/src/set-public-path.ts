@@ -1,4 +1,4 @@
-// packages/api-core/src/set-public-path.ts
+// packages/front-core/src/set-public-path.ts
 declare global {
   // déclaration minimale du runtime webpack
   // eslint-disable-next-line @typescript-eslint/naming-convention
@@ -22,3 +22,6 @@ declare global {
     __webpack_require__.p = base;
   }
 })();
+
+// Module (isolatedModules, `declare global`) : chargé pour ses effets par neo.tsx
+export {};

@@ -1,4 +1,10 @@
-import { NotFoundException, UnauthorizedException, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+  UnauthorizedException,
+  UseGuards,
+} from '@nestjs/common';
 import {
   Args,
   Context,
@@ -26,6 +32,7 @@ import { CryptoService } from '../tools/crypto.service';
 import { UpdateUserNotificationsInput } from './dto/update-user-notifications.input';
 import { UpdateUserInput } from './dto/update-user.input';
 import { UserEntity } from './models/user.entity';
+import { ExistingAccount } from './types/existing-account.type';
 import { InvitedUser } from './types/invited-user.type';
 import { UpdateUserResult } from './types/update-user-result.type';
 import { UserNotifications } from './types/user-notifications.type';
@@ -40,6 +47,9 @@ import { UsersService } from './users.service';
 import { isControlKeyValid } from '../common/utils';
 import { In } from 'typeorm';
 import { UserGroupEntity } from 'src/groups/entities/user-group.entity';
+
+/** Two addresses per line of a large members import. */
+export const MAX_EMAILS_PER_ACCOUNT_LOOKUP = 2000;
 
 @Resolver(() => User)
 export class UsersResolver {
@@ -118,12 +128,44 @@ export class UsersResolver {
     return [];
   }
 
+  /**
+   * Existing accounts matching the given emails, for the members import of a group.
+   */
   @UseGuards(GqlAuthGuard)
-  @Query(() => [User])
+  @Query(() => [ExistingAccount])
   async getUsersFromEmails(
+    @Args({ name: 'groupId', type: () => Int }) groupId: number,
     @Args({ name: 'emails', type: () => [String] }) emails: string[],
-  ) {
-    return this.usersService.findByEmails(emails);
+    @CurrentUser() currentUser: UserEntity,
+  ): Promise<ExistingAccount[]> {
+    const group = await this.groupsService.findOne(groupId);
+    if (!group) throw new NotFoundException(`Group ${groupId} not found.`);
+
+    const canManageMembers = await this.userGroupsService.canManageMembers(
+      currentUser,
+      groupId,
+    );
+    if (!canManageMembers) {
+      throw new ForbiddenException(
+        `Current user ${currentUser.id} does not have membership right in group ${groupId}.`,
+      );
+    }
+
+    if (emails.length > MAX_EMAILS_PER_ACCOUNT_LOOKUP) {
+      throw new BadRequestException(
+        `Too many emails (${emails.length}, max ${MAX_EMAILS_PER_ACCOUNT_LOOKUP}).`,
+      );
+    }
+    if (emails.length === 0) return [];
+
+    const users = await this.usersService.findByEmails(emails);
+    return users.map(({ id, firstName, lastName, email, email2 }) => ({
+      id,
+      firstName,
+      lastName,
+      email,
+      email2,
+    }));
   }
 
   @Query(() => InvitedUser, { nullable: true })
