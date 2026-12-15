@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { addSeconds } from 'date-fns';
+import { addSeconds, startOfSecond } from 'date-fns';
 import { Repository } from 'typeorm';
 import { CacheService } from '../tools/cache.service';
 import { CryptoService } from '../tools/crypto.service';
@@ -68,8 +68,12 @@ export class LoginAttemptService {
   /** Reserve a login attempt for this email */
   async reserveAttempt(
     email: string,
-    now = new Date(),
+    date = new Date(),
   ): Promise<LoginAttemptReservation> {
+    // `cdate` and `expire` are DATETIME without fractional seconds: MySQL would round
+    // 10:00:00.700 up to 10:00:01, which is after a second attempt at 10:00:00.900
+    // and would block it. Truncating keeps the stored date before the next attempts.
+    const now = startOfSecond(date);
     const name = this.getCacheName(email);
     const expire = addSeconds(now, LOGIN_ATTEMPTS_TTL_SECONDS);
 
