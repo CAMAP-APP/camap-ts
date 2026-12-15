@@ -54,6 +54,17 @@ describe('Login attempts limit (e2e)', () => {
     expect((await service.reserveAttempt(email, addHours(now, 1))).allowed).toBe(true);
   });
 
+  it('Should allow a second attempt within the same second', async () => {
+    // cdate (DATETIME) has no fractional seconds: 10:00:00.700 must not be stored
+    // as 10:00:01, which would be after the second attempt and block it
+    expect(
+      (await service.reserveAttempt(email, new Date('2026-01-01T10:00:00.700Z'))).allowed,
+    ).toBe(true);
+    expect(
+      await service.reserveAttempt(email, new Date('2026-01-01T10:00:00.900Z')),
+    ).toEqual({ allowed: true, attempts: 2 });
+  });
+
   it('Should return the number of attempts', async () => {
     const now = new Date('2026-01-01T10:00:00Z');
     await reserve(4, now);
