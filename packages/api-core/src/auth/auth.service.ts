@@ -223,26 +223,55 @@ export class AuthService {
     }
     await Promise.all(promises);
 
-    const logoutCookies = this.getCookiesForLogOut();
-    response.setHeader('Set-Cookie', [
-      logoutCookies[AUTHENTICATION_COOKIE_NAME],
-      logoutCookies[REFRESH_COOKIE_NAME],
-      logoutCookies[SID_COOKIE_NAME],
-    ]);
+    response.setHeader('Set-Cookie', this.getCookiesForLogOut());
   }
 
-  private getCookiesForLogOut(): { [key: string]: string } {
-    const cookies = {};
-    cookies[AUTHENTICATION_COOKIE_NAME] = `${AUTHENTICATION_COOKIE_NAME}=; ${
-      process.env.NODE_ENV !== 'development' ? 'HttpOnly;' : ''
-    } Path=/; Max-Age=0; ${this.getDomainProperty()}`;
-    cookies[REFRESH_COOKIE_NAME] = `${REFRESH_COOKIE_NAME}=; ${
-      process.env.NODE_ENV !== 'development' ? 'HttpOnly;' : ''
-    } Path=/; Max-Age=0; ${this.getDomainProperty()}`;
-    cookies[SID_COOKIE_NAME] = `${SID_COOKIE_NAME}=; ${
-      process.env.NODE_ENV !== 'development' ? 'HttpOnly;' : ''
-    } Path=/; Max-Age=0; ${this.getDomainProperty()}`;
-    return cookies;
+  /**
+   * Cookies that expire the authentication cookies, set with the same attributes
+   * as at login (Path and Domain), plus their host-only variants
+   */
+  getCookiesForLogOut(): string[] {
+    const cookieNames = [
+      AUTHENTICATION_COOKIE_NAME,
+      REFRESH_COOKIE_NAME,
+      SID_COOKIE_NAME,
+    ];
+    return [
+      ...cookieNames.map(
+        (name) =>
+          `${name}=; ${
+            process.env.NODE_ENV !== 'development' ? 'HttpOnly;' : ''
+          } Path=/; Max-Age=0; ${this.getDomainProperty()}`,
+      ),
+      ...this.getExpiredHostOnlyCookies(cookieNames),
+    ];
+  }
+
+  /**
+   * Cookies written when the guard renews the tokens: same attributes as at login
+   * (Max-Age in seconds, Domain). The host-only cookies of the same names, written
+   * by the guard before this fix, are expired: the browser would otherwise send
+   * an outdated refresh token alongside the current one.
+   */
+  getCookiesForTokenRenewal(accessToken: string, refreshToken: string): string[] {
+    return [
+      this.buildAccessTokenCookie(accessToken),
+      this.buildRefreshTokenCookie(refreshToken),
+      ...this.getExpiredHostOnlyCookies([
+        AUTHENTICATION_COOKIE_NAME,
+        REFRESH_COOKIE_NAME,
+      ]),
+    ];
+  }
+
+  /**
+   * Expire host-only cookies (without Domain). Without a Domain property
+   * (development), they are the regular cookies: nothing to expire.
+   */
+  private getExpiredHostOnlyCookies(cookieNames: string[]): string[] {
+    if (!this.getDomainProperty()) return [];
+
+    return cookieNames.map((name) => `${name}=; HttpOnly; Path=/; Max-Age=0`);
   }
 
   async wrapUserWithJwt(
@@ -278,9 +307,13 @@ export class AuthService {
     user: Pick<UserEntity, 'id' | 'email'>,
     accessToken?: string,
   ) {
-    return `${AUTHENTICATION_COOKIE_NAME}=${
-      accessToken || this.getAccessToken(user)
-    }; ${process.env.NODE_ENV !== 'development' ? 'HttpOnly;' : ''} Path=/; Max-Age=${this.configService.get(
+    return this.buildAccessTokenCookie(accessToken || this.getAccessToken(user));
+  }
+
+  private buildAccessTokenCookie(accessToken: string): string {
+    return `${AUTHENTICATION_COOKIE_NAME}=${accessToken}; ${
+      process.env.NODE_ENV !== 'development' ? 'HttpOnly;' : ''
+    } Path=/; Max-Age=${this.configService.get(
       'JWT_ACCESS_TOKEN_EXPIRATION_TIME',
     )}; ${this.getDomainProperty()}`;
   }
@@ -305,7 +338,11 @@ export class AuthService {
   ) {
     const token =
       refreshToken || (await this.getRefreshTokenAndSaveItInUser(user));
-    return `${REFRESH_COOKIE_NAME}=${token}; ${
+    return this.buildRefreshTokenCookie(token);
+  }
+
+  private buildRefreshTokenCookie(refreshToken: string): string {
+    return `${REFRESH_COOKIE_NAME}=${refreshToken}; ${
       process.env.NODE_ENV !== 'development' ? 'HttpOnly;' : ''
     } Path=/; Max-Age=${this.configService.get(
       'JWT_REFRESH_TOKEN_EXPIRATION_TIME',
