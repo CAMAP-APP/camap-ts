@@ -6,7 +6,6 @@ import {
   Type,
   UnauthorizedException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { GqlExecutionContext } from '@nestjs/graphql';
 import { AuthGuard, IAuthGuard } from '@nestjs/passport';
 import { Request, Response } from 'express';
@@ -32,7 +31,6 @@ function createAuthGuard(type?: string | string[]): Type<IAuthGuard> {
     constructor(
       @Inject(AuthService) private readonly authService: AuthService,
       private readonly usersService: UsersService,
-      private readonly configService: ConfigService,
       private readonly sessionService: SessionService,
     ) {
       super();
@@ -92,7 +90,9 @@ function createAuthGuard(type?: string | string[]): Type<IAuthGuard> {
     }
 
     /**
-     * Écrit les cookies d'authentification
+     * Écrit les cookies d'authentification avec les mêmes attributs qu'à la connexion
+     * (Max-Age en secondes, Domain), sinon le navigateur garde deux cookies du même nom
+     * et renvoie l'ancien refresh token.
      * IMPORTANT :
      * - ne rien faire si headers déjà envoyés (sinon ERR_HTTP_HEADERS_SENT)
      */
@@ -105,15 +105,10 @@ function createAuthGuard(type?: string | string[]): Type<IAuthGuard> {
         return;
       }
 
-      response.cookie(AUTHENTICATION_COOKIE_NAME, accessToken, {
-        maxAge: this.configService.get<number>('JWT_ACCESS_TOKEN_EXPIRATION_TIME'),
-        httpOnly: true,
-      });
-
-      response.cookie(REFRESH_COOKIE_NAME, refreshToken, {
-        maxAge: this.configService.get<number>('JWT_REFRESH_TOKEN_EXPIRATION_TIME'),
-        httpOnly: true,
-      });
+      response.append(
+        'Set-Cookie',
+        this.authService.getCookiesForTokenRenewal(accessToken, refreshToken),
+      );
     }
 
     /**
@@ -125,20 +120,7 @@ function createAuthGuard(type?: string | string[]): Type<IAuthGuard> {
         return;
       }
 
-      response.clearCookie(AUTHENTICATION_COOKIE_NAME, {
-        maxAge: 0,
-        httpOnly: true,
-      });
-
-      response.clearCookie(REFRESH_COOKIE_NAME, {
-        maxAge: 0,
-        httpOnly: true,
-      });
-
-      response.clearCookie(SID_COOKIE_NAME, {
-        maxAge: 0,
-        httpOnly: true,
-      });
+      response.append('Set-Cookie', this.authService.getCookiesForLogOut());
     }
 
     /**

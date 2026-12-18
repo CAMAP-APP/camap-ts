@@ -10,6 +10,7 @@ import {
   AUTHENTICATION_COOKIE_NAME,
   AuthService,
   REFRESH_COOKIE_NAME,
+  SID_COOKIE_NAME,
 } from './auth.service';
 import { LoginAttemptService } from './login-attempt.service';
 import { SessionService } from './session.service';
@@ -21,6 +22,7 @@ jest.mock('typeorm-transactional-cls-hooked', () => ({
 }));
 
 const CAMAP_KEY = 'md5key';
+const CAMAP_HOST = 'https://camap.example.org';
 
 const JWT_ACCESS_TOKEN_EXPIRATION_TIME = 10;
 const JWT_REFRESH_TOKEN_EXPIRATION_TIME = 100;
@@ -77,6 +79,7 @@ describe('AuthService', () => {
           useValue: {
             get: (key: string) => {
               if (key === 'CAMAP_KEY') return CAMAP_KEY;
+              if (key === 'CAMAP_HOST') return CAMAP_HOST;
               if (key === 'JWT_ACCESS_TOKEN_EXPIRATION_TIME')
                 return JWT_ACCESS_TOKEN_EXPIRATION_TIME;
               if (key === 'JWT_REFRESH_TOKEN_EXPIRATION_TIME')
@@ -141,10 +144,10 @@ describe('AuthService', () => {
       expect(result.user).toEqual({ id: MOCK_USER.id });
       expect(mockUserService.setCurrentRefreshToken).toHaveBeenCalled();
       expect(result.cookies.withAccessToken).toBe(
-        `${AUTHENTICATION_COOKIE_NAME}=${mockJwtAccessToken}; HttpOnly; Path=/; Max-Age=${JWT_ACCESS_TOKEN_EXPIRATION_TIME}; Domain=undefined`,
+        `${AUTHENTICATION_COOKIE_NAME}=${mockJwtAccessToken}; HttpOnly; Path=/; Max-Age=${JWT_ACCESS_TOKEN_EXPIRATION_TIME}; Domain=camap.example.org`,
       );
       expect(result.cookies.withRefreshToken).toBe(
-        `${REFRESH_COOKIE_NAME}=${mockJwtRefreshToken}; HttpOnly; Path=/; Max-Age=${JWT_REFRESH_TOKEN_EXPIRATION_TIME}; Domain=undefined`,
+        `${REFRESH_COOKIE_NAME}=${mockJwtRefreshToken}; HttpOnly; Path=/; Max-Age=${JWT_REFRESH_TOKEN_EXPIRATION_TIME}; Domain=camap.example.org`,
       );
     });
 
@@ -358,6 +361,30 @@ describe('AuthService', () => {
       );
 
       expect(result).toBe(false);
+    });
+  });
+  describe('getCookiesForTokenRenewal', () => {
+    it(`Should write the cookies like at login (Max-Age in seconds, Domain)
+        and expire the host-only cookies of the same names`, () => {
+      expect(service.getCookiesForTokenRenewal('access', 'refresh')).toEqual([
+        `${AUTHENTICATION_COOKIE_NAME}=access; HttpOnly; Path=/; Max-Age=${JWT_ACCESS_TOKEN_EXPIRATION_TIME}; Domain=camap.example.org`,
+        `${REFRESH_COOKIE_NAME}=refresh; HttpOnly; Path=/; Max-Age=${JWT_REFRESH_TOKEN_EXPIRATION_TIME}; Domain=camap.example.org`,
+        `${AUTHENTICATION_COOKIE_NAME}=; HttpOnly; Path=/; Max-Age=0`,
+        `${REFRESH_COOKIE_NAME}=; HttpOnly; Path=/; Max-Age=0`,
+      ]);
+    });
+  });
+
+  describe('getCookiesForLogOut', () => {
+    it('Should expire the cookies with and without Domain', () => {
+      expect(service.getCookiesForLogOut()).toEqual([
+        `${AUTHENTICATION_COOKIE_NAME}=; HttpOnly; Path=/; Max-Age=0; Domain=camap.example.org`,
+        `${REFRESH_COOKIE_NAME}=; HttpOnly; Path=/; Max-Age=0; Domain=camap.example.org`,
+        `${SID_COOKIE_NAME}=; HttpOnly; Path=/; Max-Age=0; Domain=camap.example.org`,
+        `${AUTHENTICATION_COOKIE_NAME}=; HttpOnly; Path=/; Max-Age=0`,
+        `${REFRESH_COOKIE_NAME}=; HttpOnly; Path=/; Max-Age=0`,
+        `${SID_COOKIE_NAME}=; HttpOnly; Path=/; Max-Age=0`,
+      ]);
     });
   });
 });
