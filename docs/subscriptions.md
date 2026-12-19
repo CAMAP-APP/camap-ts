@@ -37,7 +37,7 @@ Le champs `Subscription.defaultOrders` permet de stocker en JSON une "commande p
 
 Il est utile pour les **contrats classiques** : c'est là qu'on va stocker la commande de base, dupliquée pour chaque distribution via `Subscription.createRecurrentOrders()`.
 
-Pour les **contrats variables** : C'est là qu'on va stocker la commande par défaut qui sera appliquée si le catalog a `distribMinOrdersTotal>0` (montant minimum à commander par distribution) et que l'adhérent n'a pas saisi de commande. Un cron applique cette commande par défaut dans `Cron.doHour()` tâche `'Default automated orders for CSA variable contracts'`
+Pour les **contrats variables** : C'est là qu'on va stocker la commande par défaut qui sera appliquée si le catalog a `distribMinOrdersTotal>0` (montant minimum à commander par distribution) et que l'adhérent n'a pas saisi de commande. Un cron horaire de camap-ts applique cette commande par défaut : voir [Commandes par défaut des contrats variables](crons.md#commandes-par-défaut-des-contrats-variables).
 
 ### checkVarOrders (contrats variables)
 
