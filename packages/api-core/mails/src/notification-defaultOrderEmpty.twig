@@ -1,0 +1,13 @@
+{# Digest fragment for the catalog coordinator: a member without order has an empty default order (see DefaultOrdersNotificationsService) #}
+<div>
+	<p>
+		{{ memberName }} n'a pas de commande pour la distribution du
+		{{ distributionDate }}
+		du contrat "{{ catalogName }}", et sa commande par défaut est vide :
+		aucune commande n'a pu être passée automatiquement.
+	</p>
+	<p>
+		La commande à chaque distribution est obligatoire dans ce contrat
+		(minimum de {{ distribMinOrdersTotal }} par distribution).
+	</p>
+</div>

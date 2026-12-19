@@ -5,6 +5,7 @@ import { GroupsModule } from '../groups/groups.module';
 import { MailsModule } from '../mails/mails.module';
 import { PaymentsModule } from '../payments/payments.module';
 import { DistributionEntity } from '../shop/entities/distribution.entity';
+import { UserOrderEntity } from '../shop/entities/user-order.entity';
 import { ShopModule } from '../shop/shop.module';
 import { ToolsModule } from '../tools/tools.module';
 import { UsersModule } from '../users/users.module';
@@ -18,6 +19,7 @@ import { CatalogsResolver } from './resolvers/catalogs.resolver';
 import { ProductsResolver } from './resolvers/products.resolver';
 import { VendorsResolver } from './resolvers/vendors.resolver';
 import { CatalogsService } from './services/catalogs.service';
+import { ProductStockService } from './services/product-stock.service';
 import { ProductsService } from './services/products.service';
 import { VendorService } from './services/vendor.service';
 import { ProductDistributionStockEntity } from './entities/productDistributionStock.entity';
@@ -30,6 +32,7 @@ import { ProductDistributionStockEntity } from './entities/productDistributionSt
       ProductEntity,
       DistributionEntity,
       ProductDistributionStockEntity,
+      UserOrderEntity,
     ]),
     forwardRef(() => ToolsModule),
     forwardRef(() => FilesModule),
@@ -48,12 +51,14 @@ import { ProductDistributionStockEntity } from './entities/productDistributionSt
     CatalogsResolver,
     CatalogsService,
     ProductsService,
+    ProductStockService,
     ProductsResolver,
   ],
   exports: [
     VendorService,
     CatalogsService,
     ProductsService,
+    ProductStockService,
     ProductsLoader,
     CatalogsLoader,
     VendorsLoader,

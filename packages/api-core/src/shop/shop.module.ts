@@ -26,6 +26,7 @@ import { OrdersResolver } from './resolvers/orders.resolver';
 import { DistributionCyclesService } from './services/distribution-cycles.service';
 import { DistributionsService } from './services/distributions.service';
 import { MultiDistribsService } from './services/multi-distribs.service';
+import { UserOrdersService } from './services/user-orders.service';
 
 @Module({
   imports: [
@@ -59,7 +60,8 @@ import { MultiDistribsService } from './services/multi-distribs.service';
     MultiDistribsLoader,
     DistributionCyclesLoader,
     OrdersResolver,
+    UserOrdersService,
   ],
-  exports: [MultiDistribsService, DistributionsService],
+  exports: [MultiDistribsService, DistributionsService, UserOrdersService],
 })
 export class ShopModule { }

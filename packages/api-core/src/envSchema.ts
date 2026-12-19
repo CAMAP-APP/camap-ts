@@ -24,6 +24,9 @@ export default yup.object().shape({
 
   MAILER_TRANSPORT: yup.string().oneOf(['smtp']).required(),
 
+  // on demand run of the default orders (POST /default-orders/run): acceptance environments only
+  DEFAULT_ORDERS_RUN_ENDPOINT: yup.string().oneOf(['true', 'false', '']),
+
   SMTP_HOST: yup.string().when('MAILER_TRANSPORT', {
     is: (v: string) => v === 'smtp',
     then: yup.string().required(),

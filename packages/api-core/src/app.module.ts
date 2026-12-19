@@ -9,6 +9,7 @@ import { join } from 'path';
 import { AuthModule } from './auth/auth.module';
 import { DataLoaderInterceptor } from './common/interceptors/dataloader.interceptor';
 import { DeadlockInterceptor } from './common/interceptors/dealock.interceptor';
+import { DefaultOrdersModule } from './default-orders/default-orders.module';
 import envSchema from './envSchema';
 import { FilesModule } from './files/files.module';
 import { GroupsModule } from './groups/groups.module';
@@ -62,6 +63,7 @@ const envFilePath = join(
     PlacesModule,
     FilesModule,
     ShopModule,
+    DefaultOrdersModule,
   ],
   providers: [
     {

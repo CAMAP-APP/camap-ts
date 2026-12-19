@@ -1,0 +1,41 @@
+{# Digest fragment for the member: default order applied to a distribution (see DefaultOrdersNotificationsService) #}
+<div>
+	{% if adjustedLines is empty %}
+		<p>
+			Votre commande par défaut a été appliquée automatiquement à la distribution du
+			{{ distributionDate }}
+			du contrat "{{ catalogName }}".
+		</p>
+		<p>Votre commande par défaut :</p>
+	{% else %}
+		<p>
+			Votre commande par défaut a été appliquée automatiquement à la distribution du
+			{{ distributionDate }}
+			du contrat "{{ catalogName }}", mais le stock de certains produits était insuffisant.
+		</p>
+		<p>Produits commandés :</p>
+	{% endif %}
+	{% if orderedLines is empty %}
+		<p>Aucun produit n'a pu être commandé.</p>
+	{% else %}
+		<ul>
+			{% for line in orderedLines %}
+				<li>{{ line.quantity }} x {{ line.productName }}</li>
+			{% endfor %}
+		</ul>
+		<p>Total : {{ orderedTotal }}</p>
+	{% endif %}
+	{% if adjustedLines is not empty %}
+		<p>Produits ajustés faute de stock :</p>
+		<ul>
+			{% for line in adjustedLines %}
+				<li>{{ line.description }}</li>
+			{% endfor %}
+		</ul>
+	{% endif %}
+	<p>
+		La commande à chaque distribution est obligatoire dans le contrat "{{ catalogName }}".
+		Vous pouvez modifier votre commande par défaut en accédant à votre souscription à ce contrat
+		depuis la page "commandes" sur {{ theme.name }}.
+	</p>
+</div>

@@ -1,0 +1,41 @@
+{# Digest fragment for the catalog coordinator: a default order to check, adjusted for lack of stock or with disabled products (see DefaultOrdersNotificationsService) #}
+<div>
+	<p>
+		La commande par défaut de {{ memberName }} a été appliquée à la distribution du
+		{{ distributionDate }}
+		du contrat "{{ catalogName }}", mais elle est à vérifier.
+	</p>
+	{% if adjustedLines is not empty %}
+		<p>Produits ajustés faute de stock :</p>
+		<ul>
+			{% for line in adjustedLines %}
+				<li>{{ line.description }}</li>
+			{% endfor %}
+		</ul>
+	{% endif %}
+	{% if inactiveProductNames is not empty %}
+		<p>Produits désactivés, commandés tout de même :</p>
+		<ul>
+			{% for productName in inactiveProductNames %}
+				<li>{{ productName }}</li>
+			{% endfor %}
+		</ul>
+	{% endif %}
+	<p>Produits commandés :</p>
+	{% if orderedLines is empty %}
+		<p>Aucun produit n'a pu être commandé.</p>
+	{% else %}
+		<ul>
+			{% for line in orderedLines %}
+				<li>{{ line.quantity }} x {{ line.productName }}</li>
+			{% endfor %}
+		</ul>
+		<p>Total : {{ orderedTotal }}</p>
+	{% endif %}
+	{% if belowMinimum %}
+		<p>
+			<b>Cette commande est inférieure au minimum de {{ distribMinOrdersTotal }} par distribution du contrat</b>
+			; elle a tout de même été passée.
+		</p>
+	{% endif %}
+</div>
