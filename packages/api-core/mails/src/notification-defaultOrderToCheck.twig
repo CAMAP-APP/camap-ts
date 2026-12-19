@@ -1,9 +1,10 @@
 {# Digest fragment for the catalog coordinator: a default order to check, adjusted for lack of stock or with disabled products (see DefaultOrdersNotificationsService) #}
 <div>
+	<p><b>Application des commandes par défaut</b></p>
 	<p>
 		La commande par défaut de {{ memberName }} a été appliquée à la distribution du
-		{{ distributionDate }}
-		du contrat "{{ catalogName }}", mais elle est à vérifier.
+		<b>{{ distributionDate }}</b>
+		du contrat <b>{{ catalogName }}</b>, mais elle est à vérifier.
 	</p>
 	{% if adjustedLines is not empty %}
 		<p>Produits ajustés faute de stock :</p>

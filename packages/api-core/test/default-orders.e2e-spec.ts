@@ -320,6 +320,7 @@ describe('Default orders (e2e)', () => {
         `DEFAULT_ORDER_EMPTY(${subscription.id},${scenario.distribution.id})`,
         `DEFAULT_ORDER_EMPTY(${zeroQuantities.id},${scenario.distribution.id})`,
       ]);
+      expect(coordinatorNotifications[0].htmlBody).toContain('Application des commandes par défaut');
       expect(coordinatorNotifications[0].htmlBody).toContain('sa commande par défaut est vide');
     });
 

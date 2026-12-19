@@ -3,15 +3,15 @@
 	{% if adjustedLines is empty %}
 		<p>
 			Votre commande par défaut a été appliquée automatiquement à la distribution du
-			{{ distributionDate }}
-			du contrat "{{ catalogName }}".
+			<b>{{ distributionDate }}</b>
+			du contrat <b>{{ catalogName }}</b>.
 		</p>
 		<p>Votre commande par défaut :</p>
 	{% else %}
 		<p>
 			Votre commande par défaut a été appliquée automatiquement à la distribution du
-			{{ distributionDate }}
-			du contrat "{{ catalogName }}", mais le stock de certains produits était insuffisant.
+			<b>{{ distributionDate }}</b>
+			du contrat <b>{{ catalogName }}</b>, mais le stock de certains produits était insuffisant.
 		</p>
 		<p>Produits commandés :</p>
 	{% endif %}
@@ -33,9 +33,9 @@
 			{% endfor %}
 		</ul>
 	{% endif %}
-	<p>
-		La commande à chaque distribution est obligatoire dans le contrat "{{ catalogName }}".
+	<p><i>
+		La commande à chaque distribution est obligatoire dans ce contrat.
 		Vous pouvez modifier votre commande par défaut en accédant à votre souscription à ce contrat
 		depuis la page "commandes" sur {{ theme.name }}.
-	</p>
+	</i></p>
 </div>
