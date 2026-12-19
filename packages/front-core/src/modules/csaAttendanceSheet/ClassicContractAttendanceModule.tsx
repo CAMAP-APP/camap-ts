@@ -136,7 +136,9 @@ const getTableData = (
   const distributions = sortBy(attendanceClassicContract.distributions, 'date');
   const products = sortBy(attendanceClassicContract.catalog.products, 'name');
 
-  if (format.classicContractContact === 0) {
+  if (!format.showPhones) {
+    head.push({ value: t('table.name'), width: 180 });
+  } else if (format.classicContractContact === 0) {
     head.push({ value: t('table.name'), width: 180 });
     head.push({ value: t('table.phone'), width: 120 });
   } else {
@@ -169,7 +171,16 @@ const getTableData = (
     const rows: AttendanceBodyCell[][] = [];
     const row: AttendanceBodyCell[] = [];
 
-    if (format.classicContractContact === 0) {
+    if (!format.showPhones) {
+      row.push({
+        value: sub.user2
+          ? [
+              formatUserSubNames(sub.user),
+              `↔️ ${formatUserSubNames(sub.user2)}`,
+            ]
+          : formatUserSubNames(sub.user),
+      });
+    } else if (format.classicContractContact === 0) {
       row.push({
         value: sub.user2
           ? [
@@ -295,7 +306,14 @@ export const ClassicContractAttendanceModule = ({
   const onExportCSVClick = () => {
     if (!data || !tableData) return;
     const { catalog } = data.attendanceClassicContract;
-    exportAttendanceCSV(tableData, t, catalog.name, catalog);
+    exportAttendanceCSV(
+      tableData,
+      t,
+      catalog.name,
+      catalog,
+      undefined,
+      format.showPhones,
+    );
   };
 
   const onExportXLSXClick = () => {
@@ -305,6 +323,8 @@ export const ClassicContractAttendanceModule = ({
       t,
       catalog.name,
       data.attendanceClassicContract.catalog,
+      undefined,
+      format.showPhones,
     );
   };
 
@@ -376,7 +396,9 @@ export const ClassicContractAttendanceModule = ({
               <Trans
                 ns={'attendance'}
                 i18nKey="header.coordinator"
-                values={{ infos: formatCatalogContact(catalog.user) }}
+                values={{
+                  infos: formatCatalogContact(catalog.user, format.showPhones),
+                }}
                 components={{ bold: <strong /> }}
               />
             </Box>

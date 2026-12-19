@@ -6,4 +6,7 @@ export type CsaAttendanceFormat = AttendanceFormat & {
   classicContractDate: 0 | 1;
 
   variableContractContact: 0 | 1;
+
+  /** RGPD : décoché par défaut */
+  showPhones: boolean;
 };
