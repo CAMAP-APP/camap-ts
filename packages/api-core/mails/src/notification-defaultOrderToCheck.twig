@@ -2,7 +2,12 @@
 <div>
 	<p><b>Application des commandes par défaut</b></p>
 	<p>
-		La commande par défaut de <b>{{ memberName }}</b> a été appliquée à la distribution du
+		{% if reproducedDistributionDate %}
+			La commande par défaut de <b>{{ memberName }}</b> étant vide, sa commande de la distribution du
+			<b>{{ reproducedDistributionDate }}</b> a été reproduite à la distribution du
+		{% else %}
+			La commande par défaut de <b>{{ memberName }}</b> a été appliquée à la distribution du
+		{% endif %}
 		<b>{{ distributionDate }}</b>
 		du contrat <b>{{ catalogName }}</b>, mais elle est à vérifier.
 	</p>

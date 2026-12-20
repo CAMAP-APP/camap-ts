@@ -14,6 +14,7 @@ import SuccessButton from '../../../components/utils/SuccessButton';
 import { useCamapTranslation } from '../../../utils/hooks/use-camap-translation';
 import { useUnsavedChangesPrompt } from '../../../utils/hooks/use-unsaved-changes-prompt';
 import { CsaCatalogContext } from '../CsaCatalog.context';
+import { findInitialOrdersMinimumBreach } from '../initialOrders';
 import { RestDistributionState } from '../interfaces';
 import { useRestUpdateSubscriptionDefaultOrderPost } from '../requests';
 import { CsaCatalogOrdersMobileHeader } from '../components/CsaCatalogOrdersMobileHeader';
@@ -191,6 +192,16 @@ const CsaCatalogOrdersMobile = ({
     [orders, distribution.id, computeOrderTotal],
   );
 
+  // initial orders: the first distribution is mandatory, the next ones may be left without order
+  const initialOrdersMinimumBreach = useMemo(() => {
+    if (mode !== 'initialOrders') return null;
+    return findInitialOrdersMinimumBreach(
+      distributions,
+      (d) => computeOrderTotal(orders?.[d.id]),
+      catalog?.distribMinOrdersTotal ?? 0,
+    );
+  }, [mode, distributions, orders, catalog?.distribMinOrdersTotal, computeOrderTotal]);
+
   const defaultOrderTotal = useMemo(
     () => computeOrderTotal(defaultOrder),
     [defaultOrder, computeOrderTotal]
@@ -337,7 +348,11 @@ const CsaCatalogOrdersMobile = ({
         toggleSuccess={toggleSuccess}
         variant="contained"
         color="primary"
-        disabled={(!hasChanges && mode !== 'initialOrders') || (catalog?.distribMinOrdersTotal ?? 0) > total || minSubscriptionOrder > contractTotal}
+        disabled={
+          (!hasChanges && mode !== 'initialOrders')
+          || (mode === 'initialOrders' ? !!initialOrdersMinimumBreach : (catalog?.distribMinOrdersTotal ?? 0) > total)
+          || minSubscriptionOrder > contractTotal
+        }
         onClick={onSaveClick}
       >
         {adminMode ? t('saveOrdersBtn') : t('saveMyOrdersBtn')}
@@ -349,7 +364,17 @@ const CsaCatalogOrdersMobile = ({
   const errors = [];
   if (distribution.state !== RestDistributionState.Absent) {
     if (catalog?.distribMinOrdersTotal && catalog.distribMinOrdersTotal > 0) {
-      if (!defaultOrdersMode) {
+      if (mode === 'initialOrders') {
+        if (initialOrdersMinimumBreach) {
+          const minOrderTotal = formatCurrency(catalog.distribMinOrdersTotal);
+          const distrib = formatAbsoluteDate(initialOrdersMinimumBreach.distribution.distributionStartDate, false, true, true);
+          errors.push(<Typography key="error-total-distrib" color="error">
+            {initialOrdersMinimumBreach.isFirstDistribution
+              ? t('firstDistributionOrderRequired', { minOrderTotal, distrib })
+              : t('totalOrderTooLowAt', { minOrderTotal, distrib })}
+          </Typography>);
+        }
+      } else if (!defaultOrdersMode) {
         for(const d of distributions) {
           if(d.state === RestDistributionState.Absent || absenceDistributionsIds?.includes(d.id)) continue;
           const ditribTotal = computeOrderTotal(orders?.[d.id]);

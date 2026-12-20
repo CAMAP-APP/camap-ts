@@ -24,6 +24,8 @@ export interface DefaultOrderNotificationContext {
   member: UserEntity;
   catalog: CatalogEntity;
   distribution: DistributionEntity;
+  /** the default order was empty: the distribution whose orders were reproduced */
+  reproducedDistribution?: DistributionEntity | null;
 }
 
 const formatNumber = (value: number): string => `${Math.round(value * 100) / 100}`.replace('.', ',');
@@ -57,8 +59,9 @@ export class DefaultOrdersNotificationsService {
   ) {}
 
   /**
-   * - nothing ordered from an empty default order: the coordinator is notified;
-   * - default order applied: the member is notified, with the adjustments if the stock was not sufficient;
+   * - nothing ordered from an empty default order without previous order: the coordinator is notified;
+   * - default order (or previous order) applied: the member is notified, with the adjustments
+   *   if the stock was not sufficient;
    * - default order adjusted for lack of stock or with disabled products: the coordinator is notified too,
    *   with a warning below the distribution minimum.
    */
@@ -95,11 +98,12 @@ export class DefaultOrdersNotificationsService {
   }
 
   private async notifyMember(
-    { subscription, catalog, distribution }: DefaultOrderNotificationContext,
+    { subscription, catalog, distribution, reproducedDistribution }: DefaultOrderNotificationContext,
     appliedOrders: AppliedDefaultOrder[],
   ): Promise<void> {
     const html = await this.render('notification-defaultOrderApplied.twig', {
       ...this.getOrdersParameters(appliedOrders),
+      reproducedDistributionDate: this.getReproducedDistributionDate(reproducedDistribution),
       distributionDate: this.getDistributionDate(distribution),
       catalogName: catalog.name,
     });
@@ -107,12 +111,13 @@ export class DefaultOrdersNotificationsService {
   }
 
   private async notifyCoordinatorOfDefaultOrderToCheck(
-    { subscription, member, catalog, distribution }: DefaultOrderNotificationContext,
+    { subscription, member, catalog, distribution, reproducedDistribution }: DefaultOrderNotificationContext,
     appliedOrders: AppliedDefaultOrder[],
   ): Promise<void> {
     if (catalog.userId === null) return;
     const html = await this.render('notification-defaultOrderToCheck.twig', {
       ...this.getOrdersParameters(appliedOrders),
+      reproducedDistributionDate: this.getReproducedDistributionDate(reproducedDistribution),
       inactiveProductNames: getOrderedInactiveProducts(appliedOrders).map((order) => order.productName),
       memberName: formatMemberName(member),
       distributionDate: this.getDistributionDate(distribution),
@@ -150,6 +155,11 @@ export class DefaultOrdersNotificationsService {
       orderedTotal: formatPrice(computeOrderedTotal(appliedOrders)),
       adjustedLines: getAdjustedOrders(appliedOrders).map((order) => ({ description: describeAdjustedOrder(order) })),
     };
+  }
+
+  private getReproducedDistributionDate(reproducedDistribution: DistributionEntity | null | undefined): string | null {
+    if (!reproducedDistribution) return null;
+    return this.getDistributionDate(reproducedDistribution);
   }
 
   private getDistributionDate(distribution: DistributionEntity): string {

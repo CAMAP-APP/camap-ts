@@ -8,6 +8,7 @@ import * as request from 'supertest';
 import { Repository } from 'typeorm';
 import { TZ_PARIS } from '../src/common/constants';
 import { DEFAULT_ORDERS_RUN_ENDPOINT } from '../src/default-orders/default-orders-run-enabled.guard';
+import { formatDistributionDate } from '../src/default-orders/services/default-orders-notifications.service';
 import { DefaultOrdersService } from '../src/default-orders/services/default-orders.service';
 import { DatasetGenerators } from '../src/dev/dataset-generator';
 import { CsaSubscriptionEntity } from '../src/groups/entities/csa-subscription.entity';
@@ -306,14 +307,135 @@ describe('Default orders (e2e)', () => {
       expect((await findOrders(alreadyOrdered, scenario.distribution)).map((o) => o.quantity)).toEqual([4]);
     });
 
-    it('notifies the coordinator when the default order is empty', async () => {
+    it('reproduces the orders of the closest previous distribution when the default order is empty', async () => {
       const scenario = await createScenario();
-      const subscription = await createSubscription(scenario, null);
-      const zeroQuantities = await createSubscription(scenario, [{ productId: 1, quantity: 0 }]);
+      const bread = await gens.genProduct({ catalogIdOrEntity: scenario.catalog, name: 'Pain', price: 3 });
+      const juice = await gens.genProduct({ catalogIdOrEntity: scenario.catalog, name: 'Jus', price: 4 });
+      const subscription = await createSubscription(scenario, [{ productId: bread.id, quantity: 0 }]);
+      const otherSubscription = await createSubscription(scenario, null);
+      const distributionAt = (days: number) => {
+        const date = addDays(scenario.distribution.raw_date, days);
+        return gens.genDistribution({ catalogIdOrEntity: scenario.catalog, date, end: addHours(date, 2) });
+      };
+      const order = async (
+        orderSubscription: CsaSubscriptionEntity,
+        distribution: DistributionEntity,
+        product: ProductEntity,
+        quantity: number,
+      ) =>
+        gens.genUserOrder({
+          quantity,
+          productPrice: product.price,
+          productIdOrEntity: product,
+          distributionIdOrEntity: distribution,
+          userIdOrEntity: orderSubscription.userId,
+          csaSubscriptionIdOrEntity: orderSubscription,
+        });
+      const older = await distributionAt(-14);
+      const previous = await distributionAt(-7);
+      const cancelled = await distributionAt(-3);
+      const absent = await distributionAt(-2);
+      const next = await distributionAt(7);
+      await order(subscription, older, bread, 5);
+      await order(subscription, previous, bread, 1);
+      await order(subscription, previous, juice, 2);
+      await order(subscription, previous, bread, 1);
+      // an order cancelled with a quantity of 0 is not an order
+      await order(subscription, cancelled, bread, 0);
+      // the closest orders of another subscription are ignored
+      await order(otherSubscription, absent, juice, 1);
+      // an order of a later distribution is ignored
+      await order(subscription, next, bread, 9);
 
       const summary = await defaultOrdersService.run(scenario.now);
 
-      expect(summary).toMatchObject({ subscriptions: 2, nothingOrdered: 2 });
+      expect(summary).toMatchObject({ subscriptions: 2, applied: 2, previousOrderReproduced: 2, errors: 0 });
+      expect((await findOrders(subscription, scenario.distribution)).map((o) => [o.productId, o.quantity])).toEqual([
+        [bread.id, 2],
+        [juice.id, 2],
+      ]);
+      expect((await findOrders(otherSubscription, scenario.distribution)).map((o) => [o.productId, o.quantity])).toEqual([
+        [juice.id, 1],
+      ]);
+      // the reproduced orders don't become the default order
+      const reloaded = await repo(CsaSubscriptionEntity).findOne(subscription.id);
+      expect(reloaded?.defaultOrders).toBe(subscription.defaultOrders);
+      // every order of the subscription: older, previous, next, and the reproduced orders (2 breads, 2 juices)
+      expect((await findTotalOperation(subscription))?.amount).toBe(-(5 * 3 + (2 * 3 + 2 * 4) + 9 * 3 + (2 * 3 + 2 * 4)));
+
+      const [memberNotification] = await findNotifications(subscription.userId);
+      expect(memberNotification.subject).toBe(`DEFAULT_ORDER(${scenario.catalog.id})`);
+      expect(memberNotification.htmlBody).toContain('votre commande par défaut est vide');
+      expect(memberNotification.htmlBody).toContain(
+        `votre commande de la distribution précédente, celle du <b>${formatDistributionDate(previous.date)}</b>`,
+      );
+      expect(memberNotification.htmlBody).toContain('a été reproduite automatiquement.');
+      expect(memberNotification.htmlBody).toContain('2 x Pain');
+      expect(memberNotification.htmlBody).toContain('2 x Jus');
+      expect(memberNotification.htmlBody).toContain('Vous pouvez définir une commande par défaut');
+      expect(await findNotifications(scenario.coordinator.id)).toHaveLength(0);
+    });
+
+    it('reproduces the previous orders within the stock and warns the coordinator', async () => {
+      const scenario = await createScenario({ distribMinOrdersTotal: 30 });
+      const fruits = await gens.genProduct({
+        catalogIdOrEntity: scenario.catalog,
+        name: 'Plateau fruits',
+        price: 25,
+        stock: 1,
+        stockTracking: StockTracking.PerDistribution,
+        stockTrackingPerDistrib: StockTrackingPerDistribution.AlwaysTheSame,
+      });
+      const subscription = await createSubscription(scenario, []);
+      const date = subDays(scenario.distribution.raw_date, 7);
+      const previous = await gens.genDistribution({ catalogIdOrEntity: scenario.catalog, date, end: addHours(date, 2) });
+      await gens.genUserOrder({
+        quantity: 2,
+        productPrice: 25,
+        productIdOrEntity: fruits,
+        distributionIdOrEntity: previous,
+        userIdOrEntity: subscription.userId,
+        csaSubscriptionIdOrEntity: subscription,
+      });
+
+      const summary = await defaultOrdersService.run(scenario.now);
+
+      expect(summary).toMatchObject({ adjusted: 1, previousOrderReproduced: 1, errors: 0 });
+      expect((await findOrders(subscription, scenario.distribution)).map((o) => o.quantity)).toEqual([1]);
+      const [memberNotification] = await findNotifications(subscription.userId);
+      expect(memberNotification.htmlBody).toContain(
+        'a été reproduite automatiquement, mais le stock de certains produits était insuffisant',
+      );
+      expect(memberNotification.htmlBody).toContain('Plateau fruits : 1 commandé(s) au lieu de 2');
+      const [coordinatorNotification] = await findNotifications(scenario.coordinator.id);
+      expect(coordinatorNotification.subject).toBe(`DEFAULT_ORDER_CHECK(${subscription.id},${scenario.distribution.id})`);
+      expect(coordinatorNotification.htmlBody).toContain('étant vide, sa commande de la distribution du');
+      expect(coordinatorNotification.htmlBody).toContain(
+        `<b>${formatDistributionDate(previous.date)}</b> a été reproduite à la distribution du`,
+      );
+      expect(coordinatorNotification.htmlBody).toContain('inférieure au minimum de 30,00 €');
+    });
+
+    it('notifies the coordinator when the default order is empty and there is no previous order', async () => {
+      const scenario = await createScenario();
+      const subscription = await createSubscription(scenario, null);
+      const zeroQuantities = await createSubscription(scenario, [{ productId: 1, quantity: 0 }]);
+      // an order of a later distribution is not a previous order
+      const product = await gens.genProduct({ catalogIdOrEntity: scenario.catalog, price: 2 });
+      const date = addDays(scenario.distribution.raw_date, 7);
+      const next = await gens.genDistribution({ catalogIdOrEntity: scenario.catalog, date, end: addHours(date, 2) });
+      await gens.genUserOrder({
+        quantity: 1,
+        productPrice: 2,
+        productIdOrEntity: product,
+        distributionIdOrEntity: next,
+        userIdOrEntity: subscription.userId,
+        csaSubscriptionIdOrEntity: subscription,
+      });
+
+      const summary = await defaultOrdersService.run(scenario.now);
+
+      expect(summary).toMatchObject({ subscriptions: 2, nothingOrdered: 2, previousOrderReproduced: 0 });
       expect(await findNotifications(subscription.userId)).toHaveLength(0);
       const coordinatorNotifications = await findNotifications(scenario.coordinator.id);
       expect(coordinatorNotifications.map((n) => n.subject)).toEqual([
@@ -322,6 +444,7 @@ describe('Default orders (e2e)', () => {
       ]);
       expect(coordinatorNotifications[0].htmlBody).toContain('Application des commandes par défaut');
       expect(coordinatorNotifications[0].htmlBody).toContain('sa commande par défaut est vide');
+      expect(coordinatorNotifications[0].htmlBody).toContain("il n'y a pas de commande précédente à reproduire");
     });
 
     it('does not notify an empty default order when the catalog has no coordinator', async () => {
