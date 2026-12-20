@@ -55,6 +55,7 @@ import { VariableService } from './variable.service';
     EntityFileResolver,
   ],
   exports: [
+    CrontabService,
     PermalinkService,
     EntityFileService,
     VariableService,

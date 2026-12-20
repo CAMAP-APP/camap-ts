@@ -100,4 +100,6 @@ Note : les variables destinées au navigateur (`CAMAP_HOST`, `CAMAP_BRIDGE_API`,
 
 `HX_TRIGGER_CRONS` : mettre `true` pour que camap-ts déclenche les crons de camap-haxe ( pratique dans des environnements containerisés où la programmation d'une crontab n'est pas simple )
 
+`DEFAULT_ORDERS_RUN_ENDPOINT` : mettre `true` pour activer la route de recette `POST /default-orders/run` (super-administrateurs), qui applique les commandes par défaut avec une date simulée (cf [crons.md](crons.md#lancer-le-traitement-à-la-demande)). Absente ou `false` : la route répond 404. **Jamais en production.**
+
 `THEME_ID` : ID du theme de l'instance, mettre `default` par défaut. [Voir le documentation sur les thème](./theme.md)

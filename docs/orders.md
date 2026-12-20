@@ -25,3 +25,7 @@ Les champs `paid` et `feesRate` ne servent plus.
 ## Code
 
 Les commandes (`Basket` et `UserOrder`) sont gérées par le `OrderService` en haxe
+
+En TS (api-core), `UserOrdersService.createSubscriptionOrder()` enregistre la commande d'un adhérent pour une souscription, avec les mêmes règles que `OrderService.make()` : quantité entière sauf prix variable ou vrac, une ligne par unité pour les produits pesés (`multiWeight`), cumul avec une commande existante du même produit à la même distribution, panier `CONFIRMED` créé au besoin avec le numéro suivant (un panier `OPEN` n'est jamais utilisé), producteur désactivé refusé, et contrôle du stock si le catalogue gère les stocks (`InsufficientStockError`). Il est utilisé par les [commandes par défaut des contrats variables](crons.md#commandes-par-défaut-des-contrats-variables).
+
+Le stock disponible d'un produit à une distribution est calculé par `ProductStockService` (règles portées de `db.Product.getAvailableStock()` / `getDistribStock()`, détaillées dans `vendors/product-stock.ts`).

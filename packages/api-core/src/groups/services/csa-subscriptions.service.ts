@@ -144,46 +144,42 @@ export class CsaSubscriptionsService {
     });
   }
 
+  /**
+   * Creates or updates the operation holding the total of the subscription orders (debit),
+   * then updates the member balance when it changed (camap-hx SubscriptionService.createOrUpdateTotalOperation).
+   */
   @Transactional()
   async createOrUpdateTotalOperation(
     subscription: CsaSubscriptionEntity,
   ): Promise<OperationEntity> {
-    const totalOperation = await this.findSubscriptionTotalOperation(
-      subscription.userId,
-      subscription.id,
+    const totalOperation = await this.operationRepo.findOne(
+      { userId: subscription.userId, subscriptionId: subscription.id, type: OperationType.SubscriptionTotal },
+      { lock: { mode: 'pessimistic_write' } },
     );
+    const amount = -(await this.getTotalPrice(subscription));
+    if (totalOperation && totalOperation.amount === amount) return totalOperation;
 
-    const now = new Date();
-    const currentTotalPrice = await this.getTotalPrice(subscription);
-
-    if (!totalOperation) {
-      totalOperation.subscription = subscription;
-      totalOperation.pending = false;
-
-      const catalog = await subscription.catalog;
-      await this.operationRepo.save({
-        userId: subscription.userId,
-        groupId: catalog.groupId,
-        name: 'Total Commandes',
-        amount: -currentTotalPrice,
-        date: now,
-        pending: false,
-        type: OperationType.SubscriptionTotal,
-        subscriptionId: subscription.id,
-      });
-    } else {
-      await this.operationRepo.update(totalOperation.id, {
-        amount: -currentTotalPrice,
-        date: now,
-      });
+    if (totalOperation) {
+      totalOperation.amount = amount;
+      totalOperation.date = new Date();
     }
+    const savedOperation = totalOperation
+      ? await this.operationRepo.save(totalOperation)
+      : await this.operationRepo.save(
+          this.operationRepo.create({
+            userId: subscription.userId,
+            groupId: (await subscription.catalog).groupId,
+            name: 'Total Commandes',
+            amount,
+            date: new Date(),
+            pending: false,
+            type: OperationType.SubscriptionTotal,
+            subscriptionId: subscription.id,
+          }),
+        );
 
-    await this.paymentService.updateUserBalance(
-      totalOperation.userId,
-      totalOperation.groupId,
-    );
-
-    return totalOperation;
+    await this.paymentService.updateUserBalance(savedOperation.userId, savedOperation.groupId);
+    return savedOperation;
   }
 
   async findUserOrdersBySubscription(subscriptionId: number) {
