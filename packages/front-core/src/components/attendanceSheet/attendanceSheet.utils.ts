@@ -19,6 +19,7 @@ export const exportAttendanceCSV = (
     user: Pick<User, 'firstName' | 'lastName' | 'email' | 'phone'>;
     volunteerRole: Pick<VolunteerRole, 'catalogId'>;
   }>,
+  showPhones: boolean = true,
 ) => {
   const delimiter = ',';
   let csvContent = 'data:text/csv;charset=utf-8,';
@@ -30,6 +31,7 @@ export const exportAttendanceCSV = (
     if (catalog.user) {
       csvContent += `${t('coordinator')} : ${formatCatalogContact(
         catalog.user,
+        showPhones,
       )}`;
       csvContent += '\r\n';
     }
@@ -45,7 +47,7 @@ export const exportAttendanceCSV = (
 
   if (volunteers && volunteers.length > 0) {
     csvContent += `${t('volunteers')} : ${volunteers
-      .map((v) => formatVolunteer(v.user))
+      .map((v) => formatVolunteer(v.user, showPhones))
       .join(', ')}`;
     csvContent += '\r\n';
   }
@@ -95,6 +97,7 @@ export const exportAttendanceXlsx = async (
     user: Pick<User, 'firstName' | 'lastName' | 'email' | 'phone'>;
     volunteerRole: Pick<VolunteerRole, 'catalogId'>;
   }>,
+  showPhones: boolean = true,
 ) => {
   const workbook = new ExcelJS.Workbook();
   const worksheet = workbook.addWorksheet('My Sheet');
@@ -120,7 +123,7 @@ export const exportAttendanceXlsx = async (
       row.getCell(1).value = {
         richText: [
           { font: { bold: true }, text: `${t('coordinator')} : ` },
-          { text: formatCatalogContact(contact) },
+          { text: formatCatalogContact(contact, showPhones) },
         ],
       };
       rowIndex += 1;
@@ -153,7 +156,11 @@ export const exportAttendanceXlsx = async (
     row.getCell(1).value = {
       richText: [
         { font: { bold: true }, text: `${t('volunteers')} : ` },
-        { text: volunteers.map((v) => formatVolunteer(v.user)).join(', ') },
+        {
+          text: volunteers
+            .map((v) => formatVolunteer(v.user, showPhones))
+            .join(', '),
+        },
       ],
     };
     rowIndex += 1;
@@ -255,6 +262,7 @@ export const formatUserSubNames = (
 
 export const formatVolunteer = (
   user: Pick<User, 'lastName' | 'firstName' | 'phone' | 'email'>,
+  showPhone: boolean = true,
   volunteerRole?: Pick<VolunteerRole, 'name'>,
 ) => {
   let res = '';
@@ -263,10 +271,10 @@ export const formatVolunteer = (
     res += `${volunteerRole.name} : `;
   }
 
-  res += `${formatUserSubNames(user, { fullFirstName: true })} (`;
+  res += formatUserSubNames(user, { fullFirstName: true });
 
-  if (user.phone) {
-    res += `${user.phone})`;
+  if (showPhone && user.phone) {
+    res += ` (${user.phone})`;
   }
 
   return res;
@@ -304,6 +312,9 @@ export const loadAttendanceUserFormat = (): CsaAttendanceFormat => {
 
     variableContractContact: 0,
 
+    // RGPD : téléphones masqués tant que l'utilisateur ne l'a pas choisi
+    showPhones: false,
+
     cellHeight: 'big',
     onePersonPerPage: false,
   };
@@ -324,9 +335,10 @@ export const saveAttendanceUserFormat = (newFormat: CsaAttendanceFormat) => {
 
 export const formatCatalogContact = (
   user: Pick<User, 'firstName' | 'lastName' | 'phone' | 'email'>,
+  showPhone: boolean = true,
 ) => {
   let res = formatUserName(user);
-  if (user.phone) {
+  if (showPhone && user.phone) {
     res = `${res} - ${user.phone}`;
   }
   res = `${res} - ${user.email}`;

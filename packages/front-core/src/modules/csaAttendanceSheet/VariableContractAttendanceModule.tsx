@@ -55,7 +55,9 @@ const getTableData = (
 
   const head: AttendanceColumn[] = [];
 
-  if (format.variableContractContact === 0) {
+  if (!format.showPhones) {
+    head.push({ value: t('table.name'), width: 180 });
+  } else if (format.variableContractContact === 0) {
     head.push({ value: t('table.name'), width: 180 });
     head.push({ value: t('table.phone'), width: 120 });
   } else {
@@ -83,7 +85,11 @@ const getTableData = (
       const rows: AttendanceBodyCell[][] = [];
       const row: AttendanceBodyCell[] = [];
 
-      if (format.variableContractContact === 0) {
+      if (!format.showPhones) {
+        row.push({
+          value: formatUserSubNames(sub.user),
+        });
+      } else if (format.variableContractContact === 0) {
         row.push({
           value: formatUserSubNames(sub.user),
         });
@@ -156,6 +162,7 @@ export const VariableContractAttendanceModule = ({
           v.volunteerRole.catalogId !== null &&
           v.volunteerRole.catalogId === catalog.id,
       ),
+      format.showPhones,
     );
   };
 
@@ -171,6 +178,7 @@ export const VariableContractAttendanceModule = ({
           v.volunteerRole.catalogId !== null &&
           v.volunteerRole.catalogId === catalog.id,
       ),
+      format.showPhones,
     );
   };
 
@@ -247,7 +255,9 @@ export const VariableContractAttendanceModule = ({
               <Trans
                 ns={'attendance'}
                 i18nKey="header.coordinator"
-                values={{ infos: formatCatalogContact(catalog.user) }}
+                values={{
+                  infos: formatCatalogContact(catalog.user, format.showPhones),
+                }}
                 components={{ bold: <strong /> }}
               />
             </Box>
@@ -276,7 +286,7 @@ export const VariableContractAttendanceModule = ({
               i18nKey="header.volunteers"
               values={{
                 infos: volunteers
-                  .map((v) => formatVolunteer(v.user))
+                  .map((v) => formatVolunteer(v.user, format.showPhones))
                   .join(', '),
               }}
               components={{ bold: <strong /> }}

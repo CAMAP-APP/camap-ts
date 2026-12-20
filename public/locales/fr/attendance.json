@@ -4,6 +4,9 @@
   "instructions": "Instructions",
   "volunteers": "Bénévoles",
   "format": {
+    "showPhones": {
+      "label": "Afficher les numéros de téléphone"
+    },
     "contact": {
       "label": "Format des contacts",
       "aria-label": "format contacts",
