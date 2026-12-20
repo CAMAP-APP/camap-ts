@@ -20,6 +20,7 @@ export const exportAttendanceCSV = (
     volunteerRole: Pick<VolunteerRole, 'catalogId'>;
   }>,
   showPhones: boolean = true,
+  productsSummary?: AttendanceTableData,
 ) => {
   const delimiter = ',';
   let csvContent = 'data:text/csv;charset=utf-8,';
@@ -56,23 +57,32 @@ export const exportAttendanceCSV = (
     csvContent += '\r\n';
   }
 
-  csvContent += head.map((h) => h.value).join(delimiter);
-  csvContent += '\r\n';
+  const appendCsvTable = ({ head, body }: AttendanceTableData) => {
+    csvContent += head.map((h) => h.value).join(delimiter);
+    csvContent += '\r\n';
 
-  body.forEach((rows) => {
-    rows.forEach((row) => {
-      csvContent += row
-        .map((cell) =>
-          'value' in cell
-            ? `"${
-                Array.isArray(cell.value) ? cell.value.join(' - ') : cell.value
-              }"`
-            : '',
-        )
-        .join(delimiter);
-      csvContent += '\r\n';
+    body.forEach((rows) => {
+      rows.forEach((row) => {
+        csvContent += row
+          .map((cell) =>
+            'value' in cell
+              ? `"${
+                  Array.isArray(cell.value) ? cell.value.join(' - ') : cell.value
+                }"`
+              : '',
+          )
+          .join(delimiter);
+        csvContent += '\r\n';
+      });
     });
-  });
+  };
+
+  if (productsSummary) {
+    appendCsvTable(productsSummary);
+    csvContent += '\r\n';
+  }
+
+  appendCsvTable({ head, body });
 
   const encodedUri = encodeURI(csvContent);
   const link = document.createElement('a');
@@ -98,6 +108,7 @@ export const exportAttendanceXlsx = async (
     volunteerRole: Pick<VolunteerRole, 'catalogId'>;
   }>,
   showPhones: boolean = true,
+  productsSummary?: AttendanceTableData,
 ) => {
   const workbook = new ExcelJS.Workbook();
   const worksheet = workbook.addWorksheet('My Sheet');
@@ -171,61 +182,70 @@ export const exportAttendanceXlsx = async (
     rowIndex += 1;
   }
 
-  /** */
-  row = worksheet.getRow(rowIndex);
-  row.values = head.map((cell) => {
-    return cell.value;
-  });
-  head.forEach((cell, i) => {
-    if (cell.align && cell.align === 'center') {
-      row.getCell(i + 1).alignment = {
-        horizontal: 'center',
-        vertical: 'middle',
-      };
-    }
-  });
-  row.font = { bold: true };
-  row.fill = {
-    type: 'pattern',
-    pattern: 'lightGray',
-  };
-  rowIndex += 1;
-
-  /** */
-  body.forEach((rows) => {
-    rows.forEach((bodyRow, i) => {
-      row = worksheet.getRow(rowIndex);
-      row.values = bodyRow.map((cell) => {
-        let res;
-        const value = 'value' in cell ? cell.value : '';
-        if (Array.isArray(value)) {
-          if (value.join('') === '') {
-            res = '';
-          } else {
-            res = value.join(' - ');
-          }
-        } else if (typeof value === 'string' || typeof value === 'number') {
-          res = value;
-        }
-        return res === ' - ' ? '' : res;
-      });
-      if (i % 2 !== 0) {
-        row.fill = {
-          type: 'pattern',
-          pattern: 'gray125',
+  const appendXlsxTable = ({ head, body }: AttendanceTableData) => {
+    /** */
+    row = worksheet.getRow(rowIndex);
+    row.values = head.map((cell) => {
+      return cell.value;
+    });
+    head.forEach((cell, i) => {
+      if (cell.align && cell.align === 'center') {
+        row.getCell(i + 1).alignment = {
+          horizontal: 'center',
+          vertical: 'middle',
         };
       }
-      bodyRow.forEach((cell, ii) => {
-        if (cell.align && cell.align === 'center') {
-          row.getCell(ii + 1).alignment = {
-            horizontal: 'center',
-            vertical: 'middle',
+    });
+    row.font = { bold: true };
+    row.fill = {
+      type: 'pattern',
+      pattern: 'lightGray',
+    };
+    rowIndex += 1;
+
+    /** */
+    body.forEach((rows) => {
+      rows.forEach((bodyRow, i) => {
+        row = worksheet.getRow(rowIndex);
+        row.values = bodyRow.map((cell) => {
+          let res;
+          const value = 'value' in cell ? cell.value : '';
+          if (Array.isArray(value)) {
+            if (value.join('') === '') {
+              res = '';
+            } else {
+              res = value.join(' - ');
+            }
+          } else if (typeof value === 'string' || typeof value === 'number') {
+            res = value;
+          }
+          return res === ' - ' ? '' : res;
+        });
+        if (i % 2 !== 0) {
+          row.fill = {
+            type: 'pattern',
+            pattern: 'gray125',
           };
         }
+        bodyRow.forEach((cell, ii) => {
+          if (cell.align && cell.align === 'center') {
+            row.getCell(ii + 1).alignment = {
+              horizontal: 'center',
+              vertical: 'middle',
+            };
+          }
+        });
+        rowIndex += 1;
       });
-      rowIndex += 1;
     });
-  });
+  };
+
+  if (productsSummary) {
+    appendXlsxTable(productsSummary);
+    rowIndex += 1;
+  }
+
+  appendXlsxTable({ head, body });
 
   /** EXPORT */
   const buf = await workbook.xlsx.writeBuffer();
@@ -311,6 +331,7 @@ export const loadAttendanceUserFormat = (): CsaAttendanceFormat => {
     classicContractDate: 0,
 
     variableContractContact: 0,
+    variableContractProductsSummary: false,
 
     // RGPD : téléphones masqués tant que l'utilisateur ne l'a pas choisi
     showPhones: false,

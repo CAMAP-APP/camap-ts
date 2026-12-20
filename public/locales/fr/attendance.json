@@ -34,6 +34,9 @@
     },
     "onePersonPerPage": {
       "label": "Imprimer une personne par page"
+    },
+    "productsSummary": {
+      "label": "Faire apparaître la liste globale des produits"
     }
   },
   "actions": {
@@ -57,6 +60,14 @@
     "weight": "Poids/Qté livré",
     "provision": "Nouvelle provision reçue",
     "signature": "Signature"
+  },
+  "productsSummary": {
+    "weightOrVolume": "Poids/Vol.",
+    "quantity": "Quantités",
+    "product": "Produit",
+    "ref": "Référence",
+    "unitPrice": "Prix unitaire TTC",
+    "total": "Total"
   },
   "classic": {
     "title": "Feuille d’émargement - {{group}} - {{catalog}}"

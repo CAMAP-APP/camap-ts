@@ -130,6 +130,8 @@ query AttendanceVariableContract($catalogId: Int!, $distributionId: Int!) {
           qt
           unitType
           price
+          ref
+          multiWeight
         }
       }
       multiDistrib {
