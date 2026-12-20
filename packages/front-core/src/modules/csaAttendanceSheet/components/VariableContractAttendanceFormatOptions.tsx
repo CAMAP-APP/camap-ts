@@ -11,6 +11,7 @@ import AttendanceCellHeightFormatOption from '../../../components/attendanceShee
 import { useCamapTranslation } from '../../../utils/hooks/use-camap-translation';
 import { CsaAttendanceFormat } from '../attendanceSheetCsa.interface';
 import ShowPhonesFormatOption from './ShowPhonesFormatOption';
+import ShowProductsSummaryFormatOption from './ShowProductsSummaryFormatOption';
 
 export interface VariableContractAttendanceFormatOptionsProps {
   value: CsaAttendanceFormat;
@@ -82,6 +83,16 @@ export const VariableContractAttendanceFormatOptions = ({
           }}
         />
       </Box>
+
+      <ShowProductsSummaryFormatOption
+        value={value.variableContractProductsSummary}
+        onChange={(variableContractProductsSummary: boolean) => {
+          onChange({
+            ...value,
+            variableContractProductsSummary,
+          });
+        }}
+      />
     </>
   );
 };
