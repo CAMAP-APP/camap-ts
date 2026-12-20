@@ -19,6 +19,7 @@ import {
   Typography
 } from '@mui/material';
 import { useCamapTranslation } from '@utils/hooks/use-camap-translation';
+import { isSiretRequiredForCountry, isValidSiret, looksLikeSiren, normalizeSiret } from 'camap-common';
 import { Field, Form, Formik } from 'formik';
 import ImageUploader, { ImageUploaderContext } from 'modules/imageUploader/ImageUploader';
 import React, { useState } from 'react';
@@ -68,7 +69,16 @@ const validationSchema = yup.object({
   linkUrl: yup.string().url('Invalid URL'),
   country: yup.string(),
   longDesc: yup.string(),
-  companyNumber: yup.string().required('Company Number is required'),
+  companyNumber: yup
+    .string()
+    .required('companyNumberRequired')
+    .test('siret', 'invalidCompanyNumber', function (value?: string | null) {
+      if (!value || !isSiretRequiredForCountry(this.parent.country)) return true;
+      const siret = normalizeSiret(value);
+      if (isValidSiret(siret)) return true;
+      if (looksLikeSiren(siret)) return this.createError({ message: 'sirenInsteadOfSiret' });
+      return false;
+    }),
   profession: yup.number().nullable(),
   production2: yup.number().nullable(),
   production3: yup.number().nullable(),
@@ -77,18 +87,14 @@ const validationSchema = yup.object({
   lng: yup.number().nullable(),
 });
 
-const countries = [
-  { code: 'FR', name: 'France' },
-  { code: 'BE', name: 'Belgium' },
-  { code: 'CH', name: 'Switzerland' },
-  { code: 'CA', name: 'Canada' },
-  { code: 'US', name: 'United States' },
-  { code: 'DE', name: 'Germany' },
-  { code: 'ES', name: 'Spain' },
-  { code: 'IT', name: 'Italy' },
-  { code: 'NL', name: 'Netherlands' },
-  { code: 'UK', name: 'United Kingdom' },
-];
+/** Même liste que camap-hx (db.Place.getCountries) ; « - » = autre pays. */
+const COUNTRY_CODES = ['FR', 'BE', 'ES', 'IT', 'DE', 'CH', 'CA', '-'];
+
+/** Garde le pays actuel du producteur s'il n'est pas dans la liste, pour ne pas l'effacer. */
+const getCountryOptions = (currentCountry?: string | null): string[] => {
+  if (!currentCountry || COUNTRY_CODES.includes(currentCountry)) return COUNTRY_CODES;
+  return [...COUNTRY_CODES, currentCountry];
+};
 
 const VendorForm: React.FC<VendorFormProps> = ({ vendorId, onSuccess }) => {
   const { tVendorDash } = useCamapTranslation({ tVendorDash: 'vendorDashboard' });
@@ -380,9 +386,9 @@ const VendorForm: React.FC<VendorFormProps> = ({ vendorId, onSuccess }) => {
                     <FormControl fullWidth error={meta.touched && !!meta.error}>
                       <InputLabel>{tVendorDash('country')}</InputLabel>
                       <Select {...field} label={tVendorDash('country')}>
-                        {countries.map((country) => (
-                          <MenuItem key={country.code} value={country.code}>
-                            {country.name}
+                        {getCountryOptions(vendor.country).map((countryCode) => (
+                          <MenuItem key={countryCode} value={countryCode}>
+                            {tVendorDash(`countries.${countryCode}`, { defaultValue: countryCode })}
                           </MenuItem>
                         ))}
                       </Select>
@@ -446,7 +452,7 @@ const VendorForm: React.FC<VendorFormProps> = ({ vendorId, onSuccess }) => {
                         label={tVendorDash('companyNumber')}
                         fullWidth
                         error={meta.touched && !!meta.error}
-                        helperText={meta.touched && meta.error ? meta.error : ''}
+                        helperText={meta.touched && meta.error ? tVendorDash(meta.error) : ''}
                         required
                       />
                     </FormControl>
