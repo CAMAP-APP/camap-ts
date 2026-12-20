@@ -60,6 +60,26 @@ export const parseDefaultOrders = (rawDefaultOrders: string | null): DefaultOrde
     .map(({ productId, quantity }) => ({ productId, quantity }));
 };
 
+/** Rounds the floating-point errors of summed quantities (eg. 0.1 + 0.2) */
+const roundQuantity = (quantity: number): number => Math.round(quantity * 1000) / 1000;
+
+/**
+ * Orders of a distribution turned into order lines: one line per product, in the order of the first order
+ * of each product, with the summed quantities (a multiweight product has one order per unit).
+ * Lines with a total quantity <= 0 are dropped.
+ */
+export const sumOrderedQuantitiesByProduct = (
+  orders: Pick<DefaultOrderLine, 'productId' | 'quantity'>[],
+): DefaultOrderLine[] => {
+  const quantities = new Map<number, number>();
+  for (const { productId, quantity } of orders) {
+    quantities.set(productId, roundQuantity((quantities.get(productId) ?? 0) + quantity));
+  }
+  return [...quantities.entries()]
+    .filter(([, quantity]) => quantity > 0)
+    .map(([productId, quantity]) => ({ productId, quantity }));
+};
+
 /**
  * Distributions declared as absences, limited to the catalog maximum like camap-hx
  * (Subscription.getAbsentDistribIds)

@@ -7,6 +7,7 @@ import {
   getLastHourRange,
   parseAbsentDistribIds,
   parseDefaultOrders,
+  sumOrderedQuantitiesByProduct,
 } from './default-orders';
 
 const wallClock = (date: Date): string =>
@@ -49,6 +50,34 @@ describe('default orders helpers', () => {
       expect(() => parseDefaultOrders('{"productId":1}')).toThrow();
       expect(() => parseDefaultOrders('[{"productId":"1","quantity":1}]')).toThrow();
       expect(() => parseDefaultOrders('not json')).toThrow();
+    });
+  });
+
+  describe('sumOrderedQuantitiesByProduct', () => {
+    it('is empty without orders', () => {
+      expect(sumOrderedQuantitiesByProduct([])).toEqual([]);
+    });
+
+    it('sums the quantities of each product, in the order of their first order', () => {
+      const orders = [
+        { productId: 2, quantity: 1 },
+        { productId: 1, quantity: 0.1 },
+        { productId: 2, quantity: 1 },
+        { productId: 1, quantity: 0.2 },
+      ];
+      expect(sumOrderedQuantitiesByProduct(orders)).toEqual([
+        { productId: 2, quantity: 2 },
+        { productId: 1, quantity: 0.3 },
+      ]);
+    });
+
+    it('drops the products ordered with a quantity of 0', () => {
+      expect(
+        sumOrderedQuantitiesByProduct([
+          { productId: 1, quantity: 0 },
+          { productId: 2, quantity: 3 },
+        ]),
+      ).toEqual([{ productId: 2, quantity: 3 }]);
     });
   });
 

@@ -20,6 +20,7 @@ import {
   getLastHourRange,
   parseAbsentDistribIds,
   parseDefaultOrders,
+  sumOrderedQuantitiesByProduct,
 } from '../default-orders';
 import { DefaultOrdersNotificationsService } from './default-orders-notifications.service';
 
@@ -38,15 +39,35 @@ export interface DefaultOrdersRunSummary {
   applied: number;
   /** subscriptions ordered below their default order for lack of stock */
   adjusted: number;
-  /** subscriptions with nothing to order (empty default order, or nothing available) */
+  /** subscriptions with nothing to order (empty default order and no previous order, or nothing available) */
   nothingOrdered: number;
+  /** subscriptions with an empty default order whose previous order was reproduced (also counted as applied, adjusted or nothingOrdered) */
+  previousOrderReproduced: number;
   /** subscriptions of a disabled vendor: nothing ordered, the coordinator is notified */
   vendorDisabled: number;
   /** subscriptions in error: nothing recorded for them */
   errors: number;
 }
 
-type SubscriptionOutcome = 'applied' | 'adjusted' | 'nothingOrdered' | 'alreadyOrdered';
+type OrderedOutcome = 'applied' | 'adjusted' | 'nothingOrdered';
+
+interface SubscriptionOutcome {
+  outcome: OrderedOutcome | 'alreadyOrdered';
+  /** the default order was empty and the previous order was reproduced */
+  previousOrderReproduced: boolean;
+}
+
+const getOrderedOutcome = (appliedOrders: AppliedDefaultOrder[]): OrderedOutcome => {
+  if (!appliedOrders.some((order) => order.ordered > 0)) return 'nothingOrdered';
+  return getAdjustedOrders(appliedOrders).length ? 'adjusted' : 'applied';
+};
+
+/** Lines to order at a distribution, and where they come from */
+interface OrderSource {
+  lines: DefaultOrderLine[];
+  /** set when the default order is empty: the distribution whose orders are reproduced */
+  reproducedDistribution: DistributionEntity | null;
+}
 
 /**
  * Default orders of the CSA variable contracts with a minimum per distribution (formerly in camap-hx Cron.hx).
@@ -55,6 +76,8 @@ type SubscriptionOutcome = 'applied' | 'adjusted' | 'nothingOrdered' | 'alreadyO
  * (and not absent) gets its default order:
  * - when the stock is not sufficient, the available quantity is ordered (partial order),
  *   a sold out product is not ordered; a disabled product is ordered anyway;
+ * - when the default order is empty, the orders of the closest previous distribution of the subscription
+ *   (by distribution date) are reproduced; nothing is ordered when there is none;
  * - nothing is ordered when the vendor is disabled;
  * - each subscription is processed in its own transaction: an error rolls back this subscription only,
  *   is logged (Error table) and the next subscriptions are processed;
@@ -99,6 +122,7 @@ export class DefaultOrdersService {
       applied: 0,
       adjusted: 0,
       nothingOrdered: 0,
+      previousOrderReproduced: 0,
       vendorDisabled: 0,
       errors: 0,
     };
@@ -139,9 +163,13 @@ export class DefaultOrdersService {
         continue;
       }
       for (const subscription of subscriptions) {
-        const outcome = await this.applyDefaultOrdersSafely(subscription, catalog, distribution);
-        if (outcome === null) summary.errors += 1;
-        else summary[outcome] += 1;
+        const result = await this.applyDefaultOrdersSafely(subscription, catalog, distribution);
+        if (result === null) {
+          summary.errors += 1;
+          continue;
+        }
+        summary[result.outcome] += 1;
+        if (result.previousOrderReproduced) summary.previousOrderReproduced += 1;
       }
     }
   }
@@ -243,20 +271,71 @@ export class DefaultOrdersService {
       subscriptionId: subscription.id,
       distributionId: distribution.id,
     });
-    if (existingOrders > 0) return 'alreadyOrdered';
+    if (existingOrders > 0) return { outcome: 'alreadyOrdered', previousOrderReproduced: false };
 
+    const { lines, reproducedDistribution } = await this.getOrderSource(subscription, distribution);
     const appliedOrders: AppliedDefaultOrder[] = [];
-    for (const line of parseDefaultOrders(subscription.defaultOrders)) {
+    for (const line of lines) {
       const appliedOrder = await this.applyDefaultOrderLine(subscription, catalog, distribution, line);
       if (appliedOrder) appliedOrders.push(appliedOrder);
     }
     await this.csaSubscriptionsService.createOrUpdateTotalOperation(subscription);
 
     const member = await subscription.user;
-    await this.notificationsService.notify({ subscription, member, catalog, distribution }, appliedOrders);
+    await this.notificationsService.notify(
+      { subscription, member, catalog, distribution, reproducedDistribution },
+      appliedOrders,
+    );
 
-    if (!appliedOrders.some((order) => order.ordered > 0)) return 'nothingOrdered';
-    return getAdjustedOrders(appliedOrders).length ? 'adjusted' : 'applied';
+    return { outcome: getOrderedOutcome(appliedOrders), previousOrderReproduced: reproducedDistribution !== null };
+  }
+
+  /**
+   * The default order; when it is empty, the orders of the closest previous distribution of the subscription
+   * (by distribution date) that has orders. The reproduced orders don't become the default order.
+   */
+  private async getOrderSource(
+    subscription: CsaSubscriptionEntity,
+    distribution: DistributionEntity,
+  ): Promise<OrderSource> {
+    const defaultOrderLines = parseDefaultOrders(subscription.defaultOrders);
+    if (defaultOrderLines.length) return { lines: defaultOrderLines, reproducedDistribution: null };
+
+    const previousDistribution = await this.findPreviousOrderedDistribution(subscription, distribution);
+    if (!previousDistribution) return { lines: [], reproducedDistribution: null };
+
+    const previousOrders = await this.userOrdersRepo.find({
+      where: { subscriptionId: subscription.id, distributionId: previousDistribution.id },
+      order: { id: 'ASC' },
+    });
+    return { lines: sumOrderedQuantitiesByProduct(previousOrders), reproducedDistribution: previousDistribution };
+  }
+
+  /**
+   * Closest distribution before the given one (by distribution date) where the subscription ordered something
+   */
+  private async findPreviousOrderedDistribution(
+    subscription: CsaSubscriptionEntity,
+    distribution: DistributionEntity,
+  ): Promise<DistributionEntity | undefined> {
+    return this.distributionsRepo
+      .createQueryBuilder('distribution')
+      .where('distribution.raw_date < :date', { date: distribution.raw_date })
+      .andWhere(
+        (qb) =>
+          `EXISTS ${qb
+            .subQuery()
+            .select('1')
+            .from(UserOrderEntity, 'userOrder')
+            .where('userOrder.distributionId = distribution.id')
+            .andWhere('userOrder.subscriptionId = :subscriptionId')
+            .andWhere('userOrder.quantity > 0')
+            .getQuery()}`,
+        { subscriptionId: subscription.id },
+      )
+      .orderBy('distribution.raw_date', 'DESC')
+      .addOrderBy('distribution.id', 'DESC')
+      .getOne();
   }
 
   /**

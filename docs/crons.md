@@ -55,16 +55,17 @@ Sont traitées les distributions des catalogues avec un minimum de commande par 
 Pour chaque souscription active à la date de la distribution, sans commande pour cette distribution et qui ne l'a pas déclarée comme absence (dans la limite de `Catalog.absentDistribsMaxNb`, comme en Haxe), dans l'ordre de création des souscriptions :
 
 - si le producteur est désactivé, rien n'est commandé pour la distribution et le coordinateur est prévenu ;
-- chaque produit de `Subscription.defaultOrders` (quantité > 0) est commandé via `UserOrdersService.createSubscriptionOrder()` ; un produit supprimé ou d'un autre catalogue est ignoré ; un produit désactivé est commandé quand même et le coordinateur est prévenu ;
+- si la commande par défaut est vide (absente, `[]` ou quantités à 0), la commande de la distribution précédente est reproduite : celle de la distribution la plus proche **avant** la distribution traitée (en date de distribution) où la souscription a commandé (quantité > 0), les quantités d'un même produit étant cumulées ; elle n'est pas enregistrée comme commande par défaut. S'il n'y a pas de commande précédente, rien n'est commandé et le coordinateur est prévenu. Le parcours de souscription impose une commande à la première distribution (voir [Commande à la première distribution](subscriptions.md#commande-à-la-première-distribution)) ;
+- chaque produit de `Subscription.defaultOrders` (quantité > 0), ou de la commande reproduite, est commandé via `UserOrdersService.createSubscriptionOrder()` ; un produit supprimé ou d'un autre catalogue est ignoré ; un produit désactivé est commandé quand même et le coordinateur est prévenu ;
 - si le catalogue gère les stocks (`CatalogFlags.StockManagement`) et que le stock disponible (`ProductStockService`) ne suffit pas, la quantité disponible est commandée (commande partielle, arrondie à l'unité inférieure pour les produits vendus à l'unité) ; un produit épuisé n'est pas commandé ;
 - l'opération « Total Commandes » de la souscription (débit) et le solde de l'adhérent sont mis à jour (`CsaSubscriptionsService.createOrUpdateTotalOperation()`) ;
 - des notifications sont enregistrées dans `NotificationMail`, envoyées par camap-hx dans les récapitulatifs horaires (gabarits `mails/src/notification-defaultOrder*.twig`) :
 
 | Situation | Destinataire | Récapitulatif | Sujet (clé unique dans le récapitulatif) |
 | --- | --- | --- | --- |
-| Commande par défaut appliquée, éventuellement ajustée faute de stock | adhérent | `HOURLY` | `DEFAULT_ORDER(catalogId)` |
+| Commande par défaut (ou commande précédente reproduite, en le précisant) appliquée, éventuellement ajustée faute de stock | adhérent | `HOURLY` | `DEFAULT_ORDER(catalogId)` |
 | Commande à vérifier : ajustée faute de stock ou contenant des produits désactivés (avec une alerte si le total est sous le minimum par distribution, la commande étant tout de même passée) | coordinateur du catalogue | `COORDINATOR_HOURLY` | `DEFAULT_ORDER_CHECK(subscriptionId,distributionId)` |
-| Commande par défaut vide : aucune commande possible | coordinateur du catalogue | `COORDINATOR_HOURLY` | `DEFAULT_ORDER_EMPTY(subscriptionId,distributionId)` |
+| Commande par défaut vide et pas de commande précédente : aucune commande possible | coordinateur du catalogue | `COORDINATOR_HOURLY` | `DEFAULT_ORDER_EMPTY(subscriptionId,distributionId)` |
 | Producteur désactivé : aucune commande, liste des adhérents concernés | coordinateur du catalogue | `COORDINATOR_HOURLY` | `DEFAULT_ORDER_VENDOR_DISABLED(distributionId)` |
 
 Chaque souscription est traitée dans sa propre transaction : en cas d'erreur, rien n'est enregistré pour elle, l'erreur est inscrite dans la table `Error` (`url` = `default-orders`) et les souscriptions suivantes sont traitées.
