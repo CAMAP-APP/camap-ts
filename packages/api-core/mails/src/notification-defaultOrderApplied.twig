@@ -1,0 +1,55 @@
+{# Digest fragment for the member: default order (or previous order, when the default order is empty) applied to a distribution (see DefaultOrdersNotificationsService) #}
+<div>
+	{% if reproducedDistributionDate %}
+		<p>
+			Vous n'aviez pas de commande pour la distribution du
+			<b>{{ distributionDate }}</b>
+			du contrat <b>{{ catalogName }}</b>, et votre commande par défaut est vide :
+			votre commande de la distribution précédente, celle du <b>{{ reproducedDistributionDate }}</b>,
+			a été reproduite automatiquement{% if adjustedLines is not empty %}, mais le stock de certains produits était insuffisant{% endif %}.
+		</p>
+		<p>{% if adjustedLines is empty %}Votre commande :{% else %}Produits commandés :{% endif %}</p>
+	{% elseif adjustedLines is empty %}
+		<p>
+			Votre commande par défaut a été appliquée automatiquement à la distribution du
+			<b>{{ distributionDate }}</b>
+			du contrat <b>{{ catalogName }}</b>.
+		</p>
+		<p>Votre commande par défaut :</p>
+	{% else %}
+		<p>
+			Votre commande par défaut a été appliquée automatiquement à la distribution du
+			<b>{{ distributionDate }}</b>
+			du contrat <b>{{ catalogName }}</b>, mais le stock de certains produits était insuffisant.
+		</p>
+		<p>Produits commandés :</p>
+	{% endif %}
+	{% if orderedLines is empty %}
+		<p>Aucun produit n'a pu être commandé.</p>
+	{% else %}
+		<ul>
+			{% for line in orderedLines %}
+				<li>{{ line.quantity }} x {{ line.productName }}</li>
+			{% endfor %}
+		</ul>
+		<p>Total : {{ orderedTotal }}</p>
+	{% endif %}
+	{% if adjustedLines is not empty %}
+		<p>Produits ajustés faute de stock :</p>
+		<ul>
+			{% for line in adjustedLines %}
+				<li>{{ line.description }}</li>
+			{% endfor %}
+		</ul>
+	{% endif %}
+	<p><i>
+		La commande à chaque distribution est obligatoire dans ce contrat.
+		{% if reproducedDistributionDate %}
+			Vous pouvez définir une commande par défaut, appliquée lorsque vous ne commandez pas,
+			en accédant à votre souscription à ce contrat depuis la page "commandes" sur {{ theme.name }}.
+		{% else %}
+			Vous pouvez modifier votre commande par défaut en accédant à votre souscription à ce contrat
+			depuis la page "commandes" sur {{ theme.name }}.
+		{% endif %}
+	</i></p>
+</div>

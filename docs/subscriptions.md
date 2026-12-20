@@ -37,7 +37,13 @@ Le champs `Subscription.defaultOrders` permet de stocker en JSON une "commande p
 
 Il est utile pour les **contrats classiques** : c'est là qu'on va stocker la commande de base, dupliquée pour chaque distribution via `Subscription.createRecurrentOrders()`.
 
-Pour les **contrats variables** : C'est là qu'on va stocker la commande par défaut qui sera appliquée si le catalog a `distribMinOrdersTotal>0` (montant minimum à commander par distribution) et que l'adhérent n'a pas saisi de commande. Un cron applique cette commande par défaut dans `Cron.doHour()` tâche `'Default automated orders for CSA variable contracts'`
+Pour les **contrats variables** : C'est là qu'on va stocker la commande par défaut qui sera appliquée si le catalog a `distribMinOrdersTotal>0` (montant minimum à commander par distribution) et que l'adhérent n'a pas saisi de commande. Un cron horaire de camap-ts applique cette commande par défaut : voir [Commandes par défaut des contrats variables](crons.md#commandes-par-défaut-des-contrats-variables). Si elle est vide, il reproduit la commande de la distribution précédente.
+
+### Commande à la première distribution
+
+Quand un contrat variable a les deux minimums (par distribution et sur la durée du contrat), le parcours de souscription (`CsaCatalogRouter`) ne demande pas de commande par défaut mais des « commandes initiales », distribution par distribution (`CsaCatalogOrdersMobile`, mode `initialOrders`) : la commande par défaut est alors enregistrée vide. Le cron reproduit donc la commande précédente aux distributions sans commande, ce qui impose une commande à la première distribution.
+
+Le front applique cette règle (`findInitialOrdersMinimumBreach()`, `modules/csaCatalog/initialOrders.ts`) : la commande de la première distribution non absente doit atteindre le minimum par distribution, les distributions suivantes peuvent rester sans commande, mais toute commande doit atteindre le minimum. Le contrôle côté serveur (`checkVarOrders()`, en Haxe) ne vérifie que les distributions qui ont une commande : un appel direct à l'API `POST /api/subscription` peut contourner la règle de la première distribution (dans ce cas, le cron ne commande rien et prévient le coordinateur).
 
 ### checkVarOrders (contrats variables)
 

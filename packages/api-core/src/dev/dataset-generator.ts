@@ -1,7 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
-import { Unit } from 'camap-common';
+import { StockTracking, StockTrackingPerDistribution, Unit } from 'camap-common';
 import {
   addDays,
   addHours,
@@ -353,6 +353,9 @@ interface GenCatalogProps {
   distribMinOrdersTotal?: number;
   orderStartDaysBeforeDistrib?: number;
   orderEndHoursBeforeDistrib?: number;
+  /** catalog coordinator */
+  contactIdOrEntity?: number | UserEntity;
+  absentDistribsMaxNb?: number;
 }
 const genCatalog = async (
   app: INestApplication,
@@ -368,6 +371,8 @@ const genCatalog = async (
     distribMinOrdersTotal,
     orderStartDaysBeforeDistrib,
     orderEndHoursBeforeDistrib,
+    contactIdOrEntity,
+    absentDistribsMaxNb,
   }: GenCatalogProps,
 ) => {
   const repo = app.get<Repository<CatalogEntity>>(getRepositoryToken(CatalogEntity));
@@ -401,6 +406,8 @@ const genCatalog = async (
     distribMinOrdersTotal,
     orderStartDaysBeforeDistrib,
     orderEndHoursBeforeDistrib,
+    userId: contactIdOrEntity ? getIdFromIdOrEntity(contactIdOrEntity) : null,
+    absentDistribsMaxNb,
   });
 
   if (flags) {
@@ -421,6 +428,8 @@ interface GenProductProps {
   active?: boolean;
   catalogIdOrEntity?: number | CatalogEntity;
   stock?: number;
+  stockTracking?: StockTracking;
+  stockTrackingPerDistrib?: StockTrackingPerDistribution;
   multiWeight?: boolean;
   wholesale?: boolean;
   variablePrice?: boolean;
@@ -438,6 +447,8 @@ const genProduct = async (
     active = true,
     catalogIdOrEntity,
     stock,
+    stockTracking,
+    stockTrackingPerDistrib,
     multiWeight = false,
     wholesale = false,
     variablePrice = false,
@@ -465,7 +476,9 @@ const genProduct = async (
       price,
       catalogId,
       active,
-      stock: stock || null,
+      stock: stock ?? null,
+      stockTracking: stockTracking ?? null,
+      stockTrackingPerDistrib: stockTrackingPerDistrib ?? null,
       multiWeight,
       variablePrice,
       bulk,
@@ -619,11 +632,14 @@ interface GenCsaSubscriptionProps {
   endDate?: Date;
   catalogIdOrEntity?: number | CatalogEntity;
   userIdOrEntity?: number | UserEntity;
+  /** as saved by camap-hx, which may add productPrice */
+  defaultOrders?: { productId: number; quantity: number; productPrice?: number }[] | null;
+  absentDistribIds?: number[];
 }
 
 const genCsaSubscription = async (
   app: INestApplication,
-  { startDate, endDate, catalogIdOrEntity, userIdOrEntity }: GenCsaSubscriptionProps,
+  { startDate, endDate, catalogIdOrEntity, userIdOrEntity, defaultOrders, absentDistribIds }: GenCsaSubscriptionProps,
 ) => {
   const repo = app.get<Repository<CsaSubscriptionEntity>>(
     getRepositoryToken(CsaSubscriptionEntity),
@@ -638,6 +654,8 @@ const genCsaSubscription = async (
     userId: userIdOrEntity
       ? getIdFromIdOrEntity(userIdOrEntity)
       : (await genUser(app, {})).id,
+    defaultOrders: defaultOrders ? JSON.stringify(defaultOrders) : null,
+    absentDistribIds: absentDistribIds?.length ? absentDistribIds.join(',') : null,
   });
 
   return repo.save(entity);

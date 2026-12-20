@@ -1,13 +1,11 @@
-import { GroupEntity } from 'src/groups/entities/group.entity';
-import { UserEntity } from 'src/users/models/user.entity';
-import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn } from 'typeorm';
 
 /*
  * NotificationMail groups notification in a single email
  * a notification can be stashed in the hourly or daily digest
  */
 
-enum DigestType {
+export enum DigestType {
   HOURLY = 1,
   DAILY = 2,
 
@@ -41,15 +39,13 @@ export class NotificationMailEntity {
   @Column('varchar', { length: 256 })
   subject: string;
   
-  /** */
+  /** Group id (no foreign key in the table) */
   @Column('int', { name: 'groupId' })
   groupId: number;
-  @JoinColumn([{ name: 'groupId', referencedColumnName: 'id' }])
-  group: Promise<GroupEntity>;
 
+  /** Recipient user id (no foreign key in the table) */
   @Column('int', { name: 'recipientId' })
-  @JoinColumn([{ name: 'recipientId', referencedColumnName: 'id' }])
-  recipient: Promise<UserEntity>;
+  recipientId: number;
 
   @Column('mediumtext', { name: 'attachments', nullable: true })
   raw_attachments: string | null;
