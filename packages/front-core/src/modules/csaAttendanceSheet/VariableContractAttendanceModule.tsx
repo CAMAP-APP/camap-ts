@@ -4,6 +4,7 @@ import {
 } from '@gql';
 import { Alert, Box, Card, Divider, Typography } from '@mui/material';
 import { formatDateFr } from '@utils/fomat';
+import { formatUnit, userSortKey } from 'camap-common';
 import { sortBy } from 'lodash';
 import React from 'react';
 import { Trans } from 'react-i18next';
@@ -29,8 +30,12 @@ import AttendanceTableWrapper from '../../components/attendanceSheet/components/
 import CircularProgressBox from '../../components/utils/CircularProgressBox';
 import { useCamapTranslation } from '../../utils/hooks/use-camap-translation';
 import { CsaAttendanceFormat } from './attendanceSheetCsa.interface';
+import ProductsSummaryTable from './components/ProductsSummaryTable';
 import VariableContractAttendanceFormatOptions from './components/VariableContractAttendanceFormatOptions';
-import { userSortKey } from 'camap-common';
+import {
+  getProductsSummary,
+  getProductsSummaryTableData,
+} from './productsSummary';
 
 export interface VariableContractAttendanceModuleProps {
   catalogId: number;
@@ -138,9 +143,10 @@ export const VariableContractAttendanceModule = ({
   const [format, setFormat] = React.useState<CsaAttendanceFormat>(
     loadAttendanceUserFormat(),
   );
-  const { t } = useCamapTranslation({
+  const { t, tUnit } = useCamapTranslation({
     tAttendance: 'attendance',
     tErrors: 'errors',
+    tUnit: 'unit',
   });
   const { data, loading, error } = useAttendanceVariableContractQuery({
     variables: { catalogId, distributionId },
@@ -148,6 +154,15 @@ export const VariableContractAttendanceModule = ({
   const tableData = data ? getTableData(data, format, t) : undefined;
   const catalog = data?.attendanceVariableContract?.catalog;
   const distribution = data?.attendanceVariableContract?.distribution;
+  const productsSummary =
+    distribution && format.variableContractProductsSummary
+      ? getProductsSummary(distribution.userOrders, (unitType, plural) =>
+          formatUnit(unitType, plural ? 2 : 1, tUnit),
+        )
+      : undefined;
+  const productsSummaryTableData = productsSummary
+    ? getProductsSummaryTableData(productsSummary, t)
+    : undefined;
 
   /** */
   const onExportCSVClick = () => {
@@ -163,6 +178,7 @@ export const VariableContractAttendanceModule = ({
           v.volunteerRole.catalogId === catalog.id,
       ),
       format.showPhones,
+      productsSummaryTableData,
     );
   };
 
@@ -179,6 +195,7 @@ export const VariableContractAttendanceModule = ({
           v.volunteerRole.catalogId === catalog.id,
       ),
       format.showPhones,
+      productsSummaryTableData,
     );
   };
 
@@ -293,6 +310,7 @@ export const VariableContractAttendanceModule = ({
             />
           </Box>
         </Box>
+        {productsSummary && <ProductsSummaryTable summary={productsSummary} />}
         <AttendanceTable data={tableData} cellHeight={format.cellHeight} />
       </AttendanceTableWrapper>
     </Card>
