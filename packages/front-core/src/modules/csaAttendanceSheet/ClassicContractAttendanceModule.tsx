@@ -333,7 +333,13 @@ export const ClassicContractAttendanceModule = ({
     setFormat(newFormat);
   };
 
-  const onDateRangeChange = (newRange: DateRange) => setRange(newRange);
+  // Les jours du calendrier sont à minuit : on couvre des journées entières
+  // pour ne pas exclure une distribution le dernier jour de la plage.
+  const onDateRangeChange = (newRange: DateRange) =>
+    setRange({
+      start: newRange.start ? startOfDay(newRange.start) : newRange.start,
+      end: newRange.end ? endOfDay(newRange.end) : newRange.end,
+    });
 
   /** */
   if (error) {
@@ -363,8 +369,8 @@ export const ClassicContractAttendanceModule = ({
         <DateRangePicker
           value={range}
           onChange={onDateRangeChange}
-          minDate={catalog.startDate}
-          maxDate={catalog.endDate}
+          minDate={startOfDay(new Date(catalog.startDate))}
+          maxDate={endOfDay(new Date(catalog.endDate))}
         />
       </Box>
 
