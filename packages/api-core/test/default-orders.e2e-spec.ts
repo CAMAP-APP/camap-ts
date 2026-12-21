@@ -416,6 +416,49 @@ describe('Default orders (e2e)', () => {
       expect(coordinatorNotification.htmlBody).toContain('inférieure au minimum de 30,00 €');
     });
 
+    // production case: a weighed chicken (quantity 1.0434) could not be reproduced
+    it('reproduces the weighed orders as a number of units', async () => {
+      const scenario = await createScenario();
+      const chicken = await gens.genProduct({
+        catalogIdOrEntity: scenario.catalog,
+        name: 'Petit Poulet',
+        price: 21.5,
+        multiWeight: true,
+        variablePrice: true,
+      });
+      const ham = await gens.genProduct({ catalogIdOrEntity: scenario.catalog, name: 'Jambon', price: 5, variablePrice: true });
+      const flour = await gens.genProduct({ catalogIdOrEntity: scenario.catalog, name: 'Farine', price: 2, bulk: true });
+      const subscription = await createSubscription(scenario, null);
+      const date = subDays(scenario.distribution.raw_date, 7);
+      const previous = await gens.genDistribution({ catalogIdOrEntity: scenario.catalog, date, end: addHours(date, 2) });
+      const weighedOrders: [ProductEntity, number][] = [
+        [chicken, 1.04342857142857],
+        [chicken, 0.962285714285714],
+        [ham, 2.1],
+        [flour, 1.25],
+      ];
+      for (const [product, quantity] of weighedOrders) {
+        await gens.genUserOrder({
+          quantity,
+          productPrice: product.price,
+          productIdOrEntity: product,
+          distributionIdOrEntity: previous,
+          userIdOrEntity: subscription.userId,
+          csaSubscriptionIdOrEntity: subscription,
+        });
+      }
+
+      const summary = await defaultOrdersService.run(scenario.now);
+
+      expect(summary).toMatchObject({ applied: 1, previousOrderReproduced: 1, errors: 0 });
+      expect((await findOrders(subscription, scenario.distribution)).map((o) => [o.productId, o.quantity])).toEqual([
+        [chicken.id, 1],
+        [chicken.id, 1],
+        [ham.id, 2],
+        [flour.id, 1.25],
+      ]);
+    });
+
     it('notifies the coordinator when the default order is empty and there is no previous order', async () => {
       const scenario = await createScenario();
       const subscription = await createSubscription(scenario, null);

@@ -63,6 +63,25 @@ export const parseDefaultOrders = (rawDefaultOrders: string | null): DefaultOrde
 /** Rounds the floating-point errors of summed quantities (eg. 0.1 + 0.2) */
 const roundQuantity = (quantity: number): number => Math.round(quantity * 1000) / 1000;
 
+/** Product characteristics telling how an ordered quantity can be reproduced */
+export interface ReproducedProduct {
+  bulk: boolean;
+  multiWeight: boolean;
+  variablePrice: boolean;
+}
+
+/**
+ * Quantity of one order line to reproduce at another distribution.
+ * The quantity of a weighed product (variable price or multiweight) is adjusted to the weighed weight
+ * (eg. 1.0434 for one chicken): it is turned back into a number of units, at least 1.
+ * A bulk product keeps its quantity.
+ */
+export const toReproducedQuantity = (quantity: number, product: ReproducedProduct): number => {
+  if (quantity <= 0) return 0;
+  const weighed = product.multiWeight || (product.variablePrice && !product.bulk);
+  return weighed ? Math.max(Math.round(quantity), 1) : quantity;
+};
+
 /**
  * Orders of a distribution turned into order lines: one line per product, in the order of the first order
  * of each product, with the summed quantities (a multiweight product has one order per unit).
