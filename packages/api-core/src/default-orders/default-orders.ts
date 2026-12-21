@@ -63,6 +63,29 @@ export const parseDefaultOrders = (rawDefaultOrders: string | null): DefaultOrde
 /** Rounds the floating-point errors of summed quantities (eg. 0.1 + 0.2) */
 const roundQuantity = (quantity: number): number => Math.round(quantity * 1000) / 1000;
 
+/** Product characteristics telling how an ordered quantity can be reproduced */
+export interface ReproducedProduct {
+  bulk: boolean;
+  multiWeight: boolean;
+  variablePrice: boolean;
+}
+
+/**
+ * Quantity of one order line to reproduce at another distribution.
+ * The quantity of a weighed product is replaced by the weighed weight (eg. 1.0434 for one chicken):
+ * - a multiweight product has one order line per unit, whatever its weight (camap-hx OrderService.editMultiWeight):
+ *   each line is 1 unit;
+ * - the units ordered of another variable price product are lost after weighing: the weighed quantity
+ *   is rounded, at least 1 unit.
+ * A bulk product keeps its quantity.
+ */
+export const toReproducedQuantity = (quantity: number, product: ReproducedProduct): number => {
+  if (quantity <= 0) return 0;
+  if (product.multiWeight) return 1;
+  if (product.variablePrice && !product.bulk) return Math.max(Math.round(quantity), 1);
+  return quantity;
+};
+
 /**
  * Orders of a distribution turned into order lines: one line per product, in the order of the first order
  * of each product, with the summed quantities (a multiweight product has one order per unit).
