@@ -433,7 +433,8 @@ describe('Default orders (e2e)', () => {
       const previous = await gens.genDistribution({ catalogIdOrEntity: scenario.catalog, date, end: addHours(date, 2) });
       const weighedOrders: [ProductEntity, number][] = [
         [chicken, 1.04342857142857],
-        [chicken, 0.962285714285714],
+        // a heavy chicken is still one chicken
+        [chicken, 1.6],
         [ham, 2.1],
         [flour, 1.25],
       ];

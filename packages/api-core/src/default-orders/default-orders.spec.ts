@@ -92,13 +92,15 @@ describe('default orders helpers', () => {
       expect(toReproducedQuantity(3, fixedPrice)).toBe(3);
     });
 
-    it('turns the weighed quantity of a multiweight product back into units', () => {
+    it('counts each line of a multiweight product as 1 unit, whatever its weight', () => {
       expect(toReproducedQuantity(1.04342857142857, multiWeight)).toBe(1);
       expect(toReproducedQuantity(0.962285714285714, multiWeight)).toBe(1);
+      expect(toReproducedQuantity(1.6, multiWeight)).toBe(1);
       expect(toReproducedQuantity(0.4, multiWeight)).toBe(1);
     });
 
-    it('turns the weighed quantity of a variable price product back into units', () => {
+    it('rounds the weighed quantity of a variable price product, at least 1 unit', () => {
+      expect(toReproducedQuantity(0.4, variablePrice)).toBe(1);
       expect(toReproducedQuantity(2.1, variablePrice)).toBe(2);
       expect(toReproducedQuantity(2.6, variablePrice)).toBe(3);
     });

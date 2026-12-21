@@ -72,14 +72,18 @@ export interface ReproducedProduct {
 
 /**
  * Quantity of one order line to reproduce at another distribution.
- * The quantity of a weighed product (variable price or multiweight) is adjusted to the weighed weight
- * (eg. 1.0434 for one chicken): it is turned back into a number of units, at least 1.
+ * The quantity of a weighed product is replaced by the weighed weight (eg. 1.0434 for one chicken):
+ * - a multiweight product has one order line per unit, whatever its weight (camap-hx OrderService.editMultiWeight):
+ *   each line is 1 unit;
+ * - the units ordered of another variable price product are lost after weighing: the weighed quantity
+ *   is rounded, at least 1 unit.
  * A bulk product keeps its quantity.
  */
 export const toReproducedQuantity = (quantity: number, product: ReproducedProduct): number => {
   if (quantity <= 0) return 0;
-  const weighed = product.multiWeight || (product.variablePrice && !product.bulk);
-  return weighed ? Math.max(Math.round(quantity), 1) : quantity;
+  if (product.multiWeight) return 1;
+  if (product.variablePrice && !product.bulk) return Math.max(Math.round(quantity), 1);
+  return quantity;
 };
 
 /**
