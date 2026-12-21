@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   NotFoundException,
   UnauthorizedException,
@@ -14,6 +15,7 @@ import {
   ResolveField,
   Resolver,
 } from '@nestjs/graphql';
+import { isSiretRequiredForCountry, isValidSiret, looksLikeSiren, normalizeSiret } from 'camap-common';
 import { GroupEntity } from 'src/groups/entities/group.entity';
 import { Transactional } from 'typeorm-transactional-cls-hooked';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -240,6 +242,16 @@ export class VendorsResolver {
       throw new Error('Invalid email format');
     }
 
+    // Validate SIRET (French vendors only)
+    const normalizedCompanyNumber = normalizeSiret(companyNumber);
+    if (isSiretRequiredForCountry(country) && !isValidSiret(normalizedCompanyNumber)) {
+      throw new BadRequestException(
+        looksLikeSiren(normalizedCompanyNumber)
+          ? 'Invalid SIRET number: a SIREN (9 digits) was given, add the 5-digit establishment number (NIC)'
+          : 'Invalid SIRET number',
+      );
+    }
+
     // Validate description length
     if (desc && desc.length > 1000) {
       throw new Error('Description must be less than 1000 characters');
@@ -267,7 +279,7 @@ export class VendorsResolver {
       linkUrl: formattedLinkUrl,
       country,
       longDesc,
-      companyNumber,
+      companyNumber: normalizedCompanyNumber,
       profession,
       production2,
       production3,
