@@ -16,6 +16,7 @@ export enum VendorDisabledReason {
   IncompleteLegalInfos, //0 : incomplete legal infos
   NotCompliantWithPolicy, //1 : not compliant with policy (charte des producteurs)
   Banned, //2 : banned by network administrateurs
+  Inactive, //3 : vendor disabled (e.g. activity stopped)
 }
 
 export enum BetaFlags { }
@@ -137,6 +138,8 @@ export class VendorEntity extends BaseEntity {
         return VendorDisabledReason.NotCompliantWithPolicy;
       case 2:
         return VendorDisabledReason.Banned;
+      case 3:
+        return VendorDisabledReason.Inactive;
       default:
         throw new Error("can't parse VendorEntity:disabled");
     }
@@ -157,6 +160,9 @@ export class VendorEntity extends BaseEntity {
         return;
       case 2:
         this.raw_disabled = VendorDisabledReason.Banned;
+        return;
+      case 3:
+        this.raw_disabled = VendorDisabledReason.Inactive;
         return;
       default:
         throw new Error("can't serialize VendorEntity:disabled");

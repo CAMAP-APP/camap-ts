@@ -1300,6 +1300,7 @@ export type VendorAllDistributionsArgs = {
 
 export enum VendorDisabledReason {
   Banned = 'Banned',
+  Inactive = 'Inactive',
   IncompleteLegalInfos = 'IncompleteLegalInfos',
   NotCompliantWithPolicy = 'NotCompliantWithPolicy'
 }
