@@ -28,6 +28,8 @@ import * as yup from 'yup';
 interface VendorFormProps {
   vendorId: Vendor["id"];
   onSuccess?: () => void;
+  /** Producteur désactivé : fiche consultable mais plus modifiable */
+  readOnly?: boolean;
 }
 
 interface VendorFormData {
@@ -96,7 +98,7 @@ const getCountryOptions = (currentCountry?: string | null): string[] => {
   return [...COUNTRY_CODES, currentCountry];
 };
 
-const VendorForm: React.FC<VendorFormProps> = ({ vendorId, onSuccess }) => {
+const VendorForm: React.FC<VendorFormProps> = ({ vendorId, onSuccess, readOnly = false }) => {
   const { tVendorDash } = useCamapTranslation({ tVendorDash: 'vendorDashboard' });
 
   const [updateVendor, { loading: updateLoading, error: updateError }] = useUpdateVendorMutation();
@@ -133,6 +135,7 @@ const VendorForm: React.FC<VendorFormProps> = ({ vendorId, onSuccess }) => {
   };
 
   const onSubmit = async (values: VendorFormData) => {
+    if (readOnly) return;
     try {
       await updateVendor({
         variables: {
@@ -200,7 +203,7 @@ const VendorForm: React.FC<VendorFormProps> = ({ vendorId, onSuccess }) => {
           src={vendor?.image ?? ''}
           sx={{ width: 150, height: 150 }}
         />
-        <Button size='small' variant="contained" onClick={() => setImageUploadOpen(true)}>{tVendorDash("uploadMedia")}</Button>
+        {!readOnly && <Button size='small' variant="contained" onClick={() => setImageUploadOpen(true)}>{tVendorDash("uploadMedia")}</Button>}
         <ImageUploader
           open={imageUploadOpen}
           onClose={() => setImageUploadOpen(false)}
@@ -220,6 +223,7 @@ const VendorForm: React.FC<VendorFormProps> = ({ vendorId, onSuccess }) => {
       >
         {({ values, errors, touched, setFieldValue, isSubmitting, dirty, resetForm }) => (
           <Form>
+            <Box component="fieldset" disabled={readOnly} sx={{ border: 0, p: 0, m: 0, minWidth: 0 }}>
             <Grid container spacing={2}>
               {/* Basic Information */}
               <Grid item xs={12}>
@@ -383,7 +387,7 @@ const VendorForm: React.FC<VendorFormProps> = ({ vendorId, onSuccess }) => {
               <Grid item xs={12} sm={4}>
                 <Field name="country">
                   {({ field, meta }: any) => (
-                    <FormControl fullWidth error={meta.touched && !!meta.error}>
+                    <FormControl fullWidth disabled={readOnly} error={meta.touched && !!meta.error}>
                       <InputLabel>{tVendorDash('country')}</InputLabel>
                       <Select {...field} label={tVendorDash('country')}>
                         {getCountryOptions(vendor.country).map((countryCode) => (
@@ -407,7 +411,7 @@ const VendorForm: React.FC<VendorFormProps> = ({ vendorId, onSuccess }) => {
               <Grid item xs={6}>
                 <Field name="lat">
                   {({ field, meta }: any) => (
-                    <FormControl fullWidth error={meta.touched && !!meta.error}>
+                    <FormControl fullWidth disabled={readOnly} error={meta.touched && !!meta.error}>
                       <TextField
                         {...field}
                         label={tVendorDash('lat')}
@@ -423,7 +427,7 @@ const VendorForm: React.FC<VendorFormProps> = ({ vendorId, onSuccess }) => {
               <Grid item xs={6}>
                 <Field name="lng">
                   {({ field, meta }: any) => (
-                    <FormControl fullWidth error={meta.touched && !!meta.error}>
+                    <FormControl fullWidth disabled={readOnly} error={meta.touched && !!meta.error}>
                       <TextField
                         {...field}
                         label={tVendorDash('lng')}
@@ -446,7 +450,7 @@ const VendorForm: React.FC<VendorFormProps> = ({ vendorId, onSuccess }) => {
               <Grid item xs={12}>
                 <Field name="companyNumber">
                   {({ field, meta }: any) => (
-                    <FormControl fullWidth error={meta.touched && !!meta.error}>
+                    <FormControl fullWidth disabled={readOnly} error={meta.touched && !!meta.error}>
                       <TextField
                         {...field}
                         label={tVendorDash('companyNumber')}
@@ -463,7 +467,7 @@ const VendorForm: React.FC<VendorFormProps> = ({ vendorId, onSuccess }) => {
               <Grid item xs={12} sm={4}>
                 <Field name="profession">
                   {({ field, meta }: any) => (
-                    <FormControl fullWidth error={meta.touched && !!meta.error}>
+                    <FormControl fullWidth disabled={readOnly} error={meta.touched && !!meta.error}>
                       <InputLabel>{tVendorDash('profession')}</InputLabel>
                       <Select {...field} value={field.value || ''} label={tVendorDash('profession')}>
                         <MenuItem value="">
@@ -483,7 +487,7 @@ const VendorForm: React.FC<VendorFormProps> = ({ vendorId, onSuccess }) => {
               <Grid item xs={12} sm={4}>
                 <Field name="production2">
                   {({ field, meta }: any) => (
-                    <FormControl fullWidth error={meta.touched && !!meta.error}>
+                    <FormControl fullWidth disabled={readOnly} error={meta.touched && !!meta.error}>
                       <InputLabel>{tVendorDash('profession2')}</InputLabel>
                       <Select {...field} value={field.value || ''} label={tVendorDash('profession2')}>
                         <MenuItem value="">
@@ -503,7 +507,7 @@ const VendorForm: React.FC<VendorFormProps> = ({ vendorId, onSuccess }) => {
               <Grid item xs={12} sm={4}>
                 <Field name="production3">
                   {({ field, meta }: any) => (
-                    <FormControl fullWidth error={meta.touched && !!meta.error}>
+                    <FormControl fullWidth disabled={readOnly} error={meta.touched && !!meta.error}>
                       <InputLabel>{tVendorDash('profession3')}</InputLabel>
                       <Select {...field} value={field.value || ''} label={tVendorDash('profession3')}>
                         <MenuItem value="">
@@ -605,7 +609,7 @@ const VendorForm: React.FC<VendorFormProps> = ({ vendorId, onSuccess }) => {
               </Grid>
 
               {/* Submit Button */}
-              <Grid item xs={12}>
+              {!readOnly && <Grid item xs={12}>
                 <Box sx={{ display: 'flex', gap: 2, mt: 2 }}>
                   <Button
                     type="submit"
@@ -622,8 +626,9 @@ const VendorForm: React.FC<VendorFormProps> = ({ vendorId, onSuccess }) => {
                     {tVendorDash('reset')}
                   </Button>
                 </Box>
-              </Grid>
+              </Grid>}
             </Grid>
+            </Box>
           </Form>
         )}
       </Formik>

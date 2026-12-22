@@ -1,4 +1,4 @@
-import { forwardRef, Inject, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, forwardRef, Inject, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { resolve } from 'path';
 import {
@@ -18,6 +18,27 @@ import fs = require('fs');
 import { UsersService } from '../../users/users.service';
 import { CatalogsService } from './catalogs.service';
 import { UserGroupsService } from '../../groups/services/user-groups.service';
+import { UserEntity } from '../../users/models/user.entity';
+
+/**
+ * Un producteur désactivé passe en lecture seule pour son propriétaire :
+ * il peut consulter ses informations, plus les modifier. Le super admin garde la main.
+ * Raison IncompleteLegalInfos : la fiche reste modifiable (allowProfileEdit),
+ * pour que le producteur puisse compléter son SIRET.
+ */
+export const assertVendorNotLockedForUser = (
+  vendor: VendorEntity,
+  user: UserEntity,
+  { allowProfileEdit = false }: { allowProfileEdit?: boolean } = {},
+): void => {
+  if (vendor.raw_disabled === null) return;
+  if (user.rights === 1) return;
+  if (vendor.userId !== user.id) return;
+  if (allowProfileEdit && vendor.disabled === VendorDisabledReason.IncompleteLegalInfos) return;
+  throw new ForbiddenException(
+    'Votre compte producteur est désactivé : vous ne pouvez plus modifier ses informations.',
+  );
+};
 
 /**
  * Vendor Service
