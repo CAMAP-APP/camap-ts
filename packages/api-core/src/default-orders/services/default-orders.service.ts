@@ -21,6 +21,7 @@ import {
   parseAbsentDistribIds,
   parseDefaultOrders,
   sumOrderedQuantitiesByProduct,
+  toReproducedQuantity,
 } from '../default-orders';
 import { DefaultOrdersNotificationsService } from './default-orders-notifications.service';
 
@@ -308,7 +309,16 @@ export class DefaultOrdersService {
       where: { subscriptionId: subscription.id, distributionId: previousDistribution.id },
       order: { id: 'ASC' },
     });
-    return { lines: sumOrderedQuantitiesByProduct(previousOrders), reproducedDistribution: previousDistribution };
+    const productIds = [...new Set(previousOrders.map((order) => order.productId))];
+    const products = new Map(
+      (await this.productsRepo.findByIds(productIds)).map((product): [number, ProductEntity] => [product.id, product]),
+    );
+    const reproducedOrders = previousOrders.map(({ productId, quantity }) => {
+      const product = products.get(productId);
+      // a product that does not exist anymore is ignored when ordering
+      return { productId, quantity: product ? toReproducedQuantity(quantity, product) : quantity };
+    });
+    return { lines: sumOrderedQuantitiesByProduct(reproducedOrders), reproducedDistribution: previousDistribution };
   }
 
   /**

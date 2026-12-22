@@ -18,6 +18,7 @@ import VendorForm from "./VendorForm";
 import VendorEditImages from "./VendorEditImages";
 import VendorDashDistributions from "./VendorDashDistributions";
 import { exportVendorDistributionsCsv } from "./vendorDistribsCsv.utils";
+import VendorDisabledAlert, { canEditVendorProfile, isVendorLocked } from "./VendorDisabledAlert";
 
 const MultipleVendorDashContent = ({
     claimedVendors,
@@ -146,6 +147,7 @@ const VendorDashContent = ({
             </Box>
         </Box>
         <Divider sx={{ mt: 2, mb: 2 }} />
+        <VendorDisabledAlert disabled={vendor.disabled} />
         <VendorDashDistributions vendorId={vendor.id} />
     </>
 }
@@ -196,37 +198,42 @@ const VendorDashboardRouter = (props: { basePath: string }) => {
         </Paper>
 
     const vendor = claimedVendors[0];
+    const readOnly = isVendorLocked(vendor.disabled);
+    const withDisabledAlert = (element: JSX.Element) => <>
+        <VendorDisabledAlert disabled={vendor.disabled} />
+        {element}
+    </>;
 
     const nav = [
         {
             label: tVendorDash('vendorDashboardProfile'),
             icon: <CamapIcon id={CamapIconId.user} />,
             path: '/edit',
-            element: <VendorForm vendorId={vendor.id} onSuccess={refetchClaimedVendors} />
+            element: withDisabledAlert(<VendorForm vendorId={vendor.id} onSuccess={refetchClaimedVendors} readOnly={!canEditVendorProfile(vendor.disabled)} />)
         },
         {
             label: tVendorDash('contracts'),
             icon: <CamapIcon id={CamapIconId.contract} />,
             path: '/contracts',
-            element: <VendorContracts vendorId={vendor.id} />
+            element: withDisabledAlert(<VendorContracts vendorId={vendor.id} />)
         },
         {
             label: tVendorDash('vendorDashboardDistributions'),
             icon: <CamapIcon id={CamapIconId.distribution} />,
             path: '/distributions',
-            element: <VendorDashDistributions vendorId={vendor.id} />
+            element: withDisabledAlert(<VendorDashDistributions vendorId={vendor.id} />)
         },
         {
             label: tVendorDash('vendorDashboardDocuments'),
             icon: <CamapIcon id={CamapIconId.file} />,
             path: '/documents',
-            element: <VendorEditDocuments vendorId={vendor.id} />
+            element: withDisabledAlert(<VendorEditDocuments vendorId={vendor.id} readOnly={readOnly} />)
         },
         {
             label: tVendorDash('vendorDashboardImages'),
             icon: <CamapIcon id={CamapIconId.image} />,
             path: '/images',
-            element: <VendorEditImages vendorId={vendor.id} />
+            element: withDisabledAlert(<VendorEditImages vendorId={vendor.id} readOnly={readOnly} />)
         }
     ]
 

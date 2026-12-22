@@ -15,6 +15,7 @@ import { CatalogsLoader } from '../loaders/catalogs.loader';
 import { VendorsLoader } from '../loaders/vendors.loader';
 import { CatalogsService } from '../services/catalogs.service';
 import { ProductsService } from '../services/products.service';
+import { assertVendorNotLockedForUser } from '../services/vendor.service';
 import { ExportedProduct } from '../types/exported-product.type';
 import { ProductImportInput } from '../types/product-import.input';
 import { ProductImportResult } from '../types/product-import-result.type';
@@ -61,6 +62,7 @@ export class ProductsResolver {
       product.catalogId,
       productId,
     );
+    await this.assertCatalogVendorNotLocked(currentUser, product.catalogId);
 
     const imageData = base64EncodedImage.substring(`data:${mimeType};base64,`.length);
     const compressedImage = await compressImage(
@@ -100,6 +102,7 @@ export class ProductsResolver {
     @CurrentUser() currentUser: UserEntity,
   ): Promise<ProductImportResult> {
     await this.assertUserCanManageCatalog(currentUser, catalogId);
+    await this.assertCatalogVendorNotLocked(currentUser, catalogId);
     return this.productsService.importProducts(catalogId, products);
   }
 
@@ -238,6 +241,15 @@ export class ProductsResolver {
   /**
    * HELPERS
    */
+  private async assertCatalogVendorNotLocked(
+    currentUser: UserEntity,
+    catalogId: number,
+  ): Promise<void> {
+    const catalog = await this.catalogsService.findOneById(catalogId);
+    if (!catalog) throw new NotFoundException(`Catalog ${catalogId} does not exist`);
+    assertVendorNotLockedForUser(await catalog.vendor, currentUser);
+  }
+
   private async assertUserCanManageCatalog(
     currentUser: UserEntity,
     catalogId: number,

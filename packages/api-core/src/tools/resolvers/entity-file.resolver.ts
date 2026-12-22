@@ -12,7 +12,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { GqlAuthGuard } from '../../common/guards/gql-auth.guard';
 import { FilesService } from '../../files/file.service';
 import { CatalogsService } from '../../vendors/services/catalogs.service';
-import { VendorService } from '../../vendors/services/vendor.service';
+import { assertVendorNotLockedForUser, VendorService } from '../../vendors/services/vendor.service';
 import { GroupsService } from '../../groups/services/groups.service';
 import { UserGroupsService } from '../../groups/services/user-groups.service';
 import { UserEntity } from '../../users/models/user.entity';
@@ -122,6 +122,7 @@ export class EntityFileResolver {
             'Vous n\'avez pas l\'autorisation de gérer ce catalogue',
           );
         }
+        assertVendorNotLockedForUser(await catalog.vendor, currentUser);
         validVisibility.push('members', 'subscribers');
         break;
 
@@ -148,6 +149,7 @@ export class EntityFileResolver {
             'Vous n\'avez pas l\'autorisation de gérer ce fournisseur',
           );
         }
+        assertVendorNotLockedForUser(vendor, currentUser);
         break;
 
       default:
@@ -222,6 +224,7 @@ export class EntityFileResolver {
             'Vous n\'avez pas l\'autorisation de gérer ce catalogue',
           );
         }
+        assertVendorNotLockedForUser(await catalog.vendor, currentUser);
         break;
 
       case 'vendor':
@@ -247,6 +250,7 @@ export class EntityFileResolver {
             'Vous n\'avez pas l\'autorisation de gérer ce fournisseur',
           );
         }
+        assertVendorNotLockedForUser(vendor, currentUser);
         break;
 
       default:

@@ -8,6 +8,7 @@ import {
   parseAbsentDistribIds,
   parseDefaultOrders,
   sumOrderedQuantitiesByProduct,
+  toReproducedQuantity,
 } from './default-orders';
 
 const wallClock = (date: Date): string =>
@@ -78,6 +79,38 @@ describe('default orders helpers', () => {
           { productId: 2, quantity: 3 },
         ]),
       ).toEqual([{ productId: 2, quantity: 3 }]);
+    });
+  });
+
+  describe('toReproducedQuantity', () => {
+    const fixedPrice = { bulk: false, multiWeight: false, variablePrice: false };
+    const variablePrice = { bulk: false, multiWeight: false, variablePrice: true };
+    const multiWeight = { bulk: false, multiWeight: true, variablePrice: true };
+    const bulk = { bulk: true, multiWeight: false, variablePrice: true };
+
+    it('keeps the quantity of a fixed price product', () => {
+      expect(toReproducedQuantity(3, fixedPrice)).toBe(3);
+    });
+
+    it('counts each line of a multiweight product as 1 unit, whatever its weight', () => {
+      expect(toReproducedQuantity(1.04342857142857, multiWeight)).toBe(1);
+      expect(toReproducedQuantity(0.962285714285714, multiWeight)).toBe(1);
+      expect(toReproducedQuantity(1.6, multiWeight)).toBe(1);
+      expect(toReproducedQuantity(0.4, multiWeight)).toBe(1);
+    });
+
+    it('rounds the weighed quantity of a variable price product, at least 1 unit', () => {
+      expect(toReproducedQuantity(0.4, variablePrice)).toBe(1);
+      expect(toReproducedQuantity(2.1, variablePrice)).toBe(2);
+      expect(toReproducedQuantity(2.6, variablePrice)).toBe(3);
+    });
+
+    it('keeps the quantity of a bulk product', () => {
+      expect(toReproducedQuantity(1.25, bulk)).toBe(1.25);
+    });
+
+    it('is 0 for a line without quantity', () => {
+      expect(toReproducedQuantity(0, multiWeight)).toBe(0);
     });
   });
 

@@ -5,6 +5,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Args, Int, Query, Resolver } from '@nestjs/graphql';
+import { endOfDay } from 'date-fns';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { GqlAuthGuard } from '../../common/guards/gql-auth.guard';
 import { CsaSubscriptionEntity } from '../../groups/entities/csa-subscription.entity';
@@ -68,20 +69,21 @@ export class AttendanceListResolver {
       }
     }
 
+    // catalog.endDate est à minuit : sans fin de journée, une distribution
+    // le dernier jour du contrat serait exclue.
+    const dateRange = {
+      from: startDate || catalog.startDate,
+      to: endDate || endOfDay(catalog.endDate),
+    };
+
     const subscriptions = await this.subscriptionsService.findByCatalogIdInRange(
       catalogId,
-      {
-        from: startDate || catalog.startDate,
-        to: endDate || catalog.endDate,
-      },
+      dateRange,
     );
 
     const distributions = await this.distributionsService.searchDistribs({
       catalogId,
-      dateRange: {
-        from: startDate || catalog.startDate,
-        to: endDate || catalog.endDate,
-      },
+      dateRange,
     });
 
     return { catalog, subscriptions, distributions };

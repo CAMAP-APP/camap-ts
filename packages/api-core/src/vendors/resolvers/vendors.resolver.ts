@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   NotFoundException,
   UnauthorizedException,
@@ -14,6 +15,7 @@ import {
   ResolveField,
   Resolver,
 } from '@nestjs/graphql';
+import { isSiretRequiredForCountry, isValidSiret, looksLikeSiren, normalizeSiret } from 'camap-common';
 import { GroupEntity } from 'src/groups/entities/group.entity';
 import { Transactional } from 'typeorm-transactional-cls-hooked';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -31,7 +33,7 @@ import { VendorPortraitsLoader } from '../../tools/tools.loader';
 import { UserEntity } from '../../users/models/user.entity';
 import { VendorDisabledReason, VendorEntity } from '../entities/vendor.entity';
 import { CatalogsService } from '../services/catalogs.service';
-import { VendorService } from '../services/vendor.service';
+import { assertVendorNotLockedForUser, VendorService } from '../services/vendor.service';
 import { Catalog } from '../types/catalog.type';
 import { Vendor, VendorDistributions } from '../types/vendor.type';
 import { VendorImage } from '../types/vendorImages.type';
@@ -233,11 +235,22 @@ export class VendorsResolver {
     if (vendor.userId !== currentUser.id && !(await this.userIsAllowedToManageCatalogOfVendor(currentUser, vendor))) {
       throw new ForbiddenException(`Current user cannot update vendor ${vendorId}.`);
     }
+    assertVendorNotLockedForUser(vendor, currentUser, { allowProfileEdit: true });
 
     // Validate email format
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email)) {
       throw new Error('Invalid email format');
+    }
+
+    // Validate SIRET (French vendors only)
+    const normalizedCompanyNumber = normalizeSiret(companyNumber);
+    if (isSiretRequiredForCountry(country) && !isValidSiret(normalizedCompanyNumber)) {
+      throw new BadRequestException(
+        looksLikeSiren(normalizedCompanyNumber)
+          ? 'Invalid SIRET number: a SIREN (9 digits) was given, add the 5-digit establishment number (NIC)'
+          : 'Invalid SIRET number',
+      );
     }
 
     // Validate description length
@@ -267,7 +280,7 @@ export class VendorsResolver {
       linkUrl: formattedLinkUrl,
       country,
       longDesc,
-      companyNumber,
+      companyNumber: normalizedCompanyNumber,
       profession,
       production2,
       production3,
@@ -299,6 +312,7 @@ export class VendorsResolver {
     if (!(await this.userIsAllowedToManageCatalogOfVendor(currentUser, vendor))) {
       throw new ForbiddenException(`Current user cannot update vendor ${vendorId}.`);
     }
+    assertVendorNotLockedForUser(vendor, currentUser, { allowProfileEdit: true });
 
     const imageData = base64EncodedImage.substring(
       `data:${mimeType};base64,`.length,
@@ -346,6 +360,7 @@ export class VendorsResolver {
     if (!(await this.userIsAllowedToManageCatalogOfVendor(currentUser, vendor))) {
       throw new ForbiddenException(`Current user cannot update vendor ${vendorId}.`);
     }
+    assertVendorNotLockedForUser(vendor, currentUser);
 
     const imageData = base64EncodedImage.substring(
       `data:${mimeType};base64,`.length,
