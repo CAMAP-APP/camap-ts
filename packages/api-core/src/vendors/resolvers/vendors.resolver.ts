@@ -33,7 +33,7 @@ import { VendorPortraitsLoader } from '../../tools/tools.loader';
 import { UserEntity } from '../../users/models/user.entity';
 import { VendorDisabledReason, VendorEntity } from '../entities/vendor.entity';
 import { CatalogsService } from '../services/catalogs.service';
-import { VendorService } from '../services/vendor.service';
+import { assertVendorNotLockedForUser, VendorService } from '../services/vendor.service';
 import { Catalog } from '../types/catalog.type';
 import { Vendor, VendorDistributions } from '../types/vendor.type';
 import { VendorImage } from '../types/vendorImages.type';
@@ -235,6 +235,7 @@ export class VendorsResolver {
     if (vendor.userId !== currentUser.id && !(await this.userIsAllowedToManageCatalogOfVendor(currentUser, vendor))) {
       throw new ForbiddenException(`Current user cannot update vendor ${vendorId}.`);
     }
+    assertVendorNotLockedForUser(vendor, currentUser, { allowProfileEdit: true });
 
     // Validate email format
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -311,6 +312,7 @@ export class VendorsResolver {
     if (!(await this.userIsAllowedToManageCatalogOfVendor(currentUser, vendor))) {
       throw new ForbiddenException(`Current user cannot update vendor ${vendorId}.`);
     }
+    assertVendorNotLockedForUser(vendor, currentUser, { allowProfileEdit: true });
 
     const imageData = base64EncodedImage.substring(
       `data:${mimeType};base64,`.length,
@@ -358,6 +360,7 @@ export class VendorsResolver {
     if (!(await this.userIsAllowedToManageCatalogOfVendor(currentUser, vendor))) {
       throw new ForbiddenException(`Current user cannot update vendor ${vendorId}.`);
     }
+    assertVendorNotLockedForUser(vendor, currentUser);
 
     const imageData = base64EncodedImage.substring(
       `data:${mimeType};base64,`.length,

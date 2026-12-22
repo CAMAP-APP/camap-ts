@@ -6,7 +6,7 @@ import { useCamapTranslation } from "@utils/hooks/use-camap-translation";
 import ImageUploader, { ImageUploaderContext } from "modules/imageUploader/ImageUploader";
 import { useState } from "react";
 
-function VendorEditImages({ vendorId }: { vendorId: number }) {
+function VendorEditImages({ vendorId, readOnly = false }: { vendorId: number, readOnly?: boolean }) {
 
     const { tVendorDash } = useCamapTranslation({ tVendorDash: "vendorDashboard" });
 
@@ -48,7 +48,7 @@ function VendorEditImages({ vendorId }: { vendorId: number }) {
                             }
                         }}
                         title={name}
-                        action={<IconButton aria-label="delete" size="small"
+                        action={!readOnly && <IconButton aria-label="delete" size="small"
                             onClick={() => deleteImageMutation({ variables: { id } }).then(() => refetch())}
                         >
                             <CamapIcon id={CamapIconId.delete} />
@@ -68,9 +68,9 @@ function VendorEditImages({ vendorId }: { vendorId: number }) {
                 </Card>
                 ))
             }</Grid>
-        <Box sx={{ mt: 2, mb: 2 }}>
+        {!readOnly && <Box sx={{ mt: 2, mb: 2 }}>
             <Button variant="contained" onClick={() => setOpen(true)}>{tVendorDash("uploadMedia")}</Button>
-        </Box>
+        </Box>}
         <ImageUploader
             open={open}
             onClose={() => setOpen(false)}

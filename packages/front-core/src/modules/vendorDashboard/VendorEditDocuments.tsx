@@ -13,7 +13,7 @@ type EntityFileLike = Pick<EntityFile, "id" | "documentType" | "visibility" | "n
 type GroupLike = Pick<Group, "id" | "name">;
 type CatalogLike = Pick<Catalog, "id" | "name"> & { group: GroupLike };
 
-function VendorEditDocuments({ vendorId }: { vendorId: number }) {
+function VendorEditDocuments({ vendorId, readOnly = false }: { vendorId: number, readOnly?: boolean }) {
 
     const { tVendor } = useCamapTranslation({ tVendor: "vendorDashboard" });
 
@@ -65,11 +65,11 @@ function VendorEditDocuments({ vendorId }: { vendorId: number }) {
         <>
             <Typography variant='h4'>{tVendor("vendorPublicFiles")}</Typography>
             <Paper elevation={3} sx={{ p: 2, maxWidth: 500, mb: 3 }}>
-                {vendorDocuments && <DocumentList documents={vendorDocuments?.documents} editable onDelete={refetchDocuments} />}
+                {vendorDocuments && <DocumentList documents={vendorDocuments?.documents} editable={!readOnly} onDelete={refetchDocuments} />}
                 {vendorDocuments?.documents.length === 0 &&
                     <Typography>{tVendor("noVendorPublicFile")}</Typography>
                 }
-                {!!vendorDocuments &&
+                {!!vendorDocuments && !readOnly &&
                     <Button variant="contained" onClick={() => setUploadToEntity(vendorDocuments)}>{tVendor("uploadFile")}</Button>
                 }
             </Paper>
@@ -81,14 +81,14 @@ function VendorEditDocuments({ vendorId }: { vendorId: number }) {
                             <Card key={cat.id} sx={{ display: 'flex', flexDirection: 'column', gap: 1, width: 280 }} elevation={3}>
                                 <CardContent sx={{ height: 'auto', flexGrow: 1 }}>
                                     <Typography variant='h5' gutterBottom>{cat.name}</Typography>
-                                    <DocumentList documents={cat.documents} editable showVisibility onDelete={refetchDocuments} />
+                                    <DocumentList documents={cat.documents} editable={!readOnly} showVisibility onDelete={refetchDocuments} />
                                     {cat.documents.length === 0 &&
                                         <Typography>{tVendor("noCatalogPublicFile")}</Typography>
                                     }
                                 </CardContent>
-                                <CardActions>
+                                {!readOnly && <CardActions>
                                     <Button variant="contained" style={{ width: "100%" }} onClick={() => setUploadToEntity(cat)}>{tVendor("uploadFile")}</Button>
-                                </CardActions>
+                                </CardActions>}
                             </Card>
                         ))}
                     </Box>

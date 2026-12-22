@@ -112,5 +112,13 @@
     "gdprVendorDisclaimer": "Les données que vous renseignez (nom, prénom, email, téléphone, SIRET, description de votre activité, photos et textes de présentation) sont collectées par votre AMAP, responsable de traitement, pour gérer votre référencement, vos catalogues produits, vos contrats et votre page de présentation publique. Certaines données (page de présentation, catalogue) sont visibles publiquement. Vous disposez d'un droit d'accès, de rectification, d'effacement, de limitation, de portabilité et d'opposition.",
     "gdprVendorDisclaimerLink": "Pour en savoir plus et exercer vos droits",
     "exportDistributionsCsv": "Exporter les distributions (CSV)",
-    "exportFromDate": "Depuis le"
+    "exportFromDate": "Depuis le",
+    "disabledVendorTitle": "Votre compte producteur est désactivé",
+    "disabledVendorReadOnly": "Vous pouvez consulter vos informations, mais plus les modifier. Pour toute question, contactez le support.",
+    "disabledVendorCompleteSiret": "Complétez votre SIRET dans votre fiche, puis contactez le support pour réactiver votre compte. Les autres informations ne sont plus modifiables.",
+    "disabledReasonLabel": "Raison : {{reason}}",
+    "disabledReason_IncompleteLegalInfos": "informations légales incomplètes",
+    "disabledReason_NotCompliantWithPolicy": "incompatible avec les CGU",
+    "disabledReason_Banned": "compte suspendu",
+    "disabledReason_Inactive": "producteur désactivé"
 }
