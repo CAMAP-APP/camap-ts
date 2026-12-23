@@ -4,7 +4,6 @@ import { roundPrice } from 'camap-common';
 import { Repository } from 'typeorm';
 import { CsaSubscriptionEntity } from '../../groups/entities/csa-subscription.entity';
 import { CsaSubscriptionsService } from '../../groups/services/csa-subscriptions.service';
-import { GroupsService } from '../../groups/services/groups.service';
 import { UserGroupsService } from '../../groups/services/user-groups.service';
 import { OperationEntity } from '../entities/operation.entity';
 import { PaymentTypeId } from '../interfaces';
@@ -28,7 +27,6 @@ describe('PaymentsService', () => {
       providers: [
         PaymentsService,
         { provide: getRepositoryToken(OperationEntity), useClass: Repository },
-        { provide: GroupsService, useValue: {} },
         { provide: UserGroupsService, useValue: mockUserGroupService },
         { provide: CsaSubscriptionsService, useValue: {} },
         { provide: getRepositoryToken(CsaSubscriptionEntity), useClass: Repository },
@@ -72,47 +70,11 @@ describe('PaymentsService', () => {
       expect(service.updateUserBalance).toHaveBeenCalled();
     });
 
-    it('if the type is onthespot and the group only have one onthespot payment type, should create operation with this type', async () => {
+    it('if the type is onthespot, should create operation with onthespot type', async () => {
       const operation = new OperationEntity();
       jest.spyOn(repo, 'create').mockResolvedValueOnce(operation as never);
       jest.spyOn(repo, 'save').mockResolvedValueOnce(operation);
       jest.spyOn(service, 'updateUserBalance').mockResolvedValueOnce(undefined);
-      jest
-        .spyOn(service, 'getOnTheSpotAllowedPaymentTypes')
-        .mockResolvedValueOnce([PaymentTypeId.cash]);
-
-      const params = {
-        type: PaymentTypeId.onthespot,
-        userId: 1,
-        groupId: 1,
-        name: '',
-        amount: 2,
-      };
-      const result = await service.makePaymentOperation(params);
-
-      expect(result).toEqual(operation);
-
-      expect(service.updateUserBalance).toHaveBeenCalled();
-      expect(repo.create).toHaveBeenCalledWith({
-        userId: params.userId,
-        groupId: params.groupId,
-        name: params.name,
-        amount: params.amount,
-        pending: true,
-        date: expect.anything(),
-        type: OperationType.Payment,
-        raw_data: JSON.stringify({ type: PaymentTypeId.cash }),
-      });
-    });
-
-    it('if the type is onthespot and the group has many onthespot payment types, should create operation with onthespot type', async () => {
-      const operation = new OperationEntity();
-      jest.spyOn(repo, 'create').mockResolvedValueOnce(operation as never);
-      jest.spyOn(repo, 'save').mockResolvedValueOnce(operation);
-      jest.spyOn(service, 'updateUserBalance').mockResolvedValueOnce(undefined);
-      jest
-        .spyOn(service, 'getOnTheSpotAllowedPaymentTypes')
-        .mockResolvedValueOnce([PaymentTypeId.cash, PaymentTypeId.cardTerminal]);
 
       const params = {
         type: PaymentTypeId.onthespot,
@@ -222,9 +184,6 @@ describe('PaymentsService', () => {
         jest.spyOn(repo, 'create').mockResolvedValueOnce(existingPayment as never);
         jest.spyOn(repo, 'save').mockResolvedValueOnce(existingPayment);
         jest.spyOn(service, 'updateUserBalance').mockResolvedValueOnce(undefined);
-        jest
-          .spyOn(service, 'getOnTheSpotAllowedPaymentTypes')
-          .mockResolvedValueOnce([PaymentTypeId.cash, PaymentTypeId.cardTerminal]);
 
         const params = {
           type: PaymentTypeId.onthespot,
@@ -290,9 +249,6 @@ describe('PaymentsService', () => {
           .spyOn(repo, 'save')
           .mockResolvedValueOnce(existingPayment as OperationEntity);
         jest.spyOn(service, 'updateUserBalance').mockResolvedValueOnce(undefined);
-        jest
-          .spyOn(service, 'getOnTheSpotAllowedPaymentTypes')
-          .mockResolvedValueOnce([PaymentTypeId.cash, PaymentTypeId.cardTerminal]);
 
         const params = {
           type: PaymentTypeId.onthespot,

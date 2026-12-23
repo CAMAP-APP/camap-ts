@@ -87,10 +87,6 @@ export const aGroup = (
       overrides && overrides.hasOwnProperty('name')
         ? overrides.name!
         : faker.company.companyName(),
-    iban:
-      overrides && overrides.hasOwnProperty('iban')
-        ? overrides.iban!
-        : 'NL91ABNA0417164300',
     users:
       overrides && overrides.hasOwnProperty('users')
         ? overrides.users!

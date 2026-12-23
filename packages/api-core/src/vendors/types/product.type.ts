@@ -13,6 +13,9 @@ export class Product {
   name: string;
 
   @Field(() => Float)
+  price: number;
+
+  @Field(() => Float)
   qt: number;
 
   @Field(() => Int)

@@ -36,24 +36,13 @@ scalar DateTime
 type GroupPreview {
   id: Int!
   name: String!
-  allowedPaymentsType: [PaymentTypeId!]
   currencyCode: String!
   flags: Int!
   betaFlags: Int!
-  iban: String
   extUrl: String
   disabled: GroupDisabledReason
   hasPhoneRequired: Boolean!
   hasAddressRequired: Boolean!
-}
-
-enum PaymentTypeId {
-  cash
-  check
-  transfer
-  onthespot
-  moneypot
-  cardTerminal
 }
 
 enum GroupDisabledReason {
@@ -65,11 +54,9 @@ enum GroupDisabledReason {
 type Group {
   id: Int!
   name: String!
-  allowedPaymentsType: [PaymentTypeId!]
   currencyCode: String!
   flags: Int!
   betaFlags: Int!
-  iban: String
   extUrl: String
   disabled: GroupDisabledReason
   hasPhoneRequired: Boolean!
@@ -142,6 +129,7 @@ type EntityFile {
 type Product {
   id: Int!
   name: String!
+  price: Float!
   qt: Float!
   unitType: Int!
   vat: Float!
@@ -160,7 +148,6 @@ type Product {
   active: Boolean!
   currency: String!
   image: String!
-  price: Float!
   vendorId: Int!
   vendorName: String!
   catalogName: String!
@@ -380,6 +367,15 @@ union OperationDataUnion = PaymentOperationTypeData | OrderOperationTypeData | S
 type PaymentOperationTypeData {
   type: PaymentTypeId!
   remoteOpId: String
+}
+
+enum PaymentTypeId {
+  cash
+  check
+  transfer
+  onthespot
+  moneypot
+  cardTerminal
 }
 
 type OrderOperationTypeData {
@@ -706,7 +702,6 @@ type Query {
   group(id: Int!): Group!
   groupPreview(id: Int!): GroupPreview!
   groupPreviews: [GroupPreview!]!
-  groupPreviews2: [GroupPreview!]!
   getGroupsOnMap(lat: Float, lng: Float, minLat: Float, minLng: Float, maxLat: Float, maxLng: Float): [GroupPreviewMap!]!
   myGroups: [GroupPreview!]!
   groupPreviewMembers(id: Int!): GroupPreviewMembers!

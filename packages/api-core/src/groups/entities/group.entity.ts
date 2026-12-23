@@ -211,20 +211,16 @@ export class GroupEntity extends BaseEntity {
     GroupPreview,
     | 'id'
     | 'name'
-    | 'allowedPaymentsType'
     | 'currencyCode'
     | 'flags'
-    | 'iban'
     | 'disabled'
     | 'extUrl'
   > {
     return {
       id: this.id,
       name: this.name,
-      allowedPaymentsType: this.allowedPaymentsType,
       currencyCode: this.currencyCode,
       flags: this.flags,
-      iban: this.iban,
       disabled: this.disabled,
       extUrl: this.extUrl,
     };
