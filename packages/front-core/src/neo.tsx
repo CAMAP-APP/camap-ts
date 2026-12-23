@@ -137,6 +137,10 @@ const modules: Record<string, {
   vatBox: {
     module: React.lazy(() => import('./modules/vatBox/VatBox.module'))
   },
+  vendorCreate: {
+    module: React.lazy(() => import('./modules/vendorCreate/VendorCreate.module')),
+    wrapper: ApolloWrapper
+  },
   vendorHomeWidget: {
     module: React.lazy(() => import('./modules/vendorDashboard/VendorHomeWidget.module')),
     wrapper: ApolloWrapper
@@ -147,6 +151,10 @@ const modules: Record<string, {
   },
   vendorProfile: {
     module: React.lazy(() => import('./modules/vendorProfile/VendorProfile.module')),
+    wrapper: ApolloWrapper
+  },
+  vendorSearch: {
+    module: React.lazy(() => import('./modules/vendorSearch/VendorSearch.module')),
     wrapper: ApolloWrapper
   },
   volunteersCalendar: {

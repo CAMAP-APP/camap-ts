@@ -15,7 +15,6 @@ export type Scalars = {
   Boolean: boolean;
   Int: number;
   Float: number;
-  /** A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format. */
   DateTime: any;
 };
 
@@ -107,6 +106,35 @@ export type CreateMessageInput = {
   senderName: Scalars['String'];
   slateContent: Scalars['String'];
   title: Scalars['String'];
+};
+
+export type CreateVendorInput = {
+  address1?: InputMaybe<Scalars['String']>;
+  address2?: InputMaybe<Scalars['String']>;
+  city: Scalars['String'];
+  companyNumber: Scalars['String'];
+  country: Scalars['String'];
+  desc?: InputMaybe<Scalars['String']>;
+  email: Scalars['String'];
+  lat: Scalars['Float'];
+  linkText?: InputMaybe<Scalars['String']>;
+  linkUrl?: InputMaybe<Scalars['String']>;
+  lng: Scalars['Float'];
+  name: Scalars['String'];
+  peopleName?: InputMaybe<Scalars['String']>;
+  phone?: InputMaybe<Scalars['String']>;
+  production2?: InputMaybe<Scalars['Int']>;
+  production3?: InputMaybe<Scalars['Int']>;
+  profession: Scalars['Int'];
+  showEmail: Scalars['Boolean'];
+  showPhone: Scalars['Boolean'];
+  zipCode: Scalars['String'];
+};
+
+export type CreateVendorResult = {
+  __typename?: 'CreateVendorResult';
+  duplicate?: Maybe<VendorDuplicate>;
+  vendorId?: Maybe<Scalars['Int']>;
 };
 
 export type CsaSubscriptionType = {
@@ -417,6 +445,7 @@ export type Mutation = {
   createMembership: Membership;
   createMemberships: CreateMembershipsResponse;
   createMessage: Message;
+  createVendor: CreateVendorResult;
   createVendorImage: VendorImage;
   deleteAccount: Scalars['Int'];
   deleteDocument: Scalars['Int'];
@@ -489,6 +518,12 @@ export type MutationCreateMembershipsArgs = {
 
 export type MutationCreateMessageArgs = {
   input: CreateMessageInput;
+};
+
+
+export type MutationCreateVendorArgs = {
+  groupId: Scalars['Int'];
+  input: CreateVendorInput;
 };
 
 
@@ -826,6 +861,7 @@ export type Query = {
   multiDistribution: MultiDistrib;
   myGroups: Array<GroupPreview>;
   place: Place;
+  searchVendors: Array<VendorSearchResult>;
   subscriptionContract: SubscriptionContractFile;
   user: User;
   userGroup?: Maybe<UserGroup>;
@@ -1058,6 +1094,13 @@ export type QueryMultiDistributionArgs = {
 
 export type QueryPlaceArgs = {
   id: Scalars['Int'];
+};
+
+
+export type QuerySearchVendorsArgs = {
+  groupId: Scalars['Int'];
+  profession?: InputMaybe<Scalars['Int']>;
+  search?: InputMaybe<Scalars['String']>;
 };
 
 
@@ -1311,6 +1354,17 @@ export type VendorDistributions = {
   group: Group;
 };
 
+export type VendorDuplicate = {
+  __typename?: 'VendorDuplicate';
+  field: VendorDuplicateField;
+  vendor: VendorSearchResult;
+};
+
+export enum VendorDuplicateField {
+  COMPANY_NUMBER = 'COMPANY_NUMBER',
+  EMAIL = 'EMAIL'
+}
+
 export type VendorImage = {
   __typename?: 'VendorImage';
   id: Scalars['Float'];
@@ -1322,6 +1376,16 @@ export type VendorProfession = {
   __typename?: 'VendorProfession';
   id: Scalars['Int'];
   name: Scalars['String'];
+};
+
+export type VendorSearchResult = {
+  __typename?: 'VendorSearchResult';
+  city: Scalars['String'];
+  disabled?: Maybe<VendorDisabledReason>;
+  id: Scalars['Int'];
+  image?: Maybe<Scalars['String']>;
+  name: Scalars['String'];
+  zipCode: Scalars['String'];
 };
 
 export type Volunteer = {
@@ -1870,6 +1934,14 @@ export type QuitGroupByControlKeyMutationVariables = Exact<{
 
 export type QuitGroupByControlKeyMutation = { __typename?: 'Mutation', quitGroupByControlKey: { __typename?: 'UserGroup', userId: number, groupId: number } };
 
+export type CreateVendorMutationVariables = Exact<{
+  groupId: Scalars['Int'];
+  input: CreateVendorInput;
+}>;
+
+
+export type CreateVendorMutation = { __typename?: 'Mutation', createVendor: { __typename?: 'CreateVendorResult', vendorId?: number | null, duplicate?: { __typename?: 'VendorDuplicate', field: VendorDuplicateField, vendor: { __typename?: 'VendorSearchResult', id: number, name: string, city: string, zipCode: string, disabled?: VendorDisabledReason | null } } | null } };
+
 export type GetClaimableVendorsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
@@ -1957,6 +2029,15 @@ export type UpdateVendorMutationVariables = Exact<{
 
 
 export type UpdateVendorMutation = { __typename?: 'Mutation', updateVendor: { __typename?: 'Vendor', id: number, name: string, email?: string | null, city: string, address1?: string | null, address2?: string | null, zipCode?: string | null, phone?: string | null, linkText?: string | null, desc?: string | null, linkUrl?: string | null, country?: string | null, longDesc?: string | null, profession?: number | null, production2?: number | null, production3?: number | null, peopleName?: string | null, lat?: number | null, lng?: number | null } };
+
+export type SearchVendorsQueryVariables = Exact<{
+  groupId: Scalars['Int'];
+  search?: InputMaybe<Scalars['String']>;
+  profession?: InputMaybe<Scalars['Int']>;
+}>;
+
+
+export type SearchVendorsQuery = { __typename?: 'Query', searchVendors: Array<{ __typename?: 'VendorSearchResult', id: number, name: string, city: string, zipCode: string, image?: string | null, disabled?: VendorDisabledReason | null }> };
 
 export const UserFragmentDoc = gql`
     fragment User on User {
@@ -4924,6 +5005,50 @@ export function useQuitGroupByControlKeyMutation(baseOptions?: ApolloReactHooks.
 export type QuitGroupByControlKeyMutationHookResult = ReturnType<typeof useQuitGroupByControlKeyMutation>;
 export type QuitGroupByControlKeyMutationResult = Apollo.MutationResult<QuitGroupByControlKeyMutation>;
 export type QuitGroupByControlKeyMutationOptions = Apollo.BaseMutationOptions<QuitGroupByControlKeyMutation, QuitGroupByControlKeyMutationVariables>;
+export const CreateVendorDocument = gql`
+    mutation CreateVendor($groupId: Int!, $input: CreateVendorInput!) {
+  createVendor(groupId: $groupId, input: $input) {
+    vendorId
+    duplicate {
+      field
+      vendor {
+        id
+        name
+        city
+        zipCode
+        disabled
+      }
+    }
+  }
+}
+    `;
+export type CreateVendorMutationFn = Apollo.MutationFunction<CreateVendorMutation, CreateVendorMutationVariables>;
+
+/**
+ * __useCreateVendorMutation__
+ *
+ * To run a mutation, you first call `useCreateVendorMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useCreateVendorMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [createVendorMutation, { data, loading, error }] = useCreateVendorMutation({
+ *   variables: {
+ *      groupId: // value for 'groupId'
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useCreateVendorMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<CreateVendorMutation, CreateVendorMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<CreateVendorMutation, CreateVendorMutationVariables>(CreateVendorDocument, options);
+      }
+export type CreateVendorMutationHookResult = ReturnType<typeof useCreateVendorMutation>;
+export type CreateVendorMutationResult = Apollo.MutationResult<CreateVendorMutation>;
+export type CreateVendorMutationOptions = Apollo.BaseMutationOptions<CreateVendorMutation, CreateVendorMutationVariables>;
 export const GetClaimableVendorsDocument = gql`
     query GetClaimableVendors {
   getClaimableVendors {
@@ -5473,3 +5598,45 @@ export function useUpdateVendorMutation(baseOptions?: ApolloReactHooks.MutationH
 export type UpdateVendorMutationHookResult = ReturnType<typeof useUpdateVendorMutation>;
 export type UpdateVendorMutationResult = Apollo.MutationResult<UpdateVendorMutation>;
 export type UpdateVendorMutationOptions = Apollo.BaseMutationOptions<UpdateVendorMutation, UpdateVendorMutationVariables>;
+export const SearchVendorsDocument = gql`
+    query SearchVendors($groupId: Int!, $search: String, $profession: Int) {
+  searchVendors(groupId: $groupId, search: $search, profession: $profession) {
+    id
+    name
+    city
+    zipCode
+    image
+    disabled
+  }
+}
+    `;
+
+/**
+ * __useSearchVendorsQuery__
+ *
+ * To run a query within a React component, call `useSearchVendorsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useSearchVendorsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useSearchVendorsQuery({
+ *   variables: {
+ *      groupId: // value for 'groupId'
+ *      search: // value for 'search'
+ *      profession: // value for 'profession'
+ *   },
+ * });
+ */
+export function useSearchVendorsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<SearchVendorsQuery, SearchVendorsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<SearchVendorsQuery, SearchVendorsQueryVariables>(SearchVendorsDocument, options);
+      }
+export function useSearchVendorsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<SearchVendorsQuery, SearchVendorsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<SearchVendorsQuery, SearchVendorsQueryVariables>(SearchVendorsDocument, options);
+        }
+export type SearchVendorsQueryHookResult = ReturnType<typeof useSearchVendorsQuery>;
+export type SearchVendorsLazyQueryHookResult = ReturnType<typeof useSearchVendorsLazyQuery>;
+export type SearchVendorsQueryResult = Apollo.QueryResult<SearchVendorsQuery, SearchVendorsQueryVariables>;

@@ -123,6 +123,19 @@ export class UserGroupsService {
     return this.hasRight(user, groupId, UserRight.catalogAdmin);
   }
 
+  /**
+   * Droit sur tous les catalogues du groupe, comme `User.canManageAllContracts()` de camap-hx :
+   * contrairement à `canManageAllCatalogs()`, un droit limité à certains catalogues ne suffit pas.
+   */
+  async hasUnrestrictedCatalogAdminRight(user: UserEntity, groupId: number): Promise<boolean> {
+    // super-admin
+    if (user.rights === 1) return true;
+
+    const userGroup = await this.get(user, groupId);
+    if (!userGroup || !userGroup.rights) return false;
+    return userGroup.rights.some((r) => r.right === UserRight.catalogAdmin && !r.params);
+  }
+
   async canManageMessages(user: UserEntity, groupId: number): Promise<boolean> {
     return this.hasRight(user, groupId, UserRight.messages);
   }

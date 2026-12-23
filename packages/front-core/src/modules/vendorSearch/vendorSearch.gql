@@ -1,0 +1,10 @@
+query SearchVendors($groupId: Int!, $search: String, $profession: Int) {
+  searchVendors(groupId: $groupId, search: $search, profession: $profession) {
+    id
+    name
+    city
+    zipCode
+    image
+    disabled
+  }
+}

@@ -1,13 +1,16 @@
-import { ForbiddenException, forwardRef, Inject, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, forwardRef, Inject, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { isSiretRequiredForCountry, isValidSiret, looksLikeSiren, normalizeSiret } from 'camap-common';
 import { resolve } from 'path';
 import {
+  Brackets,
   DeepPartial,
   FindManyOptions,
   In,
   MoreThan,
   Not,
   Repository,
+  SelectQueryBuilder,
 } from 'typeorm';
 import { Transactional } from 'typeorm-transactional-cls-hooked';
 import { GroupEntity } from '../../groups/entities/group.entity';
@@ -19,6 +22,38 @@ import { UsersService } from '../../users/users.service';
 import { CatalogsService } from './catalogs.service';
 import { UserGroupsService } from '../../groups/services/user-groups.service';
 import { UserEntity } from '../../users/models/user.entity';
+import { VendorDuplicateField } from '../types/create-vendor-result.type';
+import { escapeLike, getSearchedCompanyNumber, getSearchWords } from '../vendor-search.utils';
+
+const VENDOR_SEARCH_LIMIT = 30;
+
+/** SIRET en base sans espaces, points ni tirets (équivalent SQL de normalizeSiret) */
+const NORMALIZED_COMPANY_NUMBER_SQL = `REPLACE(REPLACE(REPLACE(REPLACE(v.companyNumber, ' ', ''), '.', ''), '-', ''), '\u00a0', '')`;
+
+interface VendorSearchCriteria {
+  search?: string | null;
+  profession?: number | null;
+  /** Point de référence du tri par proximité */
+  near?: { lat: number | null; lng: number | null } | null;
+}
+
+/** Contrôle et met en forme les informations communes à la création et à la modification. */
+export const checkVendorCompanyNumber = (companyNumber: string, country?: string | null): string => {
+  const normalizedCompanyNumber = normalizeSiret(companyNumber);
+  if (!isSiretRequiredForCountry(country) || isValidSiret(normalizedCompanyNumber)) {
+    return normalizedCompanyNumber;
+  }
+  throw new BadRequestException(
+    looksLikeSiren(normalizedCompanyNumber)
+      ? 'Invalid SIRET number: a SIREN (9 digits) was given, add the 5-digit establishment number (NIC)'
+      : 'Invalid SIRET number',
+  );
+};
+
+export const formatVendorLinkUrl = <T extends string | null | undefined>(linkUrl: T): T | string => {
+  if (!linkUrl || linkUrl.startsWith('http://') || linkUrl.startsWith('https://')) return linkUrl;
+  return `http://${linkUrl}`;
+};
 
 /**
  * Un producteur désactivé passe en lecture seule pour son propriétaire :
@@ -154,6 +189,114 @@ export class VendorService {
 
   async getFromCompanyNumber(companyNumber: string) {
     return this.vendorsRepo.find({ where: { companyNumber } });
+  }
+
+  /**
+   * Recherche dans toute la base, pour éviter de créer un producteur déjà référencé.
+   * La proximité et la profession inconnue ne font que classer les résultats :
+   * une fiche incomplète doit rester trouvable.
+   */
+  async search({ search, profession, near }: VendorSearchCriteria): Promise<VendorEntity[]> {
+    const query = this.vendorsRepo.createQueryBuilder('v').select('v.id', 'id');
+
+    const companyNumber = getSearchedCompanyNumber(search ?? '');
+    if (companyNumber) {
+      query
+        .where(`${NORMALIZED_COMPANY_NUMBER_SQL} LIKE :companyNumber`, {
+          companyNumber: `${companyNumber}%`,
+        })
+        .orderBy('v.name');
+      return this.findVendorsInQueryOrder(query);
+    }
+
+    const words = getSearchWords(search ?? '');
+    if (words.length === 0 && profession == null) return [];
+
+    if (words.length > 0) this.addWordsCriteria(query, search.trim(), words);
+    if (profession != null) this.addProfessionCriteria(query, profession, words.length > 0);
+
+    if (near && near.lat !== null && near.lng !== null) {
+      query
+        .addSelect('POW(v.lat - :nearLat, 2) + POW((v.lng - :nearLng) * COS(RADIANS(:nearLat)), 2)', 'distance')
+        .setParameters({ nearLat: near.lat, nearLng: near.lng })
+        .addOrderBy('distance IS NULL')
+        .addOrderBy('distance');
+    }
+    query.addOrderBy('v.name');
+
+    return this.findVendorsInQueryOrder(query);
+  }
+
+  private addWordsCriteria(
+    query: SelectQueryBuilder<VendorEntity>,
+    search: string,
+    words: string[],
+  ): void {
+    const fieldsMatching = (index: number) =>
+      `(v.name LIKE :word${index} OR v.peopleName LIKE :word${index} OR v.city LIKE :word${index} OR v.zipCode LIKE :word${index})`;
+
+    words.forEach((word, index) => query.setParameter(`word${index}`, `%${escapeLike(word)}%`));
+    query
+      .setParameter('phrase', `%${escapeLike(search)}%`)
+      .addSelect('v.name LIKE :phrase', 'phraseMatch')
+      .addSelect(words.map((_, index) => `COALESCE(${fieldsMatching(index)}, 0)`).join(' + '), 'matchedWords')
+      .addSelect(words.map((_, index) => `(v.name LIKE :word${index})`).join(' + '), 'matchedNameWords')
+      .where(
+        new Brackets((where) => {
+          words.forEach((_, index) => where.orWhere(fieldsMatching(index)));
+        }),
+      )
+      .orderBy('phraseMatch', 'DESC')
+      .addOrderBy('matchedWords', 'DESC')
+      .addOrderBy('matchedNameWords', 'DESC');
+  }
+
+  private addProfessionCriteria(
+    query: SelectQueryBuilder<VendorEntity>,
+    profession: number,
+    keepUnknown: boolean,
+  ): void {
+    query.andWhere(
+      new Brackets((where) => {
+        where.where('(v.profession = :profession OR v.production2 = :profession OR v.production3 = :profession)', {
+          profession,
+        });
+        if (keepUnknown) {
+          where.orWhere('(v.profession IS NULL AND v.production2 IS NULL AND v.production3 IS NULL)');
+        }
+      }),
+    );
+  }
+
+  private async findVendorsInQueryOrder(
+    query: SelectQueryBuilder<VendorEntity>,
+  ): Promise<VendorEntity[]> {
+    const rows = await query.limit(VENDOR_SEARCH_LIMIT).getRawMany<{ id: number }>();
+    const vendors = new Map((await this.findByIds(rows.map(({ id }) => id))).map((v) => [v.id, v]));
+    return rows.map(({ id }) => vendors.get(id)).filter((vendor) => vendor !== undefined);
+  }
+
+  /** Fiche existante, même désactivée, avec le même email ou le même SIRET */
+  async findDuplicate(
+    email: string,
+    companyNumber: string,
+  ): Promise<{ field: VendorDuplicateField; vendor: VendorEntity } | null> {
+    const normalizedCompanyNumber = normalizeSiret(companyNumber);
+    if (normalizedCompanyNumber !== '') {
+      const vendor = await this.vendorsRepo
+        .createQueryBuilder('v')
+        .where(`${NORMALIZED_COMPANY_NUMBER_SQL} = :normalizedCompanyNumber`, { normalizedCompanyNumber })
+        .orderBy('v.id')
+        .getOne();
+      if (vendor) return { field: VendorDuplicateField.COMPANY_NUMBER, vendor };
+    }
+
+    const vendor = await this.vendorsRepo
+      .createQueryBuilder('v')
+      .where('LOWER(TRIM(v.email)) = :email', { email: email.trim().toLowerCase() })
+      .orderBy('v.id')
+      .getOne();
+    return vendor ? { field: VendorDuplicateField.EMAIL, vendor } : null;
   }
 
   /**
