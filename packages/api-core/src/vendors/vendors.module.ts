@@ -5,6 +5,7 @@ import { GroupsModule } from '../groups/groups.module';
 import { MailsModule } from '../mails/mails.module';
 import { PaymentsModule } from '../payments/payments.module';
 import { DistributionEntity } from '../shop/entities/distribution.entity';
+import { MultiDistribEntity } from '../shop/entities/multi-distrib.entity';
 import { UserOrderEntity } from '../shop/entities/user-order.entity';
 import { ShopModule } from '../shop/shop.module';
 import { ToolsModule } from '../tools/tools.module';
@@ -18,6 +19,7 @@ import { VendorsLoader } from './loaders/vendors.loader';
 import { CatalogsResolver } from './resolvers/catalogs.resolver';
 import { ProductsResolver } from './resolvers/products.resolver';
 import { VendorsResolver } from './resolvers/vendors.resolver';
+import { CatalogFormService } from './services/catalog-form.service';
 import { CatalogsService } from './services/catalogs.service';
 import { ProductStockService } from './services/product-stock.service';
 import { ProductsService } from './services/products.service';
@@ -31,6 +33,7 @@ import { ProductDistributionStockEntity } from './entities/productDistributionSt
       CatalogEntity,
       ProductEntity,
       DistributionEntity,
+      MultiDistribEntity,
       ProductDistributionStockEntity,
       UserOrderEntity,
     ]),
@@ -49,6 +52,7 @@ import { ProductDistributionStockEntity } from './entities/productDistributionSt
     VendorService,
     VendorsResolver,
     CatalogsResolver,
+    CatalogFormService,
     CatalogsService,
     ProductsService,
     ProductStockService,

@@ -1,13 +1,15 @@
-import { ForbiddenException, NotFoundException, UseGuards } from '@nestjs/common';
+import { ForbiddenException, NotFoundException, UseGuards, ValidationPipe } from '@nestjs/common';
 import {
   Args,
   Int,
+  Mutation,
   Parent,
   Query,
   ResolveField,
   Resolver,
   Subscription,
 } from '@nestjs/graphql';
+import { Transactional } from 'typeorm-transactional-cls-hooked';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Loader } from '../../common/decorators/dataloder.decorator';
 import { GqlAuthGuard } from '../../common/guards/gql-auth.guard';
@@ -25,12 +27,17 @@ import { EntityFile } from '../../tools/models/entity-file.type';
 import { UserEntity } from '../../users/models/user.entity';
 import { User } from '../../users/types/user.type';
 import { UsersService } from '../../users/users.service';
+import { CatalogEntity } from '../entities/catalog.entity';
 import { ProductEntity } from '../entities/product.entity';
 import { VendorsLoader } from '../loaders/vendors.loader';
+import { CatalogFormService } from '../services/catalog-form.service';
 import { CatalogsService } from '../services/catalogs.service';
 import { ProductsService } from '../services/products.service';
+import { CatalogForm, UpdateCatalogResult } from '../types/catalog-form.type';
+import { CatalogHomeVisibility } from '../types/catalog-home-visibility.type';
 import { Catalog } from '../types/catalog.type';
 import { Product } from '../types/product.type';
+import { UpdateCatalogInput } from '../types/update-catalog.input';
 import { Vendor } from '../types/vendor.type';
 import DataLoader = require('dataloader');
 import { VendorEntity } from '../entities/vendor.entity';
@@ -40,6 +47,7 @@ import { VendorEntity } from '../entities/vendor.entity';
 export class CatalogsResolver {
   constructor(
     private readonly catalogsService: CatalogsService,
+    private readonly catalogFormService: CatalogFormService,
     private readonly multiDistribsService: MultiDistribsService,
     private readonly usersService: UsersService,
     private readonly productsService: ProductsService,
@@ -65,6 +73,46 @@ export class CatalogsResolver {
     }
     if (!catalog) throw new NotFoundException();
 
+    return catalog;
+  }
+
+  /** Explique aux gestionnaires pourquoi un catalogue est visible ou non à l'accueil */
+  @Query(() => CatalogHomeVisibility)
+  async catalogHomeVisibility(
+    @Args('catalogId', { type: () => Int }) catalogId: number,
+    @CurrentUser() currentUser: UserEntity,
+  ): Promise<CatalogHomeVisibility> {
+    const catalog = await this.getManagedCatalog(currentUser, catalogId);
+    return this.catalogsService.getHomeVisibility(catalog);
+  }
+
+  @Query(() => CatalogForm)
+  async catalogForm(
+    @Args('catalogId', { type: () => Int }) catalogId: number,
+    @CurrentUser() currentUser: UserEntity,
+  ): Promise<CatalogForm> {
+    const catalog = await this.getManagedCatalog(currentUser, catalogId);
+    return this.catalogFormService.getForm(catalog);
+  }
+
+  @Transactional()
+  @Mutation(() => UpdateCatalogResult)
+  async updateCatalog(
+    @Args('catalogId', { type: () => Int }) catalogId: number,
+    @Args({ name: 'input', type: () => UpdateCatalogInput }, new ValidationPipe({ transform: true, whitelist: true }))
+    input: UpdateCatalogInput,
+    @CurrentUser() currentUser: UserEntity,
+  ): Promise<UpdateCatalogResult> {
+    const catalog = await this.getManagedCatalog(currentUser, catalogId);
+    return this.catalogFormService.update(catalog, input);
+  }
+
+  private async getManagedCatalog(currentUser: UserEntity, catalogId: number): Promise<CatalogEntity> {
+    const catalog = await this.catalogsService.findOneById(catalogId);
+    if (!catalog) throw new NotFoundException();
+    if (!(await this.userGroupsService.canManageCatalog(currentUser, catalog))) {
+      throw new ForbiddenException('You do not have the authorization to manage this catalog');
+    }
     return catalog;
   }
 
