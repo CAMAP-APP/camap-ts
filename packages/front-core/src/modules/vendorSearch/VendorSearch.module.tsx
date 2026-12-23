@@ -5,6 +5,7 @@ import SearchIcon from '@mui/icons-material/Search';
 import { LoadingButton } from '@mui/lab';
 import { Alert, Box, Button, Grid, MenuItem, TextField, Typography } from '@mui/material';
 import { useCamapTranslation } from '@utils/hooks/use-camap-translation';
+import { isCompanyNumberOfWrongLength, normalizeSiret } from 'camap-common';
 import { Form, Formik } from 'formik';
 import React from 'react';
 import { getCreateVendorUrl, VENDOR_SEARCH_LIMIT } from './vendorSearch.utils';
@@ -31,14 +32,22 @@ const VendorSearch = ({ groupId }: VendorSearchProps) => {
     fetchPolicy: 'network-only',
   });
 
+  // recherche refusée : SIREN ou SIRET incomplet, ou trop long
+  const [rejectedSearch, setRejectedSearch] = React.useState<string | null>(null);
+
   const onSubmit = async ({ search, profession }: VendorSearchValues): Promise<void> => {
+    if (isCompanyNumberOfWrongLength(normalizeSiret(search))) {
+      setRejectedSearch(search);
+      return;
+    }
+    setRejectedSearch(null);
     await searchVendors({
       variables: { groupId, search: search.trim(), profession: profession === '' ? null : profession },
     });
   };
 
   const vendors = data?.searchVendors;
-  const showResults = called && !loading && !error && vendors !== undefined;
+  const showResults = called && !loading && !error && rejectedSearch === null && vendors !== undefined;
 
   return (
     <Box maxWidth={1000} mx="auto" mb={4}>
@@ -56,7 +65,12 @@ const VendorSearch = ({ groupId }: VendorSearchProps) => {
                   {...getFieldProps('search')}
                   id="vendor-search-text"
                   label={t('searchLabel')}
-                  helperText={t('searchHelper')}
+                  error={values.search === rejectedSearch}
+                  helperText={
+                    values.search === rejectedSearch
+                      ? t('wrongCompanyNumberLength', { digits: normalizeSiret(rejectedSearch).length })
+                      : t('searchHelper')
+                  }
                   autoFocus
                   fullWidth
                 />
