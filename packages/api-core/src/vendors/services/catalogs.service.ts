@@ -1,14 +1,19 @@
 import { forwardRef, Inject, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { addYears } from 'date-fns';
+import { zonedTimeToUtc } from 'date-fns-tz';
 import { DeepPartial, IsNull, LessThan, MoreThan, Repository } from 'typeorm';
 import { Transactional } from 'typeorm-transactional-cls-hooked';
+import { TZ_PARIS } from '../../common/constants';
 import { hasFlag, setFlag } from '../../common/haxeCompat';
 import { CsaSubscriptionEntity } from '../../groups/entities/csa-subscription.entity';
 import { CsaSubscriptionsService } from '../../groups/services/csa-subscriptions.service';
 import { DistributionEntity } from '../../shop/entities/distribution.entity';
+import { getCatalogHomeVisibility } from '../catalog-home-visibility';
+import { CatalogType } from '../catalog.interface';
 import { CatalogEntity } from '../entities/catalog.entity';
 import { VendorEntity } from '../entities/vendor.entity';
+import { CatalogHomeVisibility } from '../types/catalog-home-visibility.type';
 import { GroupEntity } from 'src/groups/entities/group.entity';
 
 enum CatalogFlags {
@@ -140,6 +145,23 @@ export class CatalogsService {
       hasFlag(CatalogFlags.UsersCanOrder, catalog.flags) &&
       now < endDate.getTime() &&
       now > startDate.getTime()
+    );
+  }
+
+  /** Présence du catalogue dans les commandes ouvertes de l'accueil du groupe */
+  async getHomeVisibility(catalog: CatalogEntity): Promise<CatalogHomeVisibility> {
+    const distributions = await catalog.distributions;
+    return getCatalogHomeVisibility(
+      {
+        usersCanOrder: hasFlag(CatalogFlags.UsersCanOrder, catalog.flags),
+        hasVariableOrders: catalog.type === CatalogType.TYPE_VARORDER,
+        // dates enregistrées à l'heure de Paris
+        startDate: zonedTimeToUtc(catalog.startDate, TZ_PARIS),
+        endDate: zonedTimeToUtc(catalog.endDate, TZ_PARIS),
+        // les dates de commande peuvent manquer en base
+        distributions: distributions.filter((d) => d.raw_orderStartDate && d.raw_orderEndDate),
+      },
+      new Date(),
     );
   }
 
