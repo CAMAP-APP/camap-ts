@@ -24,7 +24,7 @@ const FORM = gql`
       orderEndHoursBeforeDistrib
       firstDistributionDay
       members { id }
-      multiDistribs { id day isParticipating orderEndDate }
+      multiDistribs { id day isParticipating orderStartDate orderEndDate }
     }
   }
 `;
@@ -209,6 +209,35 @@ describe('Catalog form (e2e)', () => {
     expect(saved.orderStartDaysBeforeDistrib).toBe(30);
     expect(saved.absentDistribsMaxNb).toBe(2);
     expect(hasFlag(CatalogFlags.NotifyVendorOnOrderEnd, saved.flags)).toBe(false);
+  });
+
+  it('opens and saves a classic contract whose distributions have no opening date', async () => {
+    const { contact, catalog, future, firstDistribId } = await genData(CatalogType.TYPE_CONSTORDERS);
+    // camap-hx does not set this date for a classic contract: MySQL stores a zero date
+    await distributionsRepo.query("UPDATE Distribution SET orderStartDate = '0000-00-00 00:00:00' WHERE catalogId = ?", [
+      catalog.id,
+    ]);
+
+    const { query } = createApolloClient(testHelper, contact);
+    const { data, errors } = await query({ query: FORM, variables: { catalogId: catalog.id } });
+    expect(errors).toBeUndefined();
+    expect(data.catalogForm.multiDistribs).toMatchObject([
+      { isParticipating: true, orderStartDate: null },
+      { id: future.multiDistribId, orderStartDate: null, orderEndDate: future.orderEndDate.toISOString() },
+    ]);
+
+    const { result } = await update(contact, catalog.id, {
+      ...baseInput(contact.id, firstDistribId),
+      orderEndHoursBeforeDistrib: 60,
+    });
+    expect(result.notices).toEqual(['DISTRIBUTIONS_ORDER_END_UPDATED']);
+    const saved = await distributionsRepo.findOne(future.id);
+    expect(saved.date.getTime() - saved.orderEndDate.getTime()).toBe(60 * 60 * 60 * 1000);
+    const [{ orderStart }] = await distributionsRepo.query(
+      'SELECT CAST(orderStartDate AS CHAR) AS orderStart FROM Distribution WHERE id = ?',
+      [future.id],
+    );
+    expect(orderStart).toBe('0000-00-00 00:00:00');
   });
 
   it('transfers the rights to the new contact', async () => {

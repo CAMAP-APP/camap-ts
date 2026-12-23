@@ -246,8 +246,9 @@ export class CatalogFormService {
         day: toDay(md.raw_distribStartDate),
         date: md.distribStartDate,
         isParticipating: !!distribution,
-        orderStartDate: orders.raw_orderStartDate ? orders.orderStartDate : null,
-        orderEndDate: orders.raw_orderEndDate ? orders.orderEndDate : null,
+        // camap-hx ne renseigne pas l'ouverture d'un contrat classique : MySQL enregistre « 0000-00-00 », lue comme une date invalide
+        orderStartDate: isValid(orders.raw_orderStartDate) ? orders.orderStartDate : null,
+        orderEndDate: isValid(orders.raw_orderEndDate) ? orders.orderEndDate : null,
       };
     });
   }
