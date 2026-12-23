@@ -377,6 +377,30 @@ type MembershipOperationTypeData {
   year: Int!
 }
 
+type VendorSearchResult {
+  id: Int!
+  name: String!
+  city: String!
+  zipCode: String!
+  image: String
+  disabled: VendorDisabledReason
+}
+
+type VendorDuplicate {
+  field: VendorDuplicateField!
+  vendor: VendorSearchResult!
+}
+
+enum VendorDuplicateField {
+  EMAIL
+  COMPANY_NUMBER
+}
+
+type CreateVendorResult {
+  vendorId: Int
+  duplicate: VendorDuplicate
+}
+
 type ExportedProduct {
   name: String!
   price: Float!
@@ -596,6 +620,7 @@ type Query {
   getDefaultVendorByUserId(userId: Int!): Vendor!
   hasVendorsByUserId(userId: Int!): Boolean!
   getVendorsFromCompanyNumber(companyNumber: String!): [Vendor!]!
+  searchVendors(groupId: Int!, search: String, profession: Int): [VendorSearchResult!]!
   getVendorProfessions: [VendorProfession!]!
   catalog(id: Int!): Catalog!
   getOrderableCatalogsFromMultiDistrib(multiDistribId: Int!): [Catalog!]!
@@ -635,6 +660,7 @@ type Mutation {
   deleteDocument(id: Int!): Int!
   claimVendor(vendorId: Int!): Int!
   consolidateVendors(vendorId: Int!): Boolean!
+  createVendor(groupId: Int!, input: CreateVendorInput!): CreateVendorResult!
   updateVendor(vendorId: Int!, name: String!, email: String!, city: String!, zipCode: String!, companyNumber: String!, address1: String, address2: String, phone: String, showPhone: Boolean! = true, showEmail: Boolean! = true, linkText: String, desc: String, linkUrl: String, country: String, longDesc: String, profession: Int, production2: Int, production3: Int, peopleName: String, lat: Float, lng: Float): Vendor!
   setVendorImage(vendorId: Int!, base64EncodedImage: String!, mimeType: String!, fileName: String!, maxWidth: Int!): Vendor!
   createVendorImage(vendorId: Int!, base64EncodedImage: String!, mimeType: String!, fileName: String!, maxWidth: Int!): VendorImage!
@@ -698,6 +724,29 @@ input UpdateUserNotificationsInput {
   hasEmailNotif4h: Boolean
   hasEmailNotif24h: Boolean
   hasEmailNotifOuverture: Boolean
+}
+
+input CreateVendorInput {
+  name: String!
+  peopleName: String
+  email: String!
+  showEmail: Boolean!
+  phone: String
+  showPhone: Boolean!
+  address1: String
+  address2: String
+  zipCode: String!
+  city: String!
+  country: String!
+  companyNumber: String!
+  profession: Int!
+  production2: Int
+  production3: Int
+  desc: String
+  linkText: String
+  linkUrl: String
+  lat: Float!
+  lng: Float!
 }
 
 input ProductImportInput {

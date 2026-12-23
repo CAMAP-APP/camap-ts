@@ -3,6 +3,7 @@ import {
   FeatureCollection,
   GeoJsonProperties,
   Geometry,
+  Point,
 } from 'geojson';
 import { getMapboxKey } from '../lib/runtimeCfg';
 
@@ -68,6 +69,30 @@ export const reverse = async (
 };
 
 /**
+ * Localise une adresse postale complète, dans n'importe quel pays.
+ * Renvoie null si aucune adresse ne correspond.
+ */
+export const geocodeAddress = async (
+  accessToken: string,
+  address: string,
+): Promise<{ lat: number; lng: number } | null> => {
+  const params = new URLSearchParams({
+    access_token: accessToken,
+    autocomplete: 'false',
+    limit: '1',
+  });
+
+  const res = await fetch(
+    `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(address)}.json?${params}`,
+  );
+  if (!res.ok) throw new Error(`Mapbox geocoding failed (HTTP ${res.status})`);
+  const { features } = (await res.json()) as MapBoxFeatureCollection<Point>;
+  if (features.length === 0) return null;
+  const [lng, lat] = features[0].geometry.coordinates;
+  return { lat, lng };
+};
+
+/**
  * Fabrique un client Mapbox.
  * - Si token explicite fourni, on l'utilise.
  * - Sinon, on lit MAPBOX_KEY dans la config runtime (__APP_CONFIG__ via getMapboxKey()).
@@ -83,6 +108,7 @@ const mapboxApi = (token?: string) => {
   return {
     places: (request: string) => places(accessToken, request),
     reverse: (lng: number, lat: number) => reverse(accessToken, lng, lat),
+    geocodeAddress: (address: string) => geocodeAddress(accessToken, address),
   };
 };
 

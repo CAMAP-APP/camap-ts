@@ -1,0 +1,21 @@
+{
+  "title": "Saisir un nouveau producteur",
+  "shortDescription": "Présentation courte",
+  "gdprCommitment": "En enregistrant ce compte, vous vous engagez à informer le producteur que ses données (nom, prénom, email, téléphone, SIRET, description de son activité et données commerciales) sont enregistrées dans CAMAP et gérées par votre AMAP.",
+  "gdprRights": "Le producteur dispose d'un droit d'accès, de rectification, d'effacement, de limitation, de portabilité et d'opposition sur ses données (art. 15 à 21 RGPD). Il peut les exercer en vous contactant ou à l'adresse support@amap44.org.",
+  "gdprPublicPage": "Sa page de présentation (photos, textes, catalogue) est visible publiquement.",
+  "gdprLink": "En savoir plus : Notice d'information RGPD",
+  "gdprConsent": "J'ai informé le producteur de ses droits",
+  "gdprConsentRequired": "Vous devez informer le producteur de ses droits",
+  "submit": "Enregistrer le producteur",
+  "backToSearch": "Retour à la recherche",
+  "duplicateTitle": "Ce producteur existe déjà",
+  "duplicate_EMAIL": "Une fiche utilise déjà cet email :",
+  "duplicate_COMPANY_NUMBER": "Une fiche utilise déjà ce numéro SIRET :",
+  "duplicateDisabled": "Cette fiche est désactivée ({{reason}}). Contactez le support pour la réactiver.",
+  "useExistingVendor": "Créer un catalogue avec ce producteur",
+  "viewVendor": "Voir la fiche",
+  "invalidForm": "Certains champs sont incomplets ou incorrects : vérifiez les champs signalés en rouge.",
+  "addressNotFound": "Adresse introuvable : vérifiez l'adresse, le code postal et la ville.",
+  "geocodingFailed": "La localisation de l'adresse a échoué. Réessayez dans quelques instants."
+}

@@ -1,0 +1,15 @@
+mutation CreateVendor($groupId: Int!, $input: CreateVendorInput!) {
+  createVendor(groupId: $groupId, input: $input) {
+    vendorId
+    duplicate {
+      field
+      vendor {
+        id
+        name
+        city
+        zipCode
+        disabled
+      }
+    }
+  }
+}
