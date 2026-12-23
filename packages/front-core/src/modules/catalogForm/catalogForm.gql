@@ -1,0 +1,64 @@
+fragment CatalogFormFields on CatalogForm {
+  id
+  name
+  type
+  vendorName
+  vendorCity
+  contactId
+  startDate
+  endDate
+  firstDistribId
+  description
+  usersCanOrder
+  stockManagement
+  displayPricesOnGroupPage
+  notifyVendorOnOrderEnd
+  notifyContactOnOrderEnd
+  contractPdfEnabled
+  orderStartDaysBeforeDistrib
+  orderEndHoursBeforeDistrib
+  distribMinOrdersTotal
+  catalogMinOrdersTotal
+  firstDistributionDay
+  lastDistributionDay
+  members {
+    id
+    firstName
+    lastName
+    firstName2
+    lastName2
+  }
+  multiDistribs {
+    id
+    day
+    date
+    isParticipating
+    orderStartDate
+    orderEndDate
+  }
+}
+
+query CatalogForm($catalogId: Int!) {
+  catalogForm(catalogId: $catalogId) {
+    ...CatalogFormFields
+  }
+}
+
+mutation UpdateCatalog($catalogId: Int!, $input: UpdateCatalogInput!) {
+  updateCatalog(catalogId: $catalogId, input: $input) {
+    notices
+    catalog {
+      ...CatalogFormFields
+    }
+  }
+}
+
+query NewCatalogForm($groupId: Int!, $vendorId: Int!, $type: CatalogType!) {
+  newCatalogForm(groupId: $groupId, vendorId: $vendorId, type: $type) {
+    ...CatalogFormFields
+  }
+}
+
+mutation CreateCatalog($groupId: Int!, $input: CreateCatalogInput!) {
+  createCatalog(groupId: $groupId, input: $input)
+}

@@ -48,8 +48,23 @@ const modules: Record<string, {
     module: React.lazy(() => import('./modules/batchOrder/BatchOrder.module')),
     wrapper: ApolloWrapper
   },
+  catalogCreate: {
+    module: React.lazy(() => import('./modules/catalogForm/CatalogCreate.module')),
+    wrapper: ApolloWrapper
+  },
+  catalogTypeChoice: {
+    module: React.lazy(() => import('./modules/catalogForm/CatalogTypeChoice.module')),
+  },
+  catalogForm: {
+    module: React.lazy(() => import('./modules/catalogForm/CatalogForm.module')),
+    wrapper: ApolloWrapper
+  },
   catalogProductsCsv: {
     module: React.lazy(() => import('./modules/catalogProductsCsv/CatalogProductsCsv.module')),
+    wrapper: ApolloWrapper
+  },
+  catalogVisibility: {
+    module: React.lazy(() => import('./modules/catalogVisibility/CatalogVisibility.module')),
     wrapper: ApolloWrapper
   },
   classicContractAttendance: {

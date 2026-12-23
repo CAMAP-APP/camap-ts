@@ -1,0 +1,9 @@
+query CatalogHomeVisibility($catalogId: Int!) {
+  catalogHomeVisibility(catalogId: $catalogId) {
+    visible
+    hiddenReasons
+    startDate
+    endDate
+    nextOrdersOpening
+  }
+}
