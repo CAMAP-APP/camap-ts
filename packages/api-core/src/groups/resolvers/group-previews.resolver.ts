@@ -55,11 +55,6 @@ export class GroupPreviewsResolver {
     return this.groupsService.find();
   }
 
-  @Query(() => [GroupPreview], { name: 'groupPreviews2' })
-  async getAll2() {
-    return this.groupsService.find();
-  }
-
   /*
    * Request by zone : http://localhost/api/group/map?minLat=42.8115217450979&maxLat=51.04139389812637=&minLng=-18.369140624999996&maxLng=23.13720703125
    * Request by location : http://localhost/api/group/map?lat=48.85&lng=2.32

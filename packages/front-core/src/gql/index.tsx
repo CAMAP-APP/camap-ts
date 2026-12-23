@@ -332,7 +332,6 @@ export type File = {
 
 export type Group = {
   __typename?: 'Group';
-  allowedPaymentsType?: Maybe<Array<PaymentTypeId>>;
   betaFlags: Scalars['Int'];
   currencyCode: Scalars['String'];
   disabled?: Maybe<GroupDisabledReason>;
@@ -341,7 +340,6 @@ export type Group = {
   hasAddressRequired: Scalars['Boolean'];
   hasMembership: Scalars['Boolean'];
   hasPhoneRequired: Scalars['Boolean'];
-  iban?: Maybe<Scalars['String']>;
   id: Scalars['Int'];
   image?: Maybe<Scalars['String']>;
   membershipFee?: Maybe<Scalars['Float']>;
@@ -361,7 +359,6 @@ export enum GroupDisabledReason {
 
 export type GroupPreview = {
   __typename?: 'GroupPreview';
-  allowedPaymentsType?: Maybe<Array<PaymentTypeId>>;
   betaFlags: Scalars['Int'];
   currencyCode: Scalars['String'];
   disabled?: Maybe<GroupDisabledReason>;
@@ -369,7 +366,6 @@ export type GroupPreview = {
   flags: Scalars['Int'];
   hasAddressRequired: Scalars['Boolean'];
   hasPhoneRequired: Scalars['Boolean'];
-  iban?: Maybe<Scalars['String']>;
   id: Scalars['Int'];
   name: Scalars['String'];
 };
@@ -954,7 +950,6 @@ export type Query = {
   groupPreviewCatalogs: GroupPreviewCatalogs;
   groupPreviewMembers: GroupPreviewMembers;
   groupPreviews: Array<GroupPreview>;
-  groupPreviews2: Array<GroupPreview>;
   hasVendorsByUserId: Scalars['Boolean'];
   isEmailRegistered: Scalars['Boolean'];
   isGroupAdmin: Scalars['Boolean'];

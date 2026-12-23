@@ -135,23 +135,6 @@ export class ProductsResolver {
     return this.productsService.getImage(parent);
   }
 
-  /**
-   * Get price including margins
-   */
-  @ResolveField(() => Float)
-  async price(
-    @Parent() parent: ProductEntity,
-    @Loader(CatalogsLoader)
-    catalogsLoader: DataLoader<CatalogEntity['id'], CatalogEntity>,
-  ): Promise<number> {
-    const catalog = await catalogsLoader.load(parent.catalogId);
-    const catalogFees = await this.catalogsService.computeFees(
-      catalog,
-      parent.price,
-    );
-    return parent.price + catalogFees;
-  }
-
   @ResolveField(() => String)
   async currency(@Parent() parent: ProductEntity): Promise<string> {
     return (await (await this.catalogsService.findOneById(parent.catalogId)).group).currencyCode;

@@ -21,9 +21,6 @@ export class Group extends GroupPreview {
   @Field(() => Float, { nullable: true })
   membershipFee: number;
 
-  @Field(() => [PaymentTypeId], { nullable: true })
-  allowedPaymentsType?: PaymentTypeId[];
-
   @Field()
   currencyCode: String;
 

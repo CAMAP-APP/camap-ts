@@ -19,7 +19,6 @@ import { GroupEntity } from 'src/groups/entities/group.entity';
 enum CatalogFlags {
   UsersCanOrder = 0, // Adhérents peuvent saisir eux meme la commande en ligne
   StockManagement = 1, // Gestion des commandes
-  PercentageOnOrders = 2, // Calcul d'une commission supplémentaire
 }
 
 @Injectable()
@@ -165,15 +164,6 @@ export class CatalogsService {
     );
   }
 
-  hasPercentageOnOrders(
-    catalog: Pick<CatalogEntity, 'flags' | 'percentageValue'>,
-  ): boolean {
-    return (
-      hasFlag(CatalogFlags.PercentageOnOrders, catalog.flags) &&
-      !!catalog.percentageValue
-    );
-  }
-
   hasStockManagement(catalog: Pick<CatalogEntity, 'flags'>): boolean {
     return hasFlag(CatalogFlags.StockManagement, catalog.flags);
   }
@@ -182,23 +172,6 @@ export class CatalogsService {
     return this.catalogsRepo.update(catalog.id, {
       flags: setFlag(CatalogFlags.StockManagement, catalog.flags),
     });
-  }
-
-  /**
-   * Computes a 'percentage' fee or a 'margin' fee
-   * depending on the group settings
-   */
-  async computeFees(catalog: CatalogEntity, basePrice: number) {
-    if (!this.hasPercentageOnOrders(catalog)) return 0.0;
-
-    /* const group = await this.groupsService.findOne(catalog.groupId);
-    if (this.groupsService.hasComputeMargin(group)) {
-      // Commercial margin
-      return basePrice / ((100 - catalog.percentageValue) / 100) - basePrice;
-    } else { */
-    // Add a percentage
-    return (catalog.percentageValue / 100) * basePrice;
-    // }
   }
 
   /**
