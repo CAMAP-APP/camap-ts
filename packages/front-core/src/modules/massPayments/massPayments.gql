@@ -1,0 +1,24 @@
+query MassPaymentsForm($catalogId: Int!) {
+  massPaymentsForm(catalogId: $catalogId) {
+    catalogId
+    paymentTypes
+    subscriptions {
+      id
+      user {
+        firstName
+        lastName
+      }
+      user2 {
+        firstName
+        lastName
+      }
+      startDate
+      endDate
+      balance
+    }
+  }
+}
+
+mutation RecordMassPayments($catalogId: Int!, $input: MassPaymentsInput!) {
+  recordMassPayments(catalogId: $catalogId, input: $input)
+}

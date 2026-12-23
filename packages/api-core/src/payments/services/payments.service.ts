@@ -162,42 +162,39 @@ export class PaymentsService {
    */
   @Transactional()
   async updateUserBalance(userId: number, groupId: number) {
-    const result: { balance: number } = await this.operationRepo
-      .createQueryBuilder('operation')
-      .select('SUM(amount) as balance')
-      .addFrom(CsaSubscriptionEntity, 'sub')
-      .where(
-        'operation.userId = :userId AND operation.groupId = :groupId AND operation.subscriptionId = sub.id AND YEAR(sub.startDate) > 2022',
-        {
-          userId,
-          groupId,
-        },
-      )
-      .getRawOne();
-    const balance = Math.round(result.balance * 100) / 100;
+    const balance = await this.getUserBalance(userId, groupId);
     return this.userGroupsService.update(userId, groupId, { balance });
   }
 
   /**
    * Get User Balance
    */
-  async getUserBalance(userId: number, groupId: number) {
-    const result: { balance: number } = await this.operationRepo
-      .createQueryBuilder('operation')
-      .select('SUM(amount) as balance')
-      .addFrom(CsaSubscriptionEntity, 'sub')
-      .where(
-        'operation.userId = :userId AND operation.groupId = :groupId AND operation.subscriptionId = sub.id AND YEAR(sub.startDate) > 2022',
-        {
-          userId,
-          groupId,
-        },
-      )
-      .getRawOne();
-    const balance = Math.round(result.balance * 100) / 100;
-    return balance;
+  async getUserBalance(userId: number, groupId: number): Promise<number> {
+    const result = await this.createBalanceQuery(groupId)
+      .andWhere('operation.userId = :userId', { userId })
+      .getRawOne<{ balance: number | null }>();
+    return roundPrice(result.balance ?? 0);
   }
 
+  /**
+   * Up to date balances of a whole group, by user id. The members without any operation are left out.
+   */
+  async getGroupBalances(groupId: number): Promise<Map<number, number>> {
+    const rows = await this.createBalanceQuery(groupId)
+      .addSelect('operation.userId', 'userId')
+      .groupBy('operation.userId')
+      .getRawMany<{ userId: number; balance: number }>();
+    return new Map(rows.map(({ userId, balance }) => [userId, roundPrice(balance)]));
+  }
+
+  /** Only the operations linked to a subscription started from 2023 count (see also BalancesCheckService) */
+  private createBalanceQuery(groupId: number) {
+    return this.operationRepo
+      .createQueryBuilder('operation')
+      .select('SUM(operation.amount)', 'balance')
+      .innerJoin(CsaSubscriptionEntity, 'sub', 'operation.subscriptionId = sub.id')
+      .where('operation.groupId = :groupId AND YEAR(sub.startDate) > 2022', { groupId });
+  }
 
   /**
    * get payments linked to an order operation

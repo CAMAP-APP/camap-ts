@@ -79,3 +79,12 @@ POST https://<hôte de l'API>/default-orders/run?now=2026-12-20T10:05:00%2B01:00
 ```
 
 Seules les commandes par défaut sont appliquées ; pour envoyer les récapitulatifs, appeler ensuite le cron horaire de camap-hx (`/cron/hour`). La réponse résume le traitement (`DefaultOrdersRunSummary`).
+
+## Vérification des soldes
+
+`BalancesCheckCron.nightly()` (module `api-core/src/payments`) s'exécute chaque nuit à 3 h, uniquement sur l'instance qui a la variable `HX_TRIGGER_CRONS`. `BalancesCheckService.run()` corrige :
+
+1. les opérations « Total Commandes » qui ne correspondent plus aux commandes, pour les catalogues **en cours** uniquement : les montants dus des catalogues terminés ne sont pas modifiés. Un écart d'un centime, dû aux arrondis, est ignoré ;
+2. les soldes (`UserGroup.balance`) qui ne correspondent plus aux opérations, pour tous les groupes.
+
+Chaque correction est journalisée (`Fixed ...`), ainsi qu'un résumé (`Balances check: {"totals":0,"balances":0,"errors":0}`). C'est un filet de sécurité tant que camap-hx écrit des commandes et des opérations : des corrections répétées signalent un oubli de mise à jour dans le code.

@@ -1,0 +1,8 @@
+query MemberBalances($groupId: Int!) {
+  memberBalances(groupId: $groupId) {
+    userId
+    firstName
+    lastName
+    balance
+  }
+}

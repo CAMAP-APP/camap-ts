@@ -112,6 +112,14 @@ const modules: Record<string, {
     module: React.lazy(() => import('./modules/loginRegistration/LoginRegistration.module')),
     wrapper: ApolloWrapper
   },
+  massPayments: {
+    module: React.lazy(() => import('./modules/massPayments/MassPayments.module')),
+    wrapper: ApolloWrapper
+  },
+  memberBalances: {
+    module: React.lazy(() => import('./modules/memberBalances/MemberBalances.module')),
+    wrapper: ApolloWrapper
+  },
   members: {
     module: React.lazy(() => import('./modules/members/Members.module')),
     wrapper: ApolloWrapper

@@ -15,6 +15,7 @@ export type Scalars = {
   Boolean: boolean;
   Int: number;
   Float: number;
+  /** A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format. */
   DateTime: any;
 };
 
@@ -442,6 +443,48 @@ export type MailUserInput = {
   lastName?: InputMaybe<Scalars['String']>;
 };
 
+export type MassPaymentInput = {
+  amount: Scalars['Float'];
+  label: Scalars['String'];
+  subscriptionId: Scalars['Int'];
+  type: PaymentTypeId;
+};
+
+export type MassPaymentsForm = {
+  __typename?: 'MassPaymentsForm';
+  catalogId: Scalars['Int'];
+  paymentTypes: Array<PaymentTypeId>;
+  subscriptions: Array<MassPaymentsSubscription>;
+};
+
+export type MassPaymentsInput = {
+  payments: Array<MassPaymentInput>;
+};
+
+export type MassPaymentsMember = {
+  __typename?: 'MassPaymentsMember';
+  firstName: Scalars['String'];
+  lastName: Scalars['String'];
+};
+
+export type MassPaymentsSubscription = {
+  __typename?: 'MassPaymentsSubscription';
+  balance: Scalars['Float'];
+  endDate: Scalars['String'];
+  id: Scalars['Int'];
+  startDate: Scalars['String'];
+  user: MassPaymentsMember;
+  user2?: Maybe<MassPaymentsMember>;
+};
+
+export type MemberBalance = {
+  __typename?: 'MemberBalance';
+  balance: Scalars['Float'];
+  firstName: Scalars['String'];
+  lastName: Scalars['String'];
+  userId: Scalars['Int'];
+};
+
 export type Membership = {
   __typename?: 'Membership';
   amount: Scalars['Float'];
@@ -545,6 +588,7 @@ export type Mutation = {
   quitGroupByControlKey: UserGroup;
   /** @deprecated Failed logins are counted by the server */
   recordBadLogin: Scalars['Int'];
+  recordMassPayments: Scalars['Int'];
   register: User;
   removeUsersFromGroup: RemoveUsersFromGroupResponse;
   sendInvitesToNewMembers: SendInvitesToNewMembersResponse;
@@ -690,6 +734,12 @@ export type MutationQuitGroupByControlKeyArgs = {
   controlKey: Scalars['String'];
   groupId: Scalars['Int'];
   userId: Scalars['Int'];
+};
+
+
+export type MutationRecordMassPaymentsArgs = {
+  catalogId: Scalars['Int'];
+  input: MassPaymentsInput;
 };
 
 
@@ -953,7 +1003,9 @@ export type Query = {
   hasVendorsByUserId: Scalars['Boolean'];
   isEmailRegistered: Scalars['Boolean'];
   isGroupAdmin: Scalars['Boolean'];
+  massPaymentsForm: MassPaymentsForm;
   me: User;
+  memberBalances: Array<MemberBalance>;
   message: Message;
   multiDistribs: Array<MultiDistrib>;
   multiDistribution: MultiDistrib;
@@ -1179,6 +1231,16 @@ export type QueryIsEmailRegisteredArgs = {
 
 
 export type QueryIsGroupAdminArgs = {
+  groupId: Scalars['Int'];
+};
+
+
+export type QueryMassPaymentsFormArgs = {
+  catalogId: Scalars['Int'];
+};
+
+
+export type QueryMemberBalancesArgs = {
   groupId: Scalars['Int'];
 };
 
@@ -1848,6 +1910,28 @@ export type IsEmailRegisteredQueryVariables = Exact<{
 
 
 export type IsEmailRegisteredQuery = { __typename?: 'Query', isEmailRegistered: boolean };
+
+export type MassPaymentsFormQueryVariables = Exact<{
+  catalogId: Scalars['Int'];
+}>;
+
+
+export type MassPaymentsFormQuery = { __typename?: 'Query', massPaymentsForm: { __typename?: 'MassPaymentsForm', catalogId: number, paymentTypes: Array<PaymentTypeId>, subscriptions: Array<{ __typename?: 'MassPaymentsSubscription', id: number, startDate: string, endDate: string, balance: number, user: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string }, user2?: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string } | null }> } };
+
+export type RecordMassPaymentsMutationVariables = Exact<{
+  catalogId: Scalars['Int'];
+  input: MassPaymentsInput;
+}>;
+
+
+export type RecordMassPaymentsMutation = { __typename?: 'Mutation', recordMassPayments: number };
+
+export type MemberBalancesQueryVariables = Exact<{
+  groupId: Scalars['Int'];
+}>;
+
+
+export type MemberBalancesQuery = { __typename?: 'Query', memberBalances: Array<{ __typename?: 'MemberBalance', userId: number, firstName: string, lastName: string, balance: number }> };
 
 export type InitMembersQueryVariables = Exact<{
   groupId: Scalars['Int'];
@@ -3980,6 +4064,126 @@ export function useIsEmailRegisteredLazyQuery(baseOptions?: ApolloReactHooks.Laz
 export type IsEmailRegisteredQueryHookResult = ReturnType<typeof useIsEmailRegisteredQuery>;
 export type IsEmailRegisteredLazyQueryHookResult = ReturnType<typeof useIsEmailRegisteredLazyQuery>;
 export type IsEmailRegisteredQueryResult = Apollo.QueryResult<IsEmailRegisteredQuery, IsEmailRegisteredQueryVariables>;
+export const MassPaymentsFormDocument = gql`
+    query MassPaymentsForm($catalogId: Int!) {
+  massPaymentsForm(catalogId: $catalogId) {
+    catalogId
+    paymentTypes
+    subscriptions {
+      id
+      user {
+        firstName
+        lastName
+      }
+      user2 {
+        firstName
+        lastName
+      }
+      startDate
+      endDate
+      balance
+    }
+  }
+}
+    `;
+
+/**
+ * __useMassPaymentsFormQuery__
+ *
+ * To run a query within a React component, call `useMassPaymentsFormQuery` and pass it any options that fit your needs.
+ * When your component renders, `useMassPaymentsFormQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useMassPaymentsFormQuery({
+ *   variables: {
+ *      catalogId: // value for 'catalogId'
+ *   },
+ * });
+ */
+export function useMassPaymentsFormQuery(baseOptions: ApolloReactHooks.QueryHookOptions<MassPaymentsFormQuery, MassPaymentsFormQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<MassPaymentsFormQuery, MassPaymentsFormQueryVariables>(MassPaymentsFormDocument, options);
+      }
+export function useMassPaymentsFormLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<MassPaymentsFormQuery, MassPaymentsFormQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<MassPaymentsFormQuery, MassPaymentsFormQueryVariables>(MassPaymentsFormDocument, options);
+        }
+export type MassPaymentsFormQueryHookResult = ReturnType<typeof useMassPaymentsFormQuery>;
+export type MassPaymentsFormLazyQueryHookResult = ReturnType<typeof useMassPaymentsFormLazyQuery>;
+export type MassPaymentsFormQueryResult = Apollo.QueryResult<MassPaymentsFormQuery, MassPaymentsFormQueryVariables>;
+export const RecordMassPaymentsDocument = gql`
+    mutation RecordMassPayments($catalogId: Int!, $input: MassPaymentsInput!) {
+  recordMassPayments(catalogId: $catalogId, input: $input)
+}
+    `;
+export type RecordMassPaymentsMutationFn = Apollo.MutationFunction<RecordMassPaymentsMutation, RecordMassPaymentsMutationVariables>;
+
+/**
+ * __useRecordMassPaymentsMutation__
+ *
+ * To run a mutation, you first call `useRecordMassPaymentsMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useRecordMassPaymentsMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [recordMassPaymentsMutation, { data, loading, error }] = useRecordMassPaymentsMutation({
+ *   variables: {
+ *      catalogId: // value for 'catalogId'
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useRecordMassPaymentsMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<RecordMassPaymentsMutation, RecordMassPaymentsMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<RecordMassPaymentsMutation, RecordMassPaymentsMutationVariables>(RecordMassPaymentsDocument, options);
+      }
+export type RecordMassPaymentsMutationHookResult = ReturnType<typeof useRecordMassPaymentsMutation>;
+export type RecordMassPaymentsMutationResult = Apollo.MutationResult<RecordMassPaymentsMutation>;
+export type RecordMassPaymentsMutationOptions = Apollo.BaseMutationOptions<RecordMassPaymentsMutation, RecordMassPaymentsMutationVariables>;
+export const MemberBalancesDocument = gql`
+    query MemberBalances($groupId: Int!) {
+  memberBalances(groupId: $groupId) {
+    userId
+    firstName
+    lastName
+    balance
+  }
+}
+    `;
+
+/**
+ * __useMemberBalancesQuery__
+ *
+ * To run a query within a React component, call `useMemberBalancesQuery` and pass it any options that fit your needs.
+ * When your component renders, `useMemberBalancesQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useMemberBalancesQuery({
+ *   variables: {
+ *      groupId: // value for 'groupId'
+ *   },
+ * });
+ */
+export function useMemberBalancesQuery(baseOptions: ApolloReactHooks.QueryHookOptions<MemberBalancesQuery, MemberBalancesQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<MemberBalancesQuery, MemberBalancesQueryVariables>(MemberBalancesDocument, options);
+      }
+export function useMemberBalancesLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<MemberBalancesQuery, MemberBalancesQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<MemberBalancesQuery, MemberBalancesQueryVariables>(MemberBalancesDocument, options);
+        }
+export type MemberBalancesQueryHookResult = ReturnType<typeof useMemberBalancesQuery>;
+export type MemberBalancesLazyQueryHookResult = ReturnType<typeof useMemberBalancesLazyQuery>;
+export type MemberBalancesQueryResult = Apollo.QueryResult<MemberBalancesQuery, MemberBalancesQueryVariables>;
 export const InitMembersDocument = gql`
     query initMembers($groupId: Int!) {
   me {

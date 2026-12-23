@@ -40,6 +40,14 @@ La relation `Relation` référence une autre opération. Elle est utilisée pour
 
 Le champs `data` permet de stocker des informations additionnelles en JSON en fonction du type de l'opération. Il sert par exemple à préciser quel moyen de paiement a été utilisé pour un paiement. Dans de futurs développements, il pourra servir à stocker une référence de paiement en ligne, de paiement TPE, de [mandat RUM](https://www.hellobank.fr/lexique/reference-unique-de-mandat-rum/) ou de virement.
 
+## Solde enregistré et solde calculé
+
+Le solde d'un membre est enregistré dans `UserGroup.balance`. Il ne compte que les opérations **rattachées à une souscription** (`Operation.subscriptionId`) commencée à partir de 2023. Il doit donc être recalculé (`PaymentsService.updateUserBalance()`) **après** toute création, modification, suppression ou réattribution d'opération, une fois l'opération rattachée à sa souscription. De même, toute modification de commandes doit être suivie de `createOrUpdateTotalOperation()`, qui met à jour l'opération « Total Commandes » puis le solde.
+
+La page des soldes des membres (NeoModule `memberBalances`) n'utilise pas la valeur enregistrée : elle recalcule les soldes de tout le groupe en une requête (`PaymentsService.getGroupBalances()`).
+
+Un cron corrige chaque nuit les écarts restants : voir [Vérification des soldes](crons.md#vérification-des-soldes).
+
 ## Code
 
 L'entité `Operation` est représentée par [Operation.hx](https://github.com/CAMAP-APP/camap-hx/blob/master/src/db/Operation.hx) en Haxe et par [operation.entity.ts](https://github.com/CAMAP-APP/camap-ts/blob/master/packages/api-core/src/payments/entities/operation.entity.ts) en TS.
