@@ -1,5 +1,8 @@
-import { CatalogFormFieldsFragment, UpdateCatalogInput } from '@gql';
+import { CatalogFormFieldsFragment, CatalogType, UpdateCatalogInput } from '@gql';
 import { format, isValid, parseISO, startOfDay } from 'date-fns';
+
+export const DOC_CLASSIC = 'https://wiki.amap44.org/fr/app/admin-contrat-classique';
+export const DOC_VARIABLE = 'https://wiki.amap44.org/fr/app/admin-contrat-variable';
 
 const HOURS_PER_DAY = 24;
 const DAY_FORMAT = 'yyyy-MM-dd';
@@ -27,6 +30,12 @@ export const formatDay = (date: Date): string => format(date, DAY_FORMAT);
 export const isFutureDay = (date: Date | null, now = new Date()): date is Date =>
   date !== null && isValid(date) && startOfDay(date) > startOfDay(now);
 
+export const getCatalogUrl = (catalogId: number): string => `/contractAdmin/view/${catalogId}`;
+
+/** Type de contrat des URL de camap-hx */
+export const parseCatalogType = (type: number): CatalogType =>
+  type === 0 ? CatalogType.TYPE_CONSTORDERS : CatalogType.TYPE_VARORDER;
+
 export interface CatalogFormValues {
   name: string;
   contactId: number | null;
@@ -45,14 +54,32 @@ export interface CatalogFormValues {
   orderEndHoursBeforeDistrib: number | null;
   distribMinOrdersTotal: number | '';
   catalogMinOrdersTotal: number | '';
+  /** À la création seulement */
+  distributorNum: number | '';
 }
+
+type MultiDistrib = CatalogFormFieldsFragment['multiDistribs'][number];
+
+/** Distributions du groupe entre les dates du catalogue */
+export const getSelectableDistribs = (
+  multiDistribs: MultiDistrib[],
+  startDate: Date | null,
+  endDate: Date | null,
+): MultiDistrib[] =>
+  multiDistribs.filter(
+    ({ day }) => (!startDate || day >= formatDay(startDate)) && (!endDate || day <= formatDay(endDate)),
+  );
+
+/** À défaut de choix enregistré, propose la première distribution où le producteur est inscrit. */
+const getInitialFirstDistribId = ({ firstDistribId, multiDistribs }: CatalogFormFieldsFragment): number | null =>
+  firstDistribId ?? multiDistribs.find(({ isParticipating }) => isParticipating)?.id ?? null;
 
 export const toFormValues = (catalog: CatalogFormFieldsFragment): CatalogFormValues => ({
   name: catalog.name,
   contactId: catalog.contactId ?? null,
   startDate: parseISO(catalog.startDate),
   endDate: parseISO(catalog.endDate),
-  firstDistribId: catalog.firstDistribId ?? null,
+  firstDistribId: getInitialFirstDistribId(catalog),
   description: catalog.description ?? '',
   usersCanOrder: catalog.usersCanOrder,
   stockManagement: catalog.stockManagement,
@@ -64,12 +91,13 @@ export const toFormValues = (catalog: CatalogFormFieldsFragment): CatalogFormVal
   orderEndHoursBeforeDistrib: catalog.orderEndHoursBeforeDistrib ?? null,
   distribMinOrdersTotal: catalog.distribMinOrdersTotal,
   catalogMinOrdersTotal: catalog.catalogMinOrdersTotal,
+  distributorNum: 0,
 });
 
 const emptyToNull = (value: number | ''): number | null => (value === '' ? null : value);
 
 /** null tant que les champs obligatoires, contrôlés par le formulaire, manquent */
-export const toUpdateInput = (values: CatalogFormValues): UpdateCatalogInput | null => {
+export const toCatalogInput = ({ distributorNum, ...values }: CatalogFormValues): UpdateCatalogInput | null => {
   const { contactId, startDate, endDate } = values;
   if (contactId === null || startDate === null || endDate === null) return null;
   return {

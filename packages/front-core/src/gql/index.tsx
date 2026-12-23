@@ -70,7 +70,7 @@ export type CatalogForm = {
   endDate: Scalars['String'];
   firstDistribId?: Maybe<Scalars['Int']>;
   firstDistributionDay?: Maybe<Scalars['String']>;
-  id: Scalars['Int'];
+  id?: Maybe<Scalars['Int']>;
   lastDistributionDay?: Maybe<Scalars['String']>;
   members: Array<CatalogFormMember>;
   multiDistribs: Array<CatalogFormMultiDistrib>;
@@ -98,8 +98,12 @@ export type CatalogFormMember = {
 
 export type CatalogFormMultiDistrib = {
   __typename?: 'CatalogFormMultiDistrib';
+  date: Scalars['DateTime'];
   day: Scalars['String'];
   id: Scalars['Int'];
+  isParticipating: Scalars['Boolean'];
+  orderEndDate?: Maybe<Scalars['DateTime']>;
+  orderStartDate?: Maybe<Scalars['DateTime']>;
 };
 
 export enum CatalogHiddenReason {
@@ -124,6 +128,28 @@ export enum CatalogType {
   TYPE_CONSTORDERS = 'TYPE_CONSTORDERS',
   TYPE_VARORDER = 'TYPE_VARORDER'
 }
+
+export type CreateCatalogInput = {
+  catalogMinOrdersTotal?: InputMaybe<Scalars['Float']>;
+  contactId: Scalars['Int'];
+  contractPdfEnabled: Scalars['Boolean'];
+  description?: InputMaybe<Scalars['String']>;
+  displayPricesOnGroupPage: Scalars['Boolean'];
+  distribMinOrdersTotal?: InputMaybe<Scalars['Float']>;
+  distributorNum: Scalars['Int'];
+  endDate: Scalars['String'];
+  firstDistribId?: InputMaybe<Scalars['Int']>;
+  name: Scalars['String'];
+  notifyContactOnOrderEnd: Scalars['Boolean'];
+  notifyVendorOnOrderEnd: Scalars['Boolean'];
+  orderEndHoursBeforeDistrib?: InputMaybe<Scalars['Int']>;
+  orderStartDaysBeforeDistrib?: InputMaybe<Scalars['Int']>;
+  startDate: Scalars['String'];
+  stockManagement: Scalars['Boolean'];
+  type: CatalogType;
+  usersCanOrder: Scalars['Boolean'];
+  vendorId: Scalars['Int'];
+};
 
 export type CreateMembershipInput = {
   date: Scalars['DateTime'];
@@ -502,6 +528,7 @@ export type Mutation = {
   cancelRequest: WaitingList;
   claimVendor: Scalars['Int'];
   consolidateVendors: Scalars['Boolean'];
+  createCatalog: Scalars['Int'];
   createDocument: EntityFile;
   createMembership: Membership;
   createMemberships: CreateMembershipsResponse;
@@ -555,6 +582,12 @@ export type MutationClaimVendorArgs = {
 
 export type MutationConsolidateVendorsArgs = {
   vendorId: Scalars['Int'];
+};
+
+
+export type MutationCreateCatalogArgs = {
+  groupId: Scalars['Int'];
+  input: CreateCatalogInput;
 };
 
 
@@ -930,6 +963,7 @@ export type Query = {
   multiDistribs: Array<MultiDistrib>;
   multiDistribution: MultiDistrib;
   myGroups: Array<GroupPreview>;
+  newCatalogForm: CatalogForm;
   place: Place;
   searchVendors: Array<VendorSearchResult>;
   subscriptionContract: SubscriptionContractFile;
@@ -1169,6 +1203,13 @@ export type QueryMultiDistribsArgs = {
 
 export type QueryMultiDistributionArgs = {
   id: Scalars['Int'];
+};
+
+
+export type QueryNewCatalogFormArgs = {
+  groupId: Scalars['Int'];
+  type: CatalogType;
+  vendorId: Scalars['Int'];
 };
 
 
@@ -1654,14 +1695,14 @@ export type InitVendorPageQueryVariables = Exact<{
 
 export type InitVendorPageQuery = { __typename?: 'Query', vendor: { __typename?: 'Vendor', id: number, name: string, nextDistributions: Array<{ __typename?: 'VendorDistributions', group: { __typename?: 'Group', id: number, name: string }, distributions: Array<{ __typename?: 'Distribution', id: number, date: any, catalogId: number, orderEndDate: any, orderStartDate: any, end: any, catalog: { __typename?: 'Catalog', id: number, name: string }, place: { __typename?: 'Place', id: number, name: string, address1?: string | null, city: string, zipCode: string, lng?: number | null, lat?: number | null }, multiDistrib: { __typename?: 'MultiDistrib', id: number, distribStartDate: any, distribEndDate: any } }> }> } };
 
-export type CatalogFormFieldsFragment = { __typename?: 'CatalogForm', id: number, name: string, type: CatalogType, vendorName: string, vendorCity: string, contactId?: number | null, startDate: string, endDate: string, firstDistribId?: number | null, description?: string | null, usersCanOrder: boolean, stockManagement: boolean, displayPricesOnGroupPage: boolean, notifyVendorOnOrderEnd: boolean, notifyContactOnOrderEnd: boolean, contractPdfEnabled: boolean, orderStartDaysBeforeDistrib?: number | null, orderEndHoursBeforeDistrib?: number | null, distribMinOrdersTotal: number, catalogMinOrdersTotal: number, firstDistributionDay?: string | null, lastDistributionDay?: string | null, members: Array<{ __typename?: 'CatalogFormMember', id: number, firstName: string, lastName: string, firstName2?: string | null, lastName2?: string | null }>, multiDistribs: Array<{ __typename?: 'CatalogFormMultiDistrib', id: number, day: string }> };
+export type CatalogFormFieldsFragment = { __typename?: 'CatalogForm', id?: number | null, name: string, type: CatalogType, vendorName: string, vendorCity: string, contactId?: number | null, startDate: string, endDate: string, firstDistribId?: number | null, description?: string | null, usersCanOrder: boolean, stockManagement: boolean, displayPricesOnGroupPage: boolean, notifyVendorOnOrderEnd: boolean, notifyContactOnOrderEnd: boolean, contractPdfEnabled: boolean, orderStartDaysBeforeDistrib?: number | null, orderEndHoursBeforeDistrib?: number | null, distribMinOrdersTotal: number, catalogMinOrdersTotal: number, firstDistributionDay?: string | null, lastDistributionDay?: string | null, members: Array<{ __typename?: 'CatalogFormMember', id: number, firstName: string, lastName: string, firstName2?: string | null, lastName2?: string | null }>, multiDistribs: Array<{ __typename?: 'CatalogFormMultiDistrib', id: number, day: string, date: any, isParticipating: boolean, orderStartDate?: any | null, orderEndDate?: any | null }> };
 
 export type CatalogFormQueryVariables = Exact<{
   catalogId: Scalars['Int'];
 }>;
 
 
-export type CatalogFormQuery = { __typename?: 'Query', catalogForm: { __typename?: 'CatalogForm', id: number, name: string, type: CatalogType, vendorName: string, vendorCity: string, contactId?: number | null, startDate: string, endDate: string, firstDistribId?: number | null, description?: string | null, usersCanOrder: boolean, stockManagement: boolean, displayPricesOnGroupPage: boolean, notifyVendorOnOrderEnd: boolean, notifyContactOnOrderEnd: boolean, contractPdfEnabled: boolean, orderStartDaysBeforeDistrib?: number | null, orderEndHoursBeforeDistrib?: number | null, distribMinOrdersTotal: number, catalogMinOrdersTotal: number, firstDistributionDay?: string | null, lastDistributionDay?: string | null, members: Array<{ __typename?: 'CatalogFormMember', id: number, firstName: string, lastName: string, firstName2?: string | null, lastName2?: string | null }>, multiDistribs: Array<{ __typename?: 'CatalogFormMultiDistrib', id: number, day: string }> } };
+export type CatalogFormQuery = { __typename?: 'Query', catalogForm: { __typename?: 'CatalogForm', id?: number | null, name: string, type: CatalogType, vendorName: string, vendorCity: string, contactId?: number | null, startDate: string, endDate: string, firstDistribId?: number | null, description?: string | null, usersCanOrder: boolean, stockManagement: boolean, displayPricesOnGroupPage: boolean, notifyVendorOnOrderEnd: boolean, notifyContactOnOrderEnd: boolean, contractPdfEnabled: boolean, orderStartDaysBeforeDistrib?: number | null, orderEndHoursBeforeDistrib?: number | null, distribMinOrdersTotal: number, catalogMinOrdersTotal: number, firstDistributionDay?: string | null, lastDistributionDay?: string | null, members: Array<{ __typename?: 'CatalogFormMember', id: number, firstName: string, lastName: string, firstName2?: string | null, lastName2?: string | null }>, multiDistribs: Array<{ __typename?: 'CatalogFormMultiDistrib', id: number, day: string, date: any, isParticipating: boolean, orderStartDate?: any | null, orderEndDate?: any | null }> } };
 
 export type UpdateCatalogMutationVariables = Exact<{
   catalogId: Scalars['Int'];
@@ -1669,7 +1710,24 @@ export type UpdateCatalogMutationVariables = Exact<{
 }>;
 
 
-export type UpdateCatalogMutation = { __typename?: 'Mutation', updateCatalog: { __typename?: 'UpdateCatalogResult', notices: Array<UpdateCatalogNotice>, catalog: { __typename?: 'CatalogForm', id: number, name: string, type: CatalogType, vendorName: string, vendorCity: string, contactId?: number | null, startDate: string, endDate: string, firstDistribId?: number | null, description?: string | null, usersCanOrder: boolean, stockManagement: boolean, displayPricesOnGroupPage: boolean, notifyVendorOnOrderEnd: boolean, notifyContactOnOrderEnd: boolean, contractPdfEnabled: boolean, orderStartDaysBeforeDistrib?: number | null, orderEndHoursBeforeDistrib?: number | null, distribMinOrdersTotal: number, catalogMinOrdersTotal: number, firstDistributionDay?: string | null, lastDistributionDay?: string | null, members: Array<{ __typename?: 'CatalogFormMember', id: number, firstName: string, lastName: string, firstName2?: string | null, lastName2?: string | null }>, multiDistribs: Array<{ __typename?: 'CatalogFormMultiDistrib', id: number, day: string }> } } };
+export type UpdateCatalogMutation = { __typename?: 'Mutation', updateCatalog: { __typename?: 'UpdateCatalogResult', notices: Array<UpdateCatalogNotice>, catalog: { __typename?: 'CatalogForm', id?: number | null, name: string, type: CatalogType, vendorName: string, vendorCity: string, contactId?: number | null, startDate: string, endDate: string, firstDistribId?: number | null, description?: string | null, usersCanOrder: boolean, stockManagement: boolean, displayPricesOnGroupPage: boolean, notifyVendorOnOrderEnd: boolean, notifyContactOnOrderEnd: boolean, contractPdfEnabled: boolean, orderStartDaysBeforeDistrib?: number | null, orderEndHoursBeforeDistrib?: number | null, distribMinOrdersTotal: number, catalogMinOrdersTotal: number, firstDistributionDay?: string | null, lastDistributionDay?: string | null, members: Array<{ __typename?: 'CatalogFormMember', id: number, firstName: string, lastName: string, firstName2?: string | null, lastName2?: string | null }>, multiDistribs: Array<{ __typename?: 'CatalogFormMultiDistrib', id: number, day: string, date: any, isParticipating: boolean, orderStartDate?: any | null, orderEndDate?: any | null }> } } };
+
+export type NewCatalogFormQueryVariables = Exact<{
+  groupId: Scalars['Int'];
+  vendorId: Scalars['Int'];
+  type: CatalogType;
+}>;
+
+
+export type NewCatalogFormQuery = { __typename?: 'Query', newCatalogForm: { __typename?: 'CatalogForm', id?: number | null, name: string, type: CatalogType, vendorName: string, vendorCity: string, contactId?: number | null, startDate: string, endDate: string, firstDistribId?: number | null, description?: string | null, usersCanOrder: boolean, stockManagement: boolean, displayPricesOnGroupPage: boolean, notifyVendorOnOrderEnd: boolean, notifyContactOnOrderEnd: boolean, contractPdfEnabled: boolean, orderStartDaysBeforeDistrib?: number | null, orderEndHoursBeforeDistrib?: number | null, distribMinOrdersTotal: number, catalogMinOrdersTotal: number, firstDistributionDay?: string | null, lastDistributionDay?: string | null, members: Array<{ __typename?: 'CatalogFormMember', id: number, firstName: string, lastName: string, firstName2?: string | null, lastName2?: string | null }>, multiDistribs: Array<{ __typename?: 'CatalogFormMultiDistrib', id: number, day: string, date: any, isParticipating: boolean, orderStartDate?: any | null, orderEndDate?: any | null }> } };
+
+export type CreateCatalogMutationVariables = Exact<{
+  groupId: Scalars['Int'];
+  input: CreateCatalogInput;
+}>;
+
+
+export type CreateCatalogMutation = { __typename?: 'Mutation', createCatalog: number };
 
 export type CatalogProductsCsvQueryVariables = Exact<{
   catalogId: Scalars['Int'];
@@ -2229,6 +2287,10 @@ export const CatalogFormFieldsFragmentDoc = gql`
   multiDistribs {
     id
     day
+    date
+    isParticipating
+    orderStartDate
+    orderEndDate
   }
 }
     `;
@@ -3122,6 +3184,75 @@ export function useUpdateCatalogMutation(baseOptions?: ApolloReactHooks.Mutation
 export type UpdateCatalogMutationHookResult = ReturnType<typeof useUpdateCatalogMutation>;
 export type UpdateCatalogMutationResult = Apollo.MutationResult<UpdateCatalogMutation>;
 export type UpdateCatalogMutationOptions = Apollo.BaseMutationOptions<UpdateCatalogMutation, UpdateCatalogMutationVariables>;
+export const NewCatalogFormDocument = gql`
+    query NewCatalogForm($groupId: Int!, $vendorId: Int!, $type: CatalogType!) {
+  newCatalogForm(groupId: $groupId, vendorId: $vendorId, type: $type) {
+    ...CatalogFormFields
+  }
+}
+    ${CatalogFormFieldsFragmentDoc}`;
+
+/**
+ * __useNewCatalogFormQuery__
+ *
+ * To run a query within a React component, call `useNewCatalogFormQuery` and pass it any options that fit your needs.
+ * When your component renders, `useNewCatalogFormQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useNewCatalogFormQuery({
+ *   variables: {
+ *      groupId: // value for 'groupId'
+ *      vendorId: // value for 'vendorId'
+ *      type: // value for 'type'
+ *   },
+ * });
+ */
+export function useNewCatalogFormQuery(baseOptions: ApolloReactHooks.QueryHookOptions<NewCatalogFormQuery, NewCatalogFormQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<NewCatalogFormQuery, NewCatalogFormQueryVariables>(NewCatalogFormDocument, options);
+      }
+export function useNewCatalogFormLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<NewCatalogFormQuery, NewCatalogFormQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<NewCatalogFormQuery, NewCatalogFormQueryVariables>(NewCatalogFormDocument, options);
+        }
+export type NewCatalogFormQueryHookResult = ReturnType<typeof useNewCatalogFormQuery>;
+export type NewCatalogFormLazyQueryHookResult = ReturnType<typeof useNewCatalogFormLazyQuery>;
+export type NewCatalogFormQueryResult = Apollo.QueryResult<NewCatalogFormQuery, NewCatalogFormQueryVariables>;
+export const CreateCatalogDocument = gql`
+    mutation CreateCatalog($groupId: Int!, $input: CreateCatalogInput!) {
+  createCatalog(groupId: $groupId, input: $input)
+}
+    `;
+export type CreateCatalogMutationFn = Apollo.MutationFunction<CreateCatalogMutation, CreateCatalogMutationVariables>;
+
+/**
+ * __useCreateCatalogMutation__
+ *
+ * To run a mutation, you first call `useCreateCatalogMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useCreateCatalogMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [createCatalogMutation, { data, loading, error }] = useCreateCatalogMutation({
+ *   variables: {
+ *      groupId: // value for 'groupId'
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useCreateCatalogMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<CreateCatalogMutation, CreateCatalogMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<CreateCatalogMutation, CreateCatalogMutationVariables>(CreateCatalogDocument, options);
+      }
+export type CreateCatalogMutationHookResult = ReturnType<typeof useCreateCatalogMutation>;
+export type CreateCatalogMutationResult = Apollo.MutationResult<CreateCatalogMutation>;
+export type CreateCatalogMutationOptions = Apollo.BaseMutationOptions<CreateCatalogMutation, CreateCatalogMutationVariables>;
 export const CatalogProductsCsvDocument = gql`
     query catalogProductsCsv($catalogId: Int!) {
   catalog(id: $catalogId) {

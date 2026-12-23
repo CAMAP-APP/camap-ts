@@ -1,0 +1,22 @@
+{
+  "title": "Choisissez le type de contrat que vous voulez créer",
+  "choose": "Choisir",
+  "examples": "Exemples",
+  "availableOptions": "Option disponible",
+  "absences": "Possibilité de définir une période pendant laquelle les membres peuvent déclarer des absences.",
+  "classic": "Contrat AMAP classique",
+  "classicDescription": "Les produits commandés sont les mêmes à chaque distribution.",
+  "classicExample": "Julie reçoit un panier de légumes à 15 € chaque semaine.",
+  "classicWarning": "Si les poids varient d'une distribution à l'autre (option « Prix variable selon pesée »), choisissez obligatoirement un contrat AMAP variable.",
+  "classicDocumentation": "Plus d'informations sur le contrat AMAP classique",
+  "variable": "Contrat AMAP variable",
+  "variableDescription": "Les membres peuvent faire des commandes différentes pour chaque distribution.",
+  "variableExample1": "Joe commande pour 10 € de miel pour une distribution, puis rien à la suivante, puis pour 20 €.",
+  "variableExample2": "William commande 1 pain de seigle la première semaine, puis 1 pain aux céréales la deuxième.",
+  "distribMin": "Option : montant minimum par distribution",
+  "distribMinRequired": "La commande devient obligatoire à chaque distribution, mais son contenu peut varier. Une commande par défaut doit être saisie.",
+  "catalogMin": "Option : montant minimum sur la durée du contrat",
+  "catalogMinDescription": "Pas de commande obligatoire à chaque distribution : permet un fonctionnement de type cagnotte.",
+  "variableDocumentation": "Plus d'informations sur le contrat AMAP variable",
+  "backToSearch": "Retour à la recherche de producteur"
+}

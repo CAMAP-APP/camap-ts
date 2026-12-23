@@ -27,16 +27,31 @@ export class CatalogFormMultiDistrib {
   /** Jour de la distribution (yyyy-MM-dd) */
   @Field()
   day: string;
+
+  @Field(() => Date)
+  date: Date;
+
+  /** Le producteur y est déjà inscrit pour ce catalogue */
+  @Field()
+  isParticipating: boolean;
+
+  /** Période de commande : celle du catalogue s'il est inscrit, sinon celle prévue par défaut pour cette distribution */
+  @Field(() => Date, { nullable: true })
+  orderStartDate: Date | null;
+
+  @Field(() => Date, { nullable: true })
+  orderEndDate: Date | null;
 }
 
 /**
- * Données du formulaire de modification d'un catalogue.
+ * Données du formulaire de catalogue, en création (valeurs par défaut) ou en modification.
  * Les dates sont des jours (yyyy-MM-dd), sans heure ni fuseau.
  */
 @ObjectType()
 export class CatalogForm {
-  @Field(() => Int)
-  id: number;
+  /** null à la création */
+  @Field(() => Int, { nullable: true })
+  id: number | null;
 
   @Field()
   name: string;

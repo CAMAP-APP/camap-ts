@@ -1,4 +1,4 @@
-import { isFutureDay, joinHours, splitHours } from './catalogForm.utils';
+import { CatalogFormValues, isFutureDay, joinHours, splitHours, toCatalogInput } from './catalogForm.utils';
 
 describe('catalogForm.utils', () => {
   it.each([
@@ -15,6 +15,39 @@ describe('catalogForm.utils', () => {
   it('accepts only one of the two fields, and more than 23 hours', () => {
     expect(joinHours({ days: 3, hours: null })).toBe(72);
     expect(joinHours({ days: null, hours: 36 })).toBe(36);
+  });
+
+  it('toCatalogInput formats the days, empties the numbers and leaves out the number of volunteers', () => {
+    const values: CatalogFormValues = {
+      name: 'Contrat',
+      contactId: 2,
+      startDate: new Date(2026, 0, 5, 14),
+      endDate: new Date(2026, 11, 31),
+      firstDistribId: null,
+      description: '',
+      usersCanOrder: true,
+      stockManagement: false,
+      displayPricesOnGroupPage: false,
+      notifyVendorOnOrderEnd: false,
+      notifyContactOnOrderEnd: false,
+      contractPdfEnabled: true,
+      orderStartDaysBeforeDistrib: '',
+      orderEndHoursBeforeDistrib: 60,
+      distribMinOrdersTotal: 0,
+      catalogMinOrdersTotal: '',
+      distributorNum: 3,
+    };
+    const input = toCatalogInput(values);
+    expect(input).toMatchObject({
+      startDate: '2026-01-05',
+      endDate: '2026-12-31',
+      orderStartDaysBeforeDistrib: null,
+      orderEndHoursBeforeDistrib: 60,
+      distribMinOrdersTotal: 0,
+      catalogMinOrdersTotal: null,
+    });
+    expect(input).not.toHaveProperty('distributorNum');
+    expect(toCatalogInput({ ...values, contactId: null })).toBeNull();
   });
 
   it('isFutureDay compares days, not times', () => {

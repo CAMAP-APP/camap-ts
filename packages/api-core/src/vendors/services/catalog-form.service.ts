@@ -1,10 +1,13 @@
-import { BadRequestException, forwardRef, Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, forwardRef, Inject, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { StockTracking } from 'camap-common';
-import { format, isValid, subYears } from 'date-fns';
-import { Repository } from 'typeorm';
+import { addYears, format, isValid, subYears } from 'date-fns';
+import { utcToZonedTime } from 'date-fns-tz';
+import { DeepPartial, Repository } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
+import { TZ_PARIS } from '../../common/constants';
 import { hasFlag, setFlag, unsetFlag } from '../../common/haxeCompat';
+import { VolunteerRoleEntity } from '../../groups/entities/volunteer-role.entity';
 import { UserGroupsService, UserRight } from '../../groups/services/user-groups.service';
 import { DistributionEntity } from '../../shop/entities/distribution.entity';
 import { MultiDistribEntity } from '../../shop/entities/multi-distrib.entity';
@@ -12,12 +15,15 @@ import { UserEntity } from '../../users/models/user.entity';
 import { CatalogType } from '../catalog.interface';
 import { CatalogEntity, CatalogFlags } from '../entities/catalog.entity';
 import { ProductEntity } from '../entities/product.entity';
+import { VendorEntity } from '../entities/vendor.entity';
 import { CatalogForm, UpdateCatalogNotice, UpdateCatalogResult } from '../types/catalog-form.type';
+import { CreateCatalogInput } from '../types/create-catalog.input';
 import { UpdateCatalogInput } from '../types/update-catalog.input';
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 const DEFAULT_CLASSIC_ORDER_END_HOURS = 72;
+const NAME_MAX_LENGTH = 64;
 
 /**
  * Les dates en base sont à l'heure de Paris et lues telles quelles (`raw_...`) :
@@ -33,7 +39,7 @@ const toDbDate = (day: string, hours: number, minutes: number, seconds: number):
   return date;
 };
 
-/** Formulaire de modification d'un catalogue (repris de CatalogService et ContractAdmin.doEdit de camap-hx) */
+/** Création et modification d'un catalogue (repris de CatalogService, Contract.doInsert et ContractAdmin.doEdit de camap-hx) */
 @Injectable()
 export class CatalogFormService {
   constructor(
@@ -45,22 +51,76 @@ export class CatalogFormService {
     private readonly multiDistribsRepo: Repository<MultiDistribEntity>,
     @InjectRepository(ProductEntity)
     private readonly productsRepo: Repository<ProductEntity>,
+    @InjectRepository(VolunteerRoleEntity)
+    private readonly volunteerRolesRepo: Repository<VolunteerRoleEntity>,
     @Inject(forwardRef(() => UserGroupsService))
     private readonly userGroupsService: UserGroupsService,
   ) {}
 
   async getForm(catalog: CatalogEntity): Promise<CatalogForm> {
-    const vendor = await catalog.vendor;
-    const distributionDays = await this.getDistributionDays(catalog.id);
+    return this.toForm(catalog, await catalog.vendor, await this.getDistributionDays(catalog.id));
+  }
+
+  /** Formulaire de création, avec les valeurs par défaut */
+  async getNewForm(groupId: number, vendor: VendorEntity, type: CatalogType): Promise<CatalogForm> {
+    this.checkVendorEnabled(vendor);
+    const today = utcToZonedTime(new Date(), TZ_PARIS);
+    const typeLabel = type === CatalogType.TYPE_VARORDER ? 'variable' : 'classique';
+    const catalog = this.catalogsRepo.create({
+      groupId,
+      type,
+      name: `Contrat AMAP ${typeLabel} - ${vendor.name}`.slice(0, NAME_MAX_LENGTH),
+      startDate: today,
+      endDate: addYears(today, 1),
+      // la commande en ligne s'active une fois les produits et les distributions définis
+      flags: setFlag(CatalogFlags.ContractPdfEnabled, 0),
+      distribMinOrdersTotal: 0,
+      catalogMinOrdersTotal: 0,
+    });
+    return this.toForm(catalog, vendor, []);
+  }
+
+  /** À appeler dans une transaction. Renvoie l'id du catalogue. */
+  async create(groupId: number, vendor: VendorEntity, input: CreateCatalogInput): Promise<number> {
+    this.checkVendorEnabled(vendor);
+    const newCatalog = this.catalogsRepo.create({
+      groupId,
+      vendorId: vendor.id,
+      type: input.type,
+      distributorNum: input.distributorNum,
+      flags: 0,
+      distribMinOrdersTotal: 0,
+      catalogMinOrdersTotal: 0,
+      absentDistribsMaxNb: 0,
+    });
+    this.checkDates([], input);
+    await this.checkContact(newCatalog, input.contactId);
+    await this.checkFirstDistrib(newCatalog, input, []);
+
+    const { changes } = this.getChanges(newCatalog, input);
+    const { id } = await this.catalogsRepo.save(this.catalogsRepo.merge(newCatalog, changes as DeepPartial<CatalogEntity>));
+
+    await this.createVolunteerRoles(id, groupId, input);
+    // le producteur qui a un compte devient membre du groupe
+    if (vendor.userId) await this.userGroupsService.getOrCreate(vendor.userId, groupId);
+    await this.giveContactRights(id, groupId, input.contactId);
+    return id;
+  }
+
+  private async toForm(
+    catalog: CatalogEntity,
+    vendor: VendorEntity,
+    distributionDays: string[],
+  ): Promise<CatalogForm> {
     const flag = (index: CatalogFlags) => hasFlag(index, catalog.flags);
 
     return {
-      id: catalog.id,
+      id: catalog.id ?? null,
       name: catalog.name,
       type: catalog.type,
       vendorName: vendor.name,
       vendorCity: `${vendor.zipCode} ${vendor.city}`,
-      contactId: catalog.userId,
+      contactId: catalog.userId ?? null,
       startDate: toDay(catalog.startDate),
       endDate: toDay(catalog.endDate),
       firstDistribId: catalog.firstDistribId,
@@ -84,12 +144,35 @@ export class CatalogFormService {
 
   /** À appeler dans une transaction. */
   async update(catalog: CatalogEntity, input: UpdateCatalogInput): Promise<UpdateCatalogResult> {
+    const distributionDays = await this.getDistributionDays(catalog.id);
+    this.checkDates(distributionDays, input);
+    await this.checkContact(catalog, input.contactId);
+    await this.checkFirstDistrib(catalog, input, distributionDays);
+
+    const { changes, notices } = this.getChanges(catalog, input);
+    // les relations (lazy) ne sont pas concernées : seules ces colonnes sont écrites
+    await this.catalogsRepo.update(catalog.id, changes as QueryDeepPartialEntity<CatalogEntity>);
+
+    notices.push(...(await this.updateFutureDistributions(catalog, changes)));
+
+    if (input.contactId !== catalog.userId) {
+      await this.transferRights(catalog, input.contactId);
+    }
+    if (input.stockManagement && (await this.hasProductWithoutStock(catalog.id))) {
+      notices.push(UpdateCatalogNotice.MISSING_PRODUCT_STOCK);
+    }
+
+    const updatedCatalog = await this.catalogsRepo.findOneOrFail(catalog.id);
+    return { catalog: await this.getForm(updatedCatalog), notices };
+  }
+
+  /** Valeurs à enregistrer, communes à la création et à la modification */
+  private getChanges(
+    catalog: CatalogEntity,
+    input: UpdateCatalogInput,
+  ): { changes: Partial<CatalogEntity>; notices: UpdateCatalogNotice[] } {
     const isVariable = catalog.type === CatalogType.TYPE_VARORDER;
     const notices: UpdateCatalogNotice[] = [];
-
-    await this.checkDates(catalog.id, input);
-    await this.checkContact(catalog, input.contactId);
-    await this.checkFirstDistrib(catalog, input.firstDistribId ?? null);
 
     let orderEndHoursBeforeDistrib = input.orderEndHoursBeforeDistrib ?? null;
     if (!isVariable && !orderEndHoursBeforeDistrib) {
@@ -122,20 +205,7 @@ export class CatalogFormService {
       orderEndHoursBeforeDistrib,
       ...variableOptions,
     };
-    // les relations (lazy) ne sont pas concernées : seules ces colonnes sont écrites
-    await this.catalogsRepo.update(catalog.id, changes as QueryDeepPartialEntity<CatalogEntity>);
-
-    notices.push(...(await this.updateFutureDistributions(catalog, changes)));
-
-    if (input.contactId !== catalog.userId) {
-      await this.transferRights(catalog, input.contactId);
-    }
-    if (input.stockManagement && (await this.hasProductWithoutStock(catalog.id))) {
-      notices.push(UpdateCatalogNotice.MISSING_PRODUCT_STOCK);
-    }
-
-    const updatedCatalog = await this.catalogsRepo.findOneOrFail(catalog.id);
-    return { catalog: await this.getForm(updatedCatalog), notices };
+    return { changes, notices };
   }
 
   private async getDistributionDays(catalogId: number): Promise<string[]> {
@@ -149,7 +219,7 @@ export class CatalogFormService {
   private async getPossibleContacts(catalog: CatalogEntity): Promise<UserEntity[]> {
     const members = await this.userGroupsService.findAllUsersOfGroupId(catalog.groupId, [], true);
     // le responsable actuel reste affiché même s'il a quitté le groupe
-    const contact = await catalog.user;
+    const contact = catalog.userId ? await catalog.user : null;
     if (contact && !members.some((m) => m.id === contact.id)) members.unshift(contact);
     return members;
   }
@@ -166,14 +236,26 @@ export class CatalogFormService {
       })
       .orderBy('md.distribStartDate')
       .getMany();
-    return multiDistribs.map((md) => ({ id: md.id, day: toDay(md.raw_distribStartDate) }));
+    const distributions = catalog.id ? await this.distributionsRepo.find({ where: { catalogId: catalog.id } }) : [];
+
+    return multiDistribs.map((md) => {
+      const distribution = distributions.find((d) => d.multiDistribId === md.id);
+      const orders = distribution ?? md;
+      return {
+        id: md.id,
+        day: toDay(md.raw_distribStartDate),
+        date: md.distribStartDate,
+        isParticipating: !!distribution,
+        orderStartDate: orders.raw_orderStartDate ? orders.orderStartDate : null,
+        orderEndDate: orders.raw_orderEndDate ? orders.orderEndDate : null,
+      };
+    });
   }
 
-  private async checkDates(catalogId: number, { startDate, endDate }: UpdateCatalogInput): Promise<void> {
+  private checkDates(distributionDays: string[], { startDate, endDate }: UpdateCatalogInput): void {
     if (startDate > endDate) {
       throw new BadRequestException('The start date of the catalog must be before its end date');
     }
-    const distributionDays = await this.getDistributionDays(catalogId);
     if (distributionDays.some((day) => day < startDate)) {
       throw new BadRequestException('Some distributions are before the start date of the catalog');
     }
@@ -188,11 +270,39 @@ export class CatalogFormService {
     throw new BadRequestException('The contact must be a member of the group');
   }
 
-  private async checkFirstDistrib(catalog: CatalogEntity, firstDistribId: number | null): Promise<void> {
-    if (firstDistribId === null || firstDistribId === catalog.firstDistribId) return;
+  /**
+   * La première distribution est obligatoire dès que le groupe en a une entre les dates du catalogue ;
+   * sinon le catalogue peut être créé avant de planifier les distributions.
+   */
+  private async checkFirstDistrib(
+    { groupId }: CatalogEntity,
+    { firstDistribId, startDate, endDate }: UpdateCatalogInput,
+    distributionDays: string[],
+  ): Promise<void> {
+    if (!firstDistribId) {
+      const count = await this.multiDistribsRepo
+        .createQueryBuilder('md')
+        .where('md.groupId = :groupId', { groupId })
+        .andWhere('md.distribStartDate BETWEEN :start AND :end', {
+          start: toDbDate(startDate, 0, 0, 0),
+          end: toDbDate(endDate, 23, 59, 59),
+        })
+        .getCount();
+      if (count > 0) throw new BadRequestException('The first distribution is required');
+      return;
+    }
+
     const multiDistrib = await this.multiDistribsRepo.findOne(firstDistribId);
-    if (multiDistrib?.groupId === catalog.groupId) return;
-    throw new BadRequestException('The first distribution must belong to the group');
+    if (multiDistrib?.groupId !== groupId) {
+      throw new BadRequestException('The first distribution must belong to the group');
+    }
+    const day = toDay(multiDistrib.raw_distribStartDate);
+    if (day < startDate || day > endDate) {
+      throw new BadRequestException('The first distribution must be between the dates of the catalog');
+    }
+    if (distributionDays.length > 0 && day > distributionDays[0]) {
+      throw new BadRequestException('The vendor already takes part in a distribution before the first one');
+    }
   }
 
   /** Les options absentes du formulaire gardent leur valeur. */
@@ -245,13 +355,40 @@ export class CatalogFormService {
     return notices;
   }
 
-  /** Le nouveau responsable gère le catalogue, la messagerie et les membres ; l'ancien ne gère plus le catalogue. */
-  private async transferRights({ id, groupId, userId }: CatalogEntity, contactId: number): Promise<void> {
-    await this.userGroupsService.giveRights(contactId, groupId, [
-      { right: UserRight.catalogAdmin, params: [id.toString()] },
+  /** Le responsable gère le catalogue, la messagerie et les membres. */
+  private giveContactRights(catalogId: number, groupId: number, contactId: number): Promise<void> {
+    return this.userGroupsService.giveRights(contactId, groupId, [
+      { right: UserRight.catalogAdmin, params: [catalogId.toString()] },
       { right: UserRight.messages, params: null },
       { right: UserRight.members, params: null },
     ]);
+  }
+
+  /** Un rôle de permanence par bénévole nécessaire à chaque distribution */
+  private async createVolunteerRoles(
+    catalogId: number,
+    groupId: number,
+    { name, distributorNum }: CreateCatalogInput,
+  ): Promise<void> {
+    const roles = Array.from({ length: distributorNum }, (_, index) => {
+      const suffix = ` ${index + 1}`;
+      return this.volunteerRolesRepo.create({
+        name: `Permanence ${name}`.slice(0, NAME_MAX_LENGTH - suffix.length) + suffix,
+        groupId,
+        catalogId,
+        enabledByDefault: true,
+      });
+    });
+    await this.volunteerRolesRepo.save(roles);
+  }
+
+  private checkVendorEnabled(vendor: VendorEntity): void {
+    if (vendor.raw_disabled !== null) throw new ForbiddenException('This vendor is disabled');
+  }
+
+  /** Le nouveau responsable reçoit ses droits ; l'ancien ne gère plus le catalogue. */
+  private async transferRights({ id, groupId, userId }: CatalogEntity, contactId: number): Promise<void> {
+    await this.giveContactRights(id, groupId, contactId);
     if (userId) await this.userGroupsService.removeCatalogRight(userId, groupId, id);
   }
 

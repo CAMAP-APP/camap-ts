@@ -4,12 +4,14 @@ import { gql } from 'graphql-tag';
 import { Repository } from 'typeorm';
 import { hasFlag } from '../src/common/haxeCompat';
 import { DatasetGenerators } from '../src/dev/dataset-generator';
+import { VolunteerRoleEntity } from '../src/groups/entities/volunteer-role.entity';
 import { UserGroupEntity } from '../src/groups/entities/user-group.entity';
 import { UserRight } from '../src/groups/services/user-groups.service';
 import { DistributionEntity } from '../src/shop/entities/distribution.entity';
 import { UserEntity } from '../src/users/models/user.entity';
 import { CatalogType } from '../src/vendors/catalog.interface';
 import { CatalogEntity, CatalogFlags } from '../src/vendors/entities/catalog.entity';
+import { VendorDisabledReason, VendorEntity } from '../src/vendors/entities/vendor.entity';
 import { closeTestApp, createApolloClient, initTestApp, TestContextHelper } from './utils';
 
 const FORM = gql`
@@ -22,7 +24,7 @@ const FORM = gql`
       orderEndHoursBeforeDistrib
       firstDistributionDay
       members { id }
-      multiDistribs { id day }
+      multiDistribs { id day isParticipating orderEndDate }
     }
   }
 `;
@@ -33,6 +35,22 @@ const UPDATE = gql`
       notices
       catalog { startDate endDate orderEndHoursBeforeDistrib }
     }
+  }
+`;
+
+const NEW_FORM = gql`
+  query newCatalogForm($groupId: Int!, $vendorId: Int!, $type: CatalogType!) {
+    newCatalogForm(groupId: $groupId, vendorId: $vendorId, type: $type) {
+      id name type contactId usersCanOrder contractPdfEnabled stockManagement orderEndHoursBeforeDistrib
+      firstDistributionDay
+      members { id }
+    }
+  }
+`;
+
+const CREATE = gql`
+  mutation createCatalog($groupId: Int!, $input: CreateCatalogInput!) {
+    createCatalog(groupId: $groupId, input: $input)
   }
 `;
 
@@ -64,9 +82,10 @@ describe('Catalog form (e2e)', () => {
   const getRights = async (user: UserEntity, groupId: number) =>
     (await userGroupsRepo.findOne({ userId: user.id, groupId })).rights;
 
-  const baseInput = (contactId: number) => ({
+  const baseInput = (contactId: number, firstDistribId: number | null = null) => ({
     name: 'Contrat',
     contactId,
+    firstDistribId,
     startDate: '2020-01-01',
     endDate: '2050-12-31',
     usersCanOrder: true,
@@ -100,12 +119,11 @@ describe('Catalog form (e2e)', () => {
       groupIdOrEntity: group,
       rights: [{ right: UserRight.catalogAdmin, params: [catalog.id.toString()] }],
     });
-    const multiDistrib = await genMultiDistrib({ groupIdOrEntity: group });
     const day = startOfDay(new Date());
-    const genDistributionOn = (date: Date) =>
+    const genDistributionOn = async (date: Date) =>
       genDistribution({
         catalogIdOrEntity: catalog,
-        multiDistribIdOrEntity: multiDistrib,
+        multiDistribIdOrEntity: await genMultiDistrib({ groupIdOrEntity: group, distribStartDate: date }),
         date,
         end: addHours(date, 1),
         // customised dates: they do not match the delays of the catalog
@@ -114,11 +132,11 @@ describe('Catalog form (e2e)', () => {
       });
     const past = await genDistributionOn(addHours(subDays(day, 60), 18));
     const future = await genDistributionOn(addHours(addDays(day, 60), 18));
-    return { group, contact, catalog, multiDistrib, past, future };
+    return { group, contact, catalog, past, future, firstDistribId: past.multiDistribId };
   };
 
   it('gives the data of the form', async () => {
-    const { contact, catalog, multiDistrib } = await genData();
+    const { contact, catalog, past, future } = await genData();
     const { query } = createApolloClient(testHelper, contact);
     const { data } = await query({ query: FORM, variables: { catalogId: catalog.id } });
     expect(data.catalogForm).toMatchObject({
@@ -128,13 +146,17 @@ describe('Catalog form (e2e)', () => {
     });
     // the owner of the group is a member too
     expect(data.catalogForm.members.map((m: { id: number }) => m.id)).toContain(contact.id);
-    expect(data.catalogForm.multiDistribs.map((md: { id: number }) => md.id)).toEqual([multiDistrib.id]);
+    expect(data.catalogForm.multiDistribs).toMatchObject([
+      // the customised closing date of the catalog, not the default one of the distribution
+      { id: past.multiDistribId, isParticipating: true, orderEndDate: past.orderEndDate.toISOString() },
+      { id: future.multiDistribId, isParticipating: true },
+    ]);
   });
 
   it('saves whole days, keeps the hidden options and the customised dates', async () => {
-    const { contact, catalog, future } = await genData();
+    const { contact, catalog, future, firstDistribId } = await genData();
     const { result } = await update(contact, catalog.id, {
-      ...baseInput(contact.id),
+      ...baseInput(contact.id, firstDistribId),
       name: '  Nouveau nom ',
       usersCanOrder: false,
       description: '',
@@ -160,9 +182,9 @@ describe('Catalog form (e2e)', () => {
   });
 
   it('applies a new closing delay to the future distributions only', async () => {
-    const { contact, catalog, past, future } = await genData();
+    const { contact, catalog, past, future, firstDistribId } = await genData();
     const { result } = await update(contact, catalog.id, {
-      ...baseInput(contact.id),
+      ...baseInput(contact.id, firstDistribId),
       orderEndHoursBeforeDistrib: 60,
     });
     expect(result.notices).toEqual(['DISTRIBUTIONS_ORDER_END_UPDATED']);
@@ -175,9 +197,9 @@ describe('Catalog form (e2e)', () => {
   });
 
   it('closes the orders of a classic contract 72 hours before by default, and ignores the variable options', async () => {
-    const { contact, catalog } = await genData(CatalogType.TYPE_CONSTORDERS);
+    const { contact, catalog, firstDistribId } = await genData(CatalogType.TYPE_CONSTORDERS);
     const { result } = await update(contact, catalog.id, {
-      ...baseInput(contact.id),
+      ...baseInput(contact.id, firstDistribId),
       orderEndHoursBeforeDistrib: null,
       orderStartDaysBeforeDistrib: 5,
     });
@@ -190,14 +212,14 @@ describe('Catalog form (e2e)', () => {
   });
 
   it('transfers the rights to the new contact', async () => {
-    const { group, contact, catalog } = await genData();
+    const { group, contact, catalog, firstDistribId } = await genData();
     const newContact = await generators.genUser({});
     await generators.genUserGroup({
       userIdOrEntity: newContact,
       groupIdOrEntity: group,
       rights: [{ right: UserRight.messages, params: null }],
     });
-    const { errors } = await update(contact, catalog.id, baseInput(newContact.id));
+    const { errors } = await update(contact, catalog.id, baseInput(newContact.id, firstDistribId));
     expect(errors).toBeUndefined();
     expect(await getRights(newContact, group.id)).toEqual([
       { right: 'Messages', params: null },
@@ -215,32 +237,189 @@ describe('Catalog form (e2e)', () => {
     ['opening at zero', { orderStartDaysBeforeDistrib: 0 }],
     ['negative closing', { orderEndHoursBeforeDistrib: -1 }],
     ['empty name', { name: ' ' }],
+    ['missing first distribution', { firstDistribId: null }],
   ])('refuses: %s', async (_, changes) => {
-    const { contact, catalog } = await genData();
-    const { errors } = await update(contact, catalog.id, { ...baseInput(contact.id), ...changes });
+    const { contact, catalog, firstDistribId } = await genData();
+    const { errors } = await update(contact, catalog.id, { ...baseInput(contact.id, firstDistribId), ...changes });
     expect(errors).toHaveLength(1);
     expect((await catalogsRepo.findOne(catalog.id)).name).toBe(catalog.name);
   });
 
   it('refuses a contact or a first distribution of another group', async () => {
-    const { contact, catalog } = await genData();
+    const { contact, catalog, firstDistribId } = await genData();
     const other = await genData();
-    expect((await update(contact, catalog.id, baseInput(other.contact.id))).errors).toHaveLength(1);
-    const input = { ...baseInput(contact.id), firstDistribId: other.multiDistrib.id };
-    expect((await update(contact, catalog.id, input)).errors).toHaveLength(1);
+    const save = (input: Record<string, unknown>) => update(contact, catalog.id, input);
+    expect((await save(baseInput(contact.id, firstDistribId))).errors).toBeUndefined();
+    expect((await save(baseInput(other.contact.id, firstDistribId))).errors).toHaveLength(1);
+    expect((await save(baseInput(contact.id, other.firstDistribId))).errors).toHaveLength(1);
+  });
+
+  it('refuses a first distribution after one where the vendor already takes part', async () => {
+    const { contact, catalog, future } = await genData();
+    const { errors } = await update(contact, catalog.id, baseInput(contact.id, future.multiDistribId));
+    expect(errors).toHaveLength(1);
   });
 
   it('is refused to the manager of another catalog of the group', async () => {
-    const { group, contact, catalog } = await genData();
+    const { group, contact, catalog, firstDistribId } = await genData();
     const otherManager = await generators.genUser({});
     await generators.genUserGroup({
       userIdOrEntity: otherManager,
       groupIdOrEntity: group,
       rights: [{ right: UserRight.catalogAdmin, params: ['999999'] }],
     });
-    expect((await update(otherManager, catalog.id, baseInput(contact.id))).errors).toHaveLength(1);
+    expect((await update(otherManager, catalog.id, baseInput(contact.id, firstDistribId))).errors).toHaveLength(1);
     const { query } = createApolloClient(testHelper, otherManager);
     const { errors } = await query({ query: FORM, variables: { catalogId: catalog.id } });
     expect(errors).toHaveLength(1);
+  });
+
+  describe('creation', () => {
+    const genCreationData = async () => {
+      const { genGroup, genUser, genUserGroup, genVendor } = generators;
+      const group = await genGroup({});
+      const admin = await genUser({});
+      await genUserGroup({
+        userIdOrEntity: admin,
+        groupIdOrEntity: group,
+        rights: [{ right: UserRight.catalogAdmin, params: null }],
+      });
+      const contact = await genUser({});
+      await genUserGroup({ userIdOrEntity: contact, groupIdOrEntity: group });
+      return { group, admin, contact, vendor: await genVendor({ name: 'Le miel des ouvrières' }) };
+    };
+
+    const createInput = (contactId: number, vendorId: number) => ({
+      ...baseInput(contactId),
+      vendorId,
+      type: 'TYPE_VARORDER',
+      distributorNum: 2,
+    });
+
+    const create = async (user: UserEntity, groupId: number, input: Record<string, unknown>) => {
+      const { mutate } = createApolloClient(testHelper, user);
+      const { data, errors } = await mutate({ mutation: CREATE, variables: { groupId, input } });
+      return { id: data?.createCatalog as number, errors };
+    };
+
+    const queryNewForm = (user: UserEntity, groupId: number, vendorId: number) =>
+      createApolloClient(testHelper, user).query({
+        query: NEW_FORM,
+        variables: { groupId, vendorId, type: 'TYPE_CONSTORDERS' },
+      });
+
+    it('gives the default values', async () => {
+      const { group, admin, contact, vendor } = await genCreationData();
+      const { data } = await queryNewForm(admin, group.id, vendor.id);
+      expect(data.newCatalogForm).toMatchObject({
+        id: null,
+        name: 'Contrat AMAP classique - Le miel des ouvrières',
+        type: 'TYPE_CONSTORDERS',
+        contactId: null,
+        usersCanOrder: false,
+        contractPdfEnabled: true,
+        stockManagement: false,
+        orderEndHoursBeforeDistrib: null,
+        // no distribution of the other catalogs
+        firstDistributionDay: null,
+      });
+      expect(data.newCatalogForm.members.map((m: { id: number }) => m.id)).toContain(contact.id);
+    });
+
+    it('creates the catalog, its volunteer roles and the rights, even with existing distributions elsewhere', async () => {
+      await genData();
+      const { group, admin, contact, vendor } = await genCreationData();
+      const vendorUser = await generators.genUser({});
+      const vendorsRepo: Repository<VendorEntity> = testHelper.moduleFixture.get(getRepositoryToken(VendorEntity));
+      await vendorsRepo.update(vendor.id, { userId: vendorUser.id });
+
+      const name = 'N'.repeat(64);
+      const { id, errors } = await create(admin, group.id, {
+        ...createInput(contact.id, vendor.id),
+        name,
+        startDate: '2049-01-01',
+        orderEndHoursBeforeDistrib: null,
+      });
+      expect(errors).toBeUndefined();
+
+      expect(await catalogsRepo.findOne(id)).toMatchObject({
+        name,
+        groupId: group.id,
+        vendorId: vendor.id,
+        userId: contact.id,
+        type: CatalogType.TYPE_VARORDER,
+        distributorNum: 2,
+        flags: 65,
+        startDate: new Date(2049, 0, 1),
+        endDate: new Date(2050, 11, 31, 23, 59, 59),
+        orderEndHoursBeforeDistrib: null,
+        absentDistribsMaxNb: 0,
+      });
+
+      const rolesRepo: Repository<VolunteerRoleEntity> = testHelper.moduleFixture.get(
+        getRepositoryToken(VolunteerRoleEntity),
+      );
+      const roles = await rolesRepo.find({ where: { catalogId: id }, order: { id: 'ASC' } });
+      expect(roles.map((r) => r.name)).toEqual([`Permanence ${'N'.repeat(51)} 1`, `Permanence ${'N'.repeat(51)} 2`]);
+      expect(await getRights(contact, group.id)).toEqual([
+        { right: 'ContractAdmin', params: [id.toString()] },
+        { right: 'Messages', params: null },
+        { right: 'Membership', params: null },
+      ]);
+      expect(await userGroupsRepo.findOne({ userId: vendorUser.id, groupId: group.id })).toBeDefined();
+    });
+
+    it('requires the first distribution only if the group has one between the dates', async () => {
+      const { group, admin, contact, vendor } = await genCreationData();
+      const input = createInput(contact.id, vendor.id);
+      const multiDistrib = await generators.genMultiDistrib({
+        groupIdOrEntity: group,
+        distribStartDate: new Date(2030, 5, 1, 18),
+      });
+      expect((await create(admin, group.id, input)).errors).toHaveLength(1);
+      expect((await create(admin, group.id, { ...input, endDate: '2030-05-31' })).errors).toBeUndefined();
+
+      const withDistrib = { ...input, firstDistribId: multiDistrib.id };
+      expect((await create(admin, group.id, { ...withDistrib, startDate: '2030-06-02' })).errors).toHaveLength(1);
+      const { id } = await create(admin, group.id, { ...withDistrib, startDate: '2030-06-01' });
+      expect((await catalogsRepo.findOne(id)).firstDistribId).toBe(multiDistrib.id);
+    });
+
+    it('applies 72 hours to a classic contract', async () => {
+      const { group, admin, contact, vendor } = await genCreationData();
+      const { id } = await create(admin, group.id, {
+        ...createInput(contact.id, vendor.id),
+        type: 'TYPE_CONSTORDERS',
+        orderEndHoursBeforeDistrib: null,
+      });
+      expect(await catalogsRepo.findOne(id)).toMatchObject({
+        orderEndHoursBeforeDistrib: 72,
+        orderStartDaysBeforeDistrib: null,
+      });
+    });
+
+    it('is refused for a disabled vendor, too many volunteers or a contact of another group', async () => {
+      const { group, admin, contact, vendor } = await genCreationData();
+      const disabled = await generators.genVendor({ name: 'X', disabled: VendorDisabledReason.Banned });
+      const stranger = await generators.genUser({});
+      const input = createInput(contact.id, vendor.id);
+      const count = await catalogsRepo.count();
+
+      expect((await queryNewForm(admin, group.id, disabled.id)).errors).toHaveLength(1);
+      expect((await create(admin, group.id, { ...input, vendorId: disabled.id })).errors).toHaveLength(1);
+      expect((await create(admin, group.id, { ...input, distributorNum: 21 })).errors).toHaveLength(1);
+      expect((await create(admin, group.id, { ...input, contactId: stranger.id })).errors).toHaveLength(1);
+      expect(await catalogsRepo.count()).toBe(count);
+    });
+
+    it('is refused to a member who only manages some catalogs', async () => {
+      const { group, contact, vendor } = await genCreationData();
+      await userGroupsRepo.update(
+        { userId: contact.id, groupId: group.id },
+        { rights: [{ right: UserRight.catalogAdmin, params: ['1'] }] },
+      );
+      expect((await create(contact, group.id, createInput(contact.id, vendor.id))).errors).toHaveLength(1);
+      expect((await queryNewForm(contact, group.id, vendor.id)).errors).toHaveLength(1);
+    });
   });
 });

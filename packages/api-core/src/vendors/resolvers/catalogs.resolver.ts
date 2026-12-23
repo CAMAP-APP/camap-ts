@@ -27,16 +27,19 @@ import { EntityFile } from '../../tools/models/entity-file.type';
 import { UserEntity } from '../../users/models/user.entity';
 import { User } from '../../users/types/user.type';
 import { UsersService } from '../../users/users.service';
+import { CatalogType } from '../catalog.interface';
 import { CatalogEntity } from '../entities/catalog.entity';
 import { ProductEntity } from '../entities/product.entity';
 import { VendorsLoader } from '../loaders/vendors.loader';
 import { CatalogFormService } from '../services/catalog-form.service';
 import { CatalogsService } from '../services/catalogs.service';
 import { ProductsService } from '../services/products.service';
+import { VendorService } from '../services/vendor.service';
 import { CatalogForm, UpdateCatalogResult } from '../types/catalog-form.type';
 import { CatalogHomeVisibility } from '../types/catalog-home-visibility.type';
 import { Catalog } from '../types/catalog.type';
 import { Product } from '../types/product.type';
+import { CreateCatalogInput } from '../types/create-catalog.input';
 import { UpdateCatalogInput } from '../types/update-catalog.input';
 import { Vendor } from '../types/vendor.type';
 import DataLoader = require('dataloader');
@@ -48,6 +51,7 @@ export class CatalogsResolver {
   constructor(
     private readonly catalogsService: CatalogsService,
     private readonly catalogFormService: CatalogFormService,
+    private readonly vendorService: VendorService,
     private readonly multiDistribsService: MultiDistribsService,
     private readonly usersService: UsersService,
     private readonly productsService: ProductsService,
@@ -105,6 +109,41 @@ export class CatalogsResolver {
   ): Promise<UpdateCatalogResult> {
     const catalog = await this.getManagedCatalog(currentUser, catalogId);
     return this.catalogFormService.update(catalog, input);
+  }
+
+  @Query(() => CatalogForm)
+  async newCatalogForm(
+    @Args('groupId', { type: () => Int }) groupId: number,
+    @Args('vendorId', { type: () => Int }) vendorId: number,
+    @Args('type', { type: () => CatalogType }) type: CatalogType,
+    @CurrentUser() currentUser: UserEntity,
+  ): Promise<CatalogForm> {
+    await this.assertCanCreateCatalog(currentUser, groupId);
+    return this.catalogFormService.getNewForm(groupId, await this.getVendor(vendorId), type);
+  }
+
+  /** Renvoie l'id du catalogue créé. */
+  @Transactional()
+  @Mutation(() => Int)
+  async createCatalog(
+    @Args('groupId', { type: () => Int }) groupId: number,
+    @Args({ name: 'input', type: () => CreateCatalogInput }, new ValidationPipe({ transform: true, whitelist: true }))
+    input: CreateCatalogInput,
+    @CurrentUser() currentUser: UserEntity,
+  ): Promise<number> {
+    await this.assertCanCreateCatalog(currentUser, groupId);
+    return this.catalogFormService.create(groupId, await this.getVendor(input.vendorId), input);
+  }
+
+  private async assertCanCreateCatalog(currentUser: UserEntity, groupId: number): Promise<void> {
+    if (await this.userGroupsService.hasUnrestrictedCatalogAdminRight(currentUser, groupId)) return;
+    throw new ForbiddenException('You do not have the authorization to create a catalog in this group');
+  }
+
+  private async getVendor(vendorId: number): Promise<VendorEntity> {
+    const vendor = await this.vendorService.findOne(vendorId);
+    if (!vendor) throw new NotFoundException();
+    return vendor;
   }
 
   private async getManagedCatalog(currentUser: UserEntity, catalogId: number): Promise<CatalogEntity> {

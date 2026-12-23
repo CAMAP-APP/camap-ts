@@ -19,22 +19,20 @@ import { useCamapTranslation } from '@utils/hooks/use-camap-translation';
 import { parseISO } from 'date-fns';
 import { useField, useFormikContext } from 'formik';
 import React from 'react';
-import { CATALOG_NAME_MAX_LENGTH } from './catalogForm.schema';
-import { CatalogFormValues, formatDay, isFutureDay } from './catalogForm.utils';
+import { CATALOG_NAME_MAX_LENGTH, MAX_VOLUNTEERS } from './catalogForm.schema';
+import { CatalogFormValues, DOC_CLASSIC, DOC_VARIABLE, formatDay, getSelectableDistribs, isFutureDay } from './catalogForm.utils';
 import DaysHoursField from './DaysHoursField';
+import DelayFieldset, { DELAY_INPUT_SX } from './DelayFieldset';
 import HtmlEditor from './HtmlEditor';
+import { DEFAULT_CLASSIC_ORDER_END_HOURS, getFirstOrderPeriod, OrderPeriodStatus } from './orderPeriod.utils';
 
 /** Groupes de champs du formulaire de catalogue, à placer dans un Formik et un Grid */
 
-const DOC_CLASSIC = 'https://wiki.amap44.org/fr/app/admin-contrat-classique';
-const DOC_VARIABLE = 'https://wiki.amap44.org/fr/app/admin-contrat-variable';
 const DOC_DATES = `${DOC_CLASSIC}#date-de-d%C3%A9but-date-de-premi%C3%A8re-distribution-date-de-fins`;
 const DOC_ORDER_END_CLASSIC = `${DOC_CLASSIC}#champs-d%C3%A9lai-minimum-pour-saisir-une-souscription`;
 
 const LONG_DAY_FORMAT = 'EEEE d MMMM yyyy';
-
-/** Délai appliqué par l'API à un contrat classique quand il est vide ou nul */
-const DEFAULT_CLASSIC_ORDER_END_HOURS = 72;
+const DATE_TIME_FORMAT = "EEEE d MMMM yyyy 'à' HH'h'mm";
 
 interface CatalogProps {
   catalog: CatalogFormFieldsFragment;
@@ -151,15 +149,70 @@ export const CatalogIdentityFields = ({ catalog }: CatalogProps) => {
   );
 };
 
+const FirstDistribField = ({
+  catalog: { multiDistribs },
+  errorValues,
+}: CatalogProps & { errorValues: Record<string, string> }) => {
+  const t = useFormTranslation();
+  const {
+    values: { startDate, endDate },
+  } = useFormikContext<CatalogFormValues>();
+  const [{ value }, { error, touched }, { setValue }] = useField<number | null>('firstDistribId');
+
+  const selectable = getSelectableDistribs(multiDistribs, startDate, endDate);
+  // un choix devenu invalide reste affiché, avec l'erreur
+  const options = multiDistribs.filter((md) => md.id === value || selectable.includes(md));
+  // une valeur manquante n'est signalée qu'à l'enregistrement
+  const shownError = value !== null || touched ? error : undefined;
+
+  return (
+    <TextField
+      id="catalog-first-distrib"
+      label={t('firstDistrib')}
+      select
+      fullWidth
+      required={selectable.length > 0}
+      value={value ?? ''}
+      onChange={({ target }) => setValue(target.value === '' ? null : Number(target.value))}
+      error={!!shownError}
+      helperText={shownError ? t(`error_${shownError}`, errorValues) : options.length === 0 && t('noDistribPlanned')}
+      InputLabelProps={{ shrink: true }}
+      SelectProps={{ displayEmpty: true }}
+    >
+      <MenuItem value="">{t(selectable.length > 0 ? 'chooseFirstDistrib' : 'noFirstDistrib')}</MenuItem>
+      {options.map(({ id, day }) => (
+        <MenuItem key={id} value={id}>
+          {formatDateFr(parseISO(day), LONG_DAY_FORMAT)}
+        </MenuItem>
+      ))}
+    </TextField>
+  );
+};
+
+/** Quand les membres pourront commander pour la première distribution, et ce qui les en empêche */
+const FirstOrderPeriod = ({ catalog }: CatalogProps) => {
+  const t = useFormTranslation();
+  const { values } = useFormikContext<CatalogFormValues>();
+  const period = getFirstOrderPeriod({ catalog, values });
+  if (!period) return null;
+
+  const { start, end, status } = period;
+  const isShown = status === OrderPeriodStatus.OK || status === OrderPeriodStatus.SHORT;
+  const dates = { start: formatDateFr(start, DATE_TIME_FORMAT), end: formatDateFr(end, DATE_TIME_FORMAT) };
+  return (
+    <Grid item xs={12} aria-live="polite">
+      <Alert severity={status === OrderPeriodStatus.OK ? 'info' : 'warning'} variant="standard">
+        {isShown && <div>{t('orderPeriod', dates)}</div>}
+        {status !== OrderPeriodStatus.OK && <div>{t(`orderPeriod_${status}`, dates)}</div>}
+      </Alert>
+    </Grid>
+  );
+};
+
 export const CatalogDatesFields = ({ catalog }: CatalogProps) => {
   const t = useFormTranslation();
   const { values } = useFormikContext<CatalogFormValues>();
-  const [firstDistribField, , firstDistribHelpers] = useField<number | null>('firstDistribId');
   const { startDate, endDate } = values;
-
-  const isSelectable = ({ id, day }: { id: number; day: string }): boolean =>
-    id === firstDistribField.value ||
-    ((!startDate || day >= formatDay(startDate)) && (!endDate || day <= formatDay(endDate)));
 
   const formatDistributionDay = (day?: string | null): string => (day ? formatDateFr(parseISO(day)) : '');
   const errorValues = {
@@ -183,27 +236,12 @@ export const CatalogDatesFields = ({ catalog }: CatalogProps) => {
         </Grid>
       )}
       <Grid item xs={12} sm={6}>
-        <TextField
-          id="catalog-first-distrib"
-          label={t('firstDistrib')}
-          select
-          fullWidth
-          value={firstDistribField.value ?? ''}
-          onChange={({ target }) => firstDistribHelpers.setValue(target.value === '' ? null : Number(target.value))}
-          InputLabelProps={{ shrink: true }}
-          SelectProps={{ displayEmpty: true }}
-        >
-          <MenuItem value="">{t('noFirstDistrib')}</MenuItem>
-          {catalog.multiDistribs.filter(isSelectable).map(({ id, day }) => (
-            <MenuItem key={id} value={id}>
-              {formatDateFr(parseISO(day), LONG_DAY_FORMAT)}
-            </MenuItem>
-          ))}
-        </TextField>
+        <FirstDistribField catalog={catalog} errorValues={errorValues} />
       </Grid>
       <Grid item xs={12} sm={6} alignSelf="center">
         <DocumentationLink href={DOC_DATES} />
       </Grid>
+      <FirstOrderPeriod catalog={catalog} />
     </>
   );
 };
@@ -218,6 +256,22 @@ export const CatalogDescriptionField = ({ catalog }: CatalogProps) => {
         label={t('description')}
         initialValue={catalog.description ?? ''}
         onChange={setValue}
+      />
+    </Grid>
+  );
+};
+
+/** À la création seulement : les rôles se gèrent ensuite depuis la fiche du catalogue */
+export const CatalogVolunteersField = () => {
+  const t = useFormTranslation();
+  return (
+    <Grid item xs={12} sm={6}>
+      <FormTextField
+        name="distributorNum"
+        type="number"
+        label={t('distributorNum')}
+        helperText={t('distributorNumHelper')}
+        inputProps={{ min: 0, max: MAX_VOLUNTEERS, step: 1 }}
       />
     </Grid>
   );
@@ -253,8 +307,8 @@ export const CatalogOptionsFields = ({ catalog }: CatalogProps) => {
         <FormGroup>
           <OptionCheckbox name="usersCanOrder" />
           {!values.usersCanOrder && (
-            <Alert severity="warning" variant="standard">
-              {t('usersCanOrderDisabled')}
+            <Alert severity={catalog.id == null ? 'info' : 'warning'} variant="standard">
+              {t(catalog.id == null ? 'usersCanOrderLater' : 'usersCanOrderDisabled')}
             </Alert>
           )}
           <OptionCheckbox name="stockManagement" />
@@ -266,6 +320,32 @@ export const CatalogOptionsFields = ({ catalog }: CatalogProps) => {
         {isVariable && <FormHelperText>{t('vendorAlwaysNotified')}</FormHelperText>}
       </Grid>
     </>
+  );
+};
+
+/** Contrats variables seulement ; même présentation que la fermeture, affichée à côté */
+const OrderStartField = () => {
+  const t = useFormTranslation();
+  const [field, meta] = useField<string | number>('orderStartDaysBeforeDistrib');
+  const error = meta.touched ? meta.error : undefined;
+  const helperId = 'catalog-order-start-helper';
+  return (
+    <DelayFieldset
+      label={t('orderStart')}
+      helperText={error ? t(`error_${error}`) : t('orderStartHelper')}
+      helperId={helperId}
+      error={!!error}
+    >
+      <TextField
+        {...field}
+        id="catalog-orderStartDaysBeforeDistrib"
+        type="number"
+        label={t('days')}
+        error={!!error}
+        inputProps={{ min: 1, step: 1, 'aria-describedby': helperId }}
+        sx={DELAY_INPUT_SX}
+      />
+    </DelayFieldset>
   );
 };
 
@@ -284,18 +364,16 @@ export const CatalogOrdersFields = ({ catalog }: CatalogProps) => {
     values.orderStartDaysBeforeDistrib !== initialValues.orderStartDaysBeforeDistrib &&
     values.orderStartDaysBeforeDistrib !== '';
 
+  // sans distribution à venir (nouveau catalogue, par exemple), rien n'est remplacé
+  const hasFutureDistribution =
+    !!catalog.lastDistributionDay && catalog.lastDistributionDay >= formatDay(new Date());
+
   return (
     <>
       <SectionTitle>{t('orders')}</SectionTitle>
       {isVariable && (
         <Grid item xs={12} sm={6}>
-          <FormTextField
-            name="orderStartDaysBeforeDistrib"
-            type="number"
-            label={t('orderStart')}
-            helperText={t('orderStartHelper')}
-            inputProps={{ min: 1, step: 1 }}
-          />
+          <OrderStartField />
         </Grid>
       )}
       <Grid item xs={12} sm={6}>
@@ -307,7 +385,7 @@ export const CatalogOrdersFields = ({ catalog }: CatalogProps) => {
           onChange={(totalHours) => orderEndHelpers.setValue(totalHours)}
         />
       </Grid>
-      {(isOrderEndChanged || isOrderStartChanged) && (
+      {hasFutureDistribution && (isOrderEndChanged || isOrderStartChanged) && (
         <Grid item xs={12} aria-live="polite">
           <Alert severity="warning" variant="standard">
             {t('orderDelaysWarning')}

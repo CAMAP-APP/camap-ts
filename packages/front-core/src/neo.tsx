@@ -48,6 +48,13 @@ const modules: Record<string, {
     module: React.lazy(() => import('./modules/batchOrder/BatchOrder.module')),
     wrapper: ApolloWrapper
   },
+  catalogCreate: {
+    module: React.lazy(() => import('./modules/catalogForm/CatalogCreate.module')),
+    wrapper: ApolloWrapper
+  },
+  catalogTypeChoice: {
+    module: React.lazy(() => import('./modules/catalogForm/CatalogTypeChoice.module')),
+  },
   catalogForm: {
     module: React.lazy(() => import('./modules/catalogForm/CatalogForm.module')),
     wrapper: ApolloWrapper

@@ -31,6 +31,10 @@ fragment CatalogFormFields on CatalogForm {
   multiDistribs {
     id
     day
+    date
+    isParticipating
+    orderStartDate
+    orderEndDate
   }
 }
 
@@ -47,4 +51,14 @@ mutation UpdateCatalog($catalogId: Int!, $input: UpdateCatalogInput!) {
       ...CatalogFormFields
     }
   }
+}
+
+query NewCatalogForm($groupId: Int!, $vendorId: Int!, $type: CatalogType!) {
+  newCatalogForm(groupId: $groupId, vendorId: $vendorId, type: $type) {
+    ...CatalogFormFields
+  }
+}
+
+mutation CreateCatalog($groupId: Int!, $input: CreateCatalogInput!) {
+  createCatalog(groupId: $groupId, input: $input)
 }
