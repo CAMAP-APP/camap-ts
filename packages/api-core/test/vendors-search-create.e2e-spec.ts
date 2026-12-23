@@ -118,6 +118,16 @@ describe('Vendors search and creation (e2e)', () => {
       expect(await searchNames('732829320')).toEqual(['Avec espaces']);
     });
 
+    it('does not search the digits of an incomplete SIRET in the zip codes', async () => {
+      await genVendor('Avec SIRET', { companyNumber: '92241515300019', zipCode: '41500' });
+      await genVendor('Sans SIRET', { zipCode: '44000' });
+      expect(await searchNames('922 415 153 00019')).toEqual(['Avec SIRET']);
+      expect(await searchNames('922 415 153 0001')).toEqual([]);
+      expect(await searchNames('922 415 153 000')).toEqual([]);
+      expect(await searchNames('922 415 153 000', BEEKEEPER)).toEqual([]);
+      expect(await searchNames('44000')).toEqual(['Sans SIRET']);
+    });
+
     it('filters by profession but keeps the vendors whose profession is unknown', async () => {
       await genVendor('Miel apiculteur', { profession: BEEKEEPER });
       await genVendor('Miel secondaire', { profession: BREWER, production2: BEEKEEPER });

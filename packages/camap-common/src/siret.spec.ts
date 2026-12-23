@@ -1,4 +1,5 @@
 import {
+  isCompanyNumberOfWrongLength,
   isSiretRequiredForCountry,
   isValidSiret,
   looksLikeSiren,
@@ -43,6 +44,23 @@ describe("looksLikeSiren", () => {
     expect(looksLikeSiren("73282932000074")).toBe(false);
     expect(looksLikeSiren("73282932")).toBe(false);
     expect(looksLikeSiren("73282932A")).toBe(false);
+  });
+});
+
+describe("isCompanyNumberOfWrongLength", () => {
+  it("repère un numéro trop court ou trop long", () => {
+    expect(isCompanyNumberOfWrongLength("922415")).toBe(true);
+    expect(isCompanyNumberOfWrongLength("922415153000")).toBe(true);
+    expect(isCompanyNumberOfWrongLength("9224151530001")).toBe(true);
+    expect(isCompanyNumberOfWrongLength("922415153000190")).toBe(true);
+  });
+
+  it("laisse passer SIREN, SIRET, code postal et texte", () => {
+    expect(isCompanyNumberOfWrongLength("922415153")).toBe(false);
+    expect(isCompanyNumberOfWrongLength("92241515300019")).toBe(false);
+    expect(isCompanyNumberOfWrongLength("44140")).toBe(false);
+    expect(isCompanyNumberOfWrongLength("miel2024000")).toBe(false);
+    expect(isCompanyNumberOfWrongLength("")).toBe(false);
   });
 });
 

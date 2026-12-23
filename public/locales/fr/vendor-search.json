@@ -3,6 +3,7 @@
   "intro": "Votre producteur est peut-être déjà référencé par une autre AMAP. Cherchez-le avant de créer une nouvelle fiche.",
   "searchLabel": "Nom, ville ou SIRET",
   "searchHelper": "Nom de la ferme ou de l'exploitant, ville, code postal ou numéro SIRET",
+  "wrongCompanyNumberLength": "Numéro incomplet ou incorrect : {{digits}} chiffres saisis. Un SIRET en compte 14, un SIREN 9.",
   "professionLabel": "Profession",
   "anyProfession": "Toutes les professions",
   "submit": "Chercher",

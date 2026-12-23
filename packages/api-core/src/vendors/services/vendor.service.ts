@@ -1,6 +1,12 @@
 import { BadRequestException, ForbiddenException, forwardRef, Inject, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { isSiretRequiredForCountry, isValidSiret, looksLikeSiren, normalizeSiret } from 'camap-common';
+import {
+  isCompanyNumberOfWrongLength,
+  isSiretRequiredForCountry,
+  isValidSiret,
+  looksLikeSiren,
+  normalizeSiret,
+} from 'camap-common';
 import { resolve } from 'path';
 import {
   Brackets,
@@ -208,6 +214,9 @@ export class VendorService {
         .orderBy('v.name');
       return this.findVendorsInQueryOrder(query);
     }
+
+    // sinon ses groupes de chiffres seraient cherchés dans les codes postaux
+    if (isCompanyNumberOfWrongLength(normalizeSiret(search ?? ''))) return [];
 
     const words = getSearchWords(search ?? '');
     if (words.length === 0 && profession == null) return [];
