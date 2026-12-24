@@ -15,6 +15,8 @@ export enum OrderPeriodStatus {
   /** Ouverture après la fermeture */
   NEVER_OPEN = 'NEVER_OPEN',
   SHORT = 'SHORT',
+  /** Le producteur est inscrit à d'autres distributions, mais pas à celle-ci */
+  NOT_PARTICIPATING = 'NOT_PARTICIPATING',
 }
 
 export interface OrderPeriod {
@@ -74,5 +76,8 @@ export const getFirstOrderPeriod = ({ catalog, values, now = new Date() }: Param
   // un contrat classique est ouvert aux souscriptions dès le début du catalogue
   const start = isVariable ? max([catalogStart, opening]) : catalogStart;
 
-  return { start, end, status: getStatus(catalogStart, start, end, now) };
+  // sans aucune inscription, le producteur sera inscrit plus tard : la période reste utile
+  const isMissing = !distrib.isParticipating && catalog.multiDistribs.some(({ isParticipating }) => isParticipating);
+  const status = isMissing ? OrderPeriodStatus.NOT_PARTICIPATING : getStatus(catalogStart, start, end, now);
+  return { start, end, status };
 };

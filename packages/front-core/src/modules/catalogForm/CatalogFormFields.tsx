@@ -162,6 +162,7 @@ const FirstDistribField = ({
   const selectable = getSelectableDistribs(multiDistribs, startDate, endDate);
   // un choix devenu invalide reste affiché, avec l'erreur
   const options = multiDistribs.filter((md) => md.id === value || selectable.includes(md));
+  const hasParticipation = multiDistribs.some(({ isParticipating }) => isParticipating);
   // une valeur manquante n'est signalée qu'à l'enregistrement
   const shownError = value !== null || touched ? error : undefined;
 
@@ -180,9 +181,10 @@ const FirstDistribField = ({
       SelectProps={{ displayEmpty: true }}
     >
       <MenuItem value="">{t(selectable.length > 0 ? 'chooseFirstDistrib' : 'noFirstDistrib')}</MenuItem>
-      {options.map(({ id, day }) => (
+      {options.map(({ id, day, isParticipating }) => (
         <MenuItem key={id} value={id}>
           {formatDateFr(parseISO(day), LONG_DAY_FORMAT)}
+          {hasParticipation && !isParticipating && ` (${t('notParticipating')})`}
         </MenuItem>
       ))}
     </TextField>
@@ -198,7 +200,12 @@ const FirstOrderPeriod = ({ catalog }: CatalogProps) => {
 
   const { start, end, status } = period;
   const isShown = status === OrderPeriodStatus.OK || status === OrderPeriodStatus.SHORT;
-  const dates = { start: formatDateFr(start, DATE_TIME_FORMAT), end: formatDateFr(end, DATE_TIME_FORMAT) };
+  const { firstDistributionDay } = catalog;
+  const dates = {
+    start: formatDateFr(start, DATE_TIME_FORMAT),
+    end: formatDateFr(end, DATE_TIME_FORMAT),
+    firstDistribution: firstDistributionDay ? formatDateFr(parseISO(firstDistributionDay), LONG_DAY_FORMAT) : '',
+  };
   return (
     <Grid item xs={12} aria-live="polite">
       <Alert severity={status === OrderPeriodStatus.OK ? 'info' : 'warning'} variant="standard">

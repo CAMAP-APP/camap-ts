@@ -19,6 +19,8 @@
   "orderPeriod_ALREADY_CLOSED": "Les commandes pour la première distribution sont fermées depuis le {{end}}. Choisissez une distribution plus lointaine ou réduisez le délai de fermeture.",
   "orderPeriod_NEVER_OPEN": "Personne ne pourra commander pour la première distribution : les commandes ouvriraient le {{start}}, après leur fermeture le {{end}}. Vérifiez les délais d'ouverture et de fermeture.",
   "orderPeriod_SHORT": "Les membres auront moins de 7 jours pour commander.",
+  "orderPeriod_NOT_PARTICIPATING": "Le producteur n'est pas inscrit à cette distribution : personne ne pourra y commander. Sa première inscription est le {{firstDistribution}}. Choisissez cette date, ou enregistrez puis inscrivez-le depuis l'onglet « Distributions ».",
+  "notParticipating": "producteur non inscrit",
   "documentation": "Voir la documentation",
   "description": "Description",
   "distributorNum": "Nombre de bénévoles nécessaires par distribution",

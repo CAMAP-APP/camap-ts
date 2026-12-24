@@ -68,6 +68,15 @@ describe('getFirstOrderPeriod', () => {
     expect(getEnd(48)).toEqual(new Date(2026, 1, 18, 18));
   });
 
+  it('warns when the vendor only takes part in other distributions', () => {
+    const other = { ...distrib, id: 2, day: '2026-02-27', date: new Date(2026, 1, 27, 18), isParticipating: true };
+    const catalog = { ...variable, multiDistribs: [distrib, other] };
+    const getStatus = (firstDistribId: number) =>
+      getFirstOrderPeriod({ catalog, values: { ...values, firstDistribId }, now: NOW })?.status;
+    expect(getStatus(1)).toBe(OrderPeriodStatus.NOT_PARTICIPATING);
+    expect(getStatus(2)).toBe(OrderPeriodStatus.OK);
+  });
+
   it.each([
     // the reported case: the catalog starts on the day of its first distribution
     [OrderPeriodStatus.CLOSED_BEFORE_START, { startDate: new Date(2026, 1, 20) }, NOW],
