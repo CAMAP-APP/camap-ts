@@ -33,6 +33,7 @@ export interface LoginRegistrationProps {
   openRegistration?: boolean;
   invitedUserEmail?: string;
   invitedGroupId?: number;
+  invitationKey?: string;
   onClose?: () => void;
   asDialog?: boolean;
   hideTitle?: boolean;
@@ -77,6 +78,7 @@ const LoginRegistrationModule = ({
   openRegistration = false,
   invitedUserEmail,
   invitedGroupId,
+  invitationKey,
   onClose,
   asDialog = true,
   hideTitle = false,
@@ -225,6 +227,7 @@ const LoginRegistrationModule = ({
             phoneRequired={phoneRequired}
             invitedUserEmail={invitedUserEmail}
             invitedGroupId={invitedGroupId}
+            invitationKey={invitationKey}
             dialogContentRef={contentRef.current || undefined}
             preFilledEmail={preFilledEmail}
             toggleLoginWithPrefilledEmail={toggleLoginWithPrefilledEmail}

@@ -44,7 +44,7 @@ import {
   userHasEmailNotifOuverture,
 } from './user.utils';
 import { UsersService } from './users.service';
-import { isControlKeyValid } from '../common/utils';
+import { getInvitationKey, isControlKeyValid } from '../common/utils';
 import { In } from 'typeorm';
 import { UserGroupEntity } from 'src/groups/entities/user-group.entity';
 
@@ -71,7 +71,13 @@ export class UsersResolver {
 
   @UseGuards(GqlAuthGuard)
   @Query(() => User, { name: 'user' })
-  async getUser(@Args({ name: 'id', type: () => Int }) id: number) {
+  async getUser(
+    @Args({ name: 'id', type: () => Int }) id: number,
+    @CurrentUser() currentUser: UserEntity,
+  ) {
+    if (id !== currentUser.id && !currentUser.isSuperAdmin()) {
+      throw new UnauthorizedException();
+    }
     return this.usersService.findOne(id);
   }
 
@@ -113,7 +119,7 @@ export class UsersResolver {
     @Args({ name: 'ids', type: () => [Int] }) ids: number[],
     @CurrentUser() currentUser: UserEntity,
   ) {
-    if(this.userGroupsService.canManageMessages(currentUser, groupId)) {
+    if (await this.userGroupsService.canManageMessages(currentUser, groupId)) {
       // console.log("finding message recipients by id", ids, groupId);
       const recipients = (await this.userGroupsService.find({
           where: {
@@ -171,7 +177,12 @@ export class UsersResolver {
   @Query(() => InvitedUser, { nullable: true })
   async getInvitedUserToRegister(
     @Args({ name: 'email', type: () => String }) email: string,
+    @Args({ name: 'groupId', type: () => Int }) groupId: number,
+    @Args({ name: 'invitationKey', type: () => String }) invitationKey: string,
   ) {
+    if (invitationKey !== getInvitationKey(this.cryptoService, email, groupId)) {
+      throw new ForbiddenException('Invalid invitation');
+    }
     const hashedUserEmail = this.cryptoService.sha1(email);
     const invitedUser = await this.cacheService.get(
       `${CacheService.PREFIXES.invitation}-${hashedUserEmail}`,
@@ -228,7 +239,7 @@ export class UsersResolver {
       if (!isControlKeyValid(this.cryptoService, userId, controlKey)) {
         throw new UnauthorizedException();
       }
-    } else if (currentUser && userId !== currentUser.id) {
+    } else if (userId !== currentUser?.id) {
       throw new UnauthorizedException();
     }
 

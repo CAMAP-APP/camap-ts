@@ -579,7 +579,7 @@ type Query {
   canManageAllCatalogs(groupId: Int!): Boolean!
   getEmailRecipientsByUserIds(inGroup: Int!, ids: [Int!]!): [User!]!
   getUsersFromEmails(groupId: Int!, emails: [String!]!): [ExistingAccount!]!
-  getInvitedUserToRegister(email: String!): InvitedUser
+  getInvitedUserToRegister(email: String!, groupId: Int!, invitationKey: String!): InvitedUser
   distribution(id: Int!): Distribution!
   multiDistribution(id: Int!): MultiDistrib!
   multiDistribs(groupId: Int!, fromDate: DateTime!, toDate: DateTime!, nextMultiDistribIfEmpty: Boolean): [MultiDistrib!]!
@@ -772,6 +772,8 @@ input RegisterInput {
   tos: Boolean!
   confirmPassword: String!
   invitedGroupId: Int
+  invitedUserEmail: String
+  invitationKey: String
   email2: String
   firstName2: String
   lastName2: String

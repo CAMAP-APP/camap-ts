@@ -46,6 +46,7 @@ const RegistrationBox = ({
   phoneRequired,
   invitedUserEmail,
   invitedGroupId,
+  invitationKey,
   dialogContentRef,
   preFilledEmail,
   toggleLoginWithPrefilledEmail,
@@ -56,6 +57,7 @@ const RegistrationBox = ({
   | 'sid'
   | 'invitedUserEmail'
   | 'invitedGroupId'
+  | 'invitationKey'
   | 'preFilledEmail'
   | 'redirectUrl'
 > & {
@@ -88,10 +90,12 @@ const RegistrationBox = ({
   }, [dialogContentRef, unexpectedError]);
 
   React.useEffect(() => {
-    if (!invitedUserEmail) return;
+    if (!invitedUserEmail || !invitedGroupId || !invitationKey) return;
 
-    getInvitedUser({ variables: { email: invitedUserEmail } });
-  }, [getInvitedUser, invitedUserEmail]);
+    getInvitedUser({
+      variables: { email: invitedUserEmail, groupId: invitedGroupId, invitationKey },
+    });
+  }, [getInvitedUser, invitedUserEmail, invitedGroupId, invitationKey]);
 
   async function submit(
     values: RegistrationBoxFormValues,
@@ -102,7 +106,7 @@ const RegistrationBox = ({
     try {
       const { data } = await register({
         variables: {
-          input: { ...values, sid, invitedGroupId },
+          input: { ...values, sid, invitedGroupId, invitedUserEmail, invitationKey },
         },
       });
       if (data && data.register) {

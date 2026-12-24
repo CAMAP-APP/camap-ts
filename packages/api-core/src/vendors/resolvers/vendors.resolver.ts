@@ -464,22 +464,21 @@ export class VendorsResolver {
   }
 
   @ResolveField(() => String)
-  phone(
+  async phone(
     @Parent() parent: VendorEntity,
     @CurrentUser() currentUser: UserEntity
-  ): String | null {
-    const editor = this.userIsAllowedToManageCatalogOfVendor(currentUser, parent);
-    return (editor || parent.showPhone) ? parent.phone : null;
+  ): Promise<string | null> {
+    if (parent.showPhone) return parent.phone;
+    return (await this.canSeeVendorContact(currentUser, parent)) ? parent.phone : null;
   }
 
   @ResolveField(() => String)
-  email(
+  async email(
     @Parent() parent: VendorEntity,
     @CurrentUser() currentUser: UserEntity
-  ): String | null {
-    const editor = this.userIsAllowedToManageCatalogOfVendor(currentUser, parent);
-    const email = parent.email;
-    return (editor || parent.showEmail) ? email : '';
+  ): Promise<string | null> {
+    if (parent.showEmail) return parent.email;
+    return (await this.canSeeVendorContact(currentUser, parent)) ? parent.email : '';
   }
 
   @ResolveField(() => [VendorDistributions])
@@ -578,5 +577,29 @@ export class VendorsResolver {
     if (!hasRights.includes(true)) return false;
 
     return true;
+  }
+
+  /**
+   * Coordonnées que le producteur n'affiche pas publiquement : visibles par lui-même (fiche
+   * revendiquée ou à revendiquer) et par les gestionnaires d'un de ses catalogues, même terminé.
+   */
+  private async canSeeVendorContact(
+    currentUser: UserEntity | undefined,
+    vendor: VendorEntity,
+  ): Promise<boolean> {
+    if (!currentUser?.id) return false;
+    if (currentUser.isSuperAdmin() || vendor.userId === currentUser.id) return true;
+
+    const vendorEmail = vendor.email?.toLowerCase();
+    const hasVendorEmail = [currentUser.email, currentUser.email2].some(
+      (email) => Boolean(email) && email.toLowerCase() === vendorEmail,
+    );
+    if (hasVendorEmail) return true;
+
+    const catalogs = await this.catalogsService.findByVendor(vendor.id, false);
+    const rights = await Promise.all(
+      catalogs.map((catalog) => this.userGroupsService.canManageCatalog(currentUser, catalog)),
+    );
+    return rights.includes(true);
   }
 }
