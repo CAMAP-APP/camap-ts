@@ -73,3 +73,15 @@ export function isControlKeyValid(
   stringToHash += userId;
   return controlKey === cryptoService.sha1(stringToHash);
 }
+
+/**
+ * Clé des liens d'invitation : valable pour un email et un groupe.
+ * Même calcul que `Main.doInvite()` de camap-hx.
+ */
+export function getInvitationKey(
+  cryptoService: CryptoService,
+  email: string,
+  groupId: number,
+): string {
+  return cryptoService.sha1(`invitation-${groupId}-${email}`);
+}

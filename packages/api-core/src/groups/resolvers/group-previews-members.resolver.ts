@@ -7,6 +7,7 @@ import { AuthService } from '../../auth/auth.service';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Loader } from '../../common/decorators/dataloder.decorator';
 import { GqlAuthGuard } from '../../common/guards/gql-auth.guard';
+import { getInvitationKey } from '../../common/utils';
 import { MailsService } from '../../mails/mails.service';
 import { CacheService } from '../../tools/cache.service';
 import { CryptoService } from '../../tools/crypto.service';
@@ -309,7 +310,7 @@ export class GroupPreviewMembersResolver {
     await Promise.all(
       withoutAccounts.map((recipient, index) => {
         let link = `${this.configService.get('CAMAP_HOST')}/invite/${
-          hashedUserEmails[index]
+          getInvitationKey(this.cryptoService, recipient.email, group.id)
         }/${recipient.email}/${
           group.id
         }?mtm_campaign=new-user-invitation&mtm_medium=email`;
@@ -345,10 +346,10 @@ export class GroupPreviewMembersResolver {
     // Send invites by email
     await Promise.all(
       usersWithAccount.map((recipient) => {
-        const hashedUserEmail = this.cryptoService.sha1(recipient.email);
+        const invitationKey = getInvitationKey(this.cryptoService, recipient.email, group.id);
         let link = `${this.configService.get(
           'CAMAP_HOST',
-        )}/invite/${hashedUserEmail}/${recipient.email}/${group.id}/${recipient.id}`;
+        )}/invite/${invitationKey}/${recipient.email}/${group.id}/${recipient.id}`;
 
         return this.mailsService.createBufferedJsonMail(
           'invitationToJoinGroup.twig',

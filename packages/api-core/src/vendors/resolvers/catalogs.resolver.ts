@@ -226,9 +226,15 @@ export class CatalogsResolver {
   }
 
   @ResolveField(() => [Subscription])
-  subscriptions(
+  async subscriptions(
     @Parent() parent: Catalog & { subscriptions?: Promise<CsaSubscriptionEntity[]> },
+    @CurrentUser() currentUser: UserEntity,
   ) {
+    if (!(await this.canManageCatalog(currentUser, parent.id))) {
+      throw new ForbiddenException(
+        'You do not have the authorization to manage this catalog',
+      );
+    }
     if (parent.subscriptions) {
       return parent.subscriptions;
     }
@@ -257,15 +263,15 @@ export class CatalogsResolver {
 
     let filteredFiles: EntityFileEntity[] = entityFiles.filter((file) => file.data === 'public');
 
-    if(this.userGroupsService.canManageCatalog(currentUser, parent.id))
+    if (await this.canManageCatalog(currentUser, parent.id))
       filteredFiles = entityFiles;
-    else if (currentUser) {
+    else if (currentUser?.id) {
       // Check if user is subscribed to this catalog
       // This matches the logic in Catalog.hx getVisibleDocuments()
       const subscription = await this.subscriptionsService.findByUserIdAndCatalogId(
+        currentUser.id,
         parent.id,
-        currentUser.id
-      )
+      );
       if (subscription != null) {
         filteredFiles = entityFiles;
       } else {
@@ -280,5 +286,17 @@ export class CatalogsResolver {
     }
 
     return filteredFiles;
+  }
+
+  /**
+   * HELPERS
+   */
+  /** Un catalogue peut être atteint par une requête sans utilisateur connecté. */
+  private async canManageCatalog(
+    currentUser: UserEntity | undefined,
+    catalogId: number,
+  ): Promise<boolean> {
+    if (!currentUser?.id) return false;
+    return this.userGroupsService.canManageCatalog(currentUser, catalogId);
   }
 }

@@ -40,7 +40,13 @@ export class WaitingListsResolver {
   @Query(() => [WaitingList], { name: 'getWaitingListsOfGroup' })
   async getWaitingListsOfGroup(
     @Args('groupId', { type: () => Int }) groupId: number,
+    @CurrentUser() currentUser: UserEntity,
   ) {
+    if (!(await this.userGroupsService.canManageMembers(currentUser, groupId))) {
+      throw new ForbiddenException(
+        `Current user ${currentUser.id} cannot access membership in group ${groupId}.`,
+      );
+    }
     return this.waitinglistsService.getWaitingListsOfGroup(groupId);
   }
 
