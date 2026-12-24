@@ -10,6 +10,8 @@ const distrib = {
   isParticipating: false,
   orderStartDate: new Date(2026, 0, 10),
   orderEndDate: new Date(2026, 1, 15),
+  defaultOrderStartDate: new Date(2026, 0, 10),
+  defaultOrderEndDate: new Date(2026, 1, 15),
 };
 
 const variable = {
@@ -31,6 +33,7 @@ describe('getFirstOrderPeriod', () => {
     expect(getFirstOrderPeriod({ catalog: variable, values, now: NOW })).toEqual({
       start: distrib.orderStartDate,
       end: distrib.orderEndDate,
+      isDefaultEndDelay: false,
       status: OrderPeriodStatus.OK,
     });
   });
@@ -44,6 +47,7 @@ describe('getFirstOrderPeriod', () => {
     expect(period).toEqual({
       start: values.startDate,
       end: new Date(2026, 1, 18, 6),
+      isDefaultEndDelay: false,
       status: OrderPeriodStatus.OK,
     });
   });
@@ -53,6 +57,25 @@ describe('getFirstOrderPeriod', () => {
     expect(getFirstOrderPeriod({ catalog, values, now: NOW })).toMatchObject({
       start: values.startDate,
       end: new Date(2026, 1, 17, 18),
+      isDefaultEndDelay: true,
+    });
+  });
+
+  it('does not mention the default delay of a classic contract when it is not applied', () => {
+    const catalog = { ...variable, type: CatalogType.TYPE_CONSTORDERS };
+    expect(
+      getFirstOrderPeriod({ catalog, values: { ...values, orderEndHoursBeforeDistrib: 60 }, now: NOW }),
+    ).toMatchObject({ end: new Date(2026, 1, 18, 6), isDefaultEndDelay: false });
+
+    // the vendor already takes part with the same delay: the customised closing is kept
+    const participating = {
+      ...catalog,
+      multiDistribs: [{ ...distrib, isParticipating: true }],
+      orderEndHoursBeforeDistrib: 72,
+    };
+    expect(getFirstOrderPeriod({ catalog: participating, values, now: NOW })).toMatchObject({
+      end: distrib.orderEndDate,
+      isDefaultEndDelay: false,
     });
   });
 
@@ -66,6 +89,37 @@ describe('getFirstOrderPeriod', () => {
       getFirstOrderPeriod({ catalog, values: { ...values, orderEndHoursBeforeDistrib }, now: NOW })?.end;
     expect(getEnd(24)).toEqual(distrib.orderEndDate);
     expect(getEnd(48)).toEqual(new Date(2026, 1, 18, 18));
+  });
+
+  it('goes back to the default dates of the distribution when the delays are cleared', () => {
+    const catalog = {
+      ...variable,
+      multiDistribs: [
+        {
+          ...distrib,
+          isParticipating: true,
+          orderStartDate: new Date(2026, 1, 19, 18),
+          orderEndDate: new Date(2026, 1, 19, 18),
+        },
+      ],
+      orderStartDaysBeforeDistrib: 1,
+      orderEndHoursBeforeDistrib: 24,
+    };
+    expect(getFirstOrderPeriod({ catalog, values, now: NOW })).toEqual({
+      start: distrib.defaultOrderStartDate,
+      end: distrib.defaultOrderEndDate,
+      isDefaultEndDelay: false,
+      status: OrderPeriodStatus.OK,
+    });
+  });
+
+  it('warns when the vendor only takes part in other distributions', () => {
+    const other = { ...distrib, id: 2, day: '2026-02-27', date: new Date(2026, 1, 27, 18), isParticipating: true };
+    const catalog = { ...variable, multiDistribs: [distrib, other] };
+    const getStatus = (firstDistribId: number) =>
+      getFirstOrderPeriod({ catalog, values: { ...values, firstDistribId }, now: NOW })?.status;
+    expect(getStatus(1)).toBe(OrderPeriodStatus.NOT_PARTICIPATING);
+    expect(getStatus(2)).toBe(OrderPeriodStatus.OK);
   });
 
   it.each([

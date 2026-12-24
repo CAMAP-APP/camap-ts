@@ -241,6 +241,7 @@ export class CatalogFormService {
     return multiDistribs.map((md) => {
       const distribution = distributions.find((d) => d.multiDistribId === md.id);
       const orders = distribution ?? md;
+      const defaults = this.getDefaultOrderDates(md);
       return {
         id: md.id,
         day: toDay(md.raw_distribStartDate),
@@ -249,6 +250,8 @@ export class CatalogFormService {
         // camap-hx ne renseigne pas l'ouverture d'un contrat classique : MySQL enregistre « 0000-00-00 », lue comme une date invalide
         orderStartDate: isValid(orders.raw_orderStartDate) ? orders.orderStartDate : null,
         orderEndDate: isValid(orders.raw_orderEndDate) ? orders.orderEndDate : null,
+        defaultOrderStartDate: defaults.start,
+        defaultOrderEndDate: defaults.end,
       };
     });
   }
@@ -325,35 +328,50 @@ export class CatalogFormService {
   }
 
   /**
-   * Applique un délai modifié aux distributions à venir. Un délai inchangé ou vidé n'y touche pas,
-   * pour garder les dates personnalisées.
+   * Applique un délai modifié aux distributions à venir ; un délai vidé leur redonne les dates par défaut
+   * de la distribution du groupe. Un délai inchangé n'y touche pas, pour garder les dates personnalisées.
    */
   private async updateFutureDistributions(
     previous: CatalogEntity,
-    { orderStartDaysBeforeDistrib, orderEndHoursBeforeDistrib }: Partial<CatalogEntity>,
+    changes: Partial<CatalogEntity>,
   ): Promise<UpdateCatalogNotice[]> {
-    const startDays =
-      orderStartDaysBeforeDistrib !== previous.orderStartDaysBeforeDistrib ? orderStartDaysBeforeDistrib ?? null : null;
-    const endHours =
-      orderEndHoursBeforeDistrib !== previous.orderEndHoursBeforeDistrib ? orderEndHoursBeforeDistrib ?? null : null;
-    if (startDays === null && endHours === null) return [];
+    // zéro équivaut à vide, comme à l'inscription à une distribution ; l'ouverture d'un contrat classique est absente
+    const startDays = changes.orderStartDaysBeforeDistrib || null;
+    const endHours = changes.orderEndHoursBeforeDistrib || null;
+    const isStartChanged =
+      changes.orderStartDaysBeforeDistrib !== undefined && startDays !== (previous.orderStartDaysBeforeDistrib || null);
+    const isEndChanged = endHours !== (previous.orderEndHoursBeforeDistrib || null);
+    if (!isStartChanged && !isEndChanged) return [];
 
     const now = new Date();
     const distributions = await this.distributionsRepo.find({ where: { catalogId: previous.id } });
     const futureDistributions = distributions.filter((d) => d.date && d.date > now);
     if (futureDistributions.length === 0) return [];
 
+    const multiDistribs = await this.multiDistribsRepo.findByIds(futureDistributions.map((d) => d.multiDistribId));
     futureDistributions.forEach((distribution) => {
       const time = distribution.date.getTime();
-      if (startDays !== null) distribution.orderStartDate = new Date(time - startDays * DAY_MS);
-      if (endHours !== null) distribution.orderEndDate = new Date(time - endHours * HOUR_MS);
+      const multiDistrib = multiDistribs.find(({ id }) => id === distribution.multiDistribId);
+      const defaults = multiDistrib ? this.getDefaultOrderDates(multiDistrib) : { start: null, end: null };
+      const start = startDays === null ? defaults.start : new Date(time - startDays * DAY_MS);
+      const end = endHours === null ? defaults.end : new Date(time - endHours * HOUR_MS);
+      if (isStartChanged && start) distribution.orderStartDate = start;
+      if (isEndChanged && end) distribution.orderEndDate = end;
     });
     await this.distributionsRepo.save(futureDistributions);
 
     const notices: UpdateCatalogNotice[] = [];
-    if (startDays !== null) notices.push(UpdateCatalogNotice.DISTRIBUTIONS_ORDER_START_UPDATED);
-    if (endHours !== null) notices.push(UpdateCatalogNotice.DISTRIBUTIONS_ORDER_END_UPDATED);
+    if (isStartChanged) notices.push(UpdateCatalogNotice.DISTRIBUTIONS_ORDER_START_UPDATED);
+    if (isEndChanged) notices.push(UpdateCatalogNotice.DISTRIBUTIONS_ORDER_END_UPDATED);
     return notices;
+  }
+
+  /** Période de commande prévue par le groupe pour une distribution, tous producteurs confondus */
+  private getDefaultOrderDates(multiDistrib: MultiDistribEntity): { start: Date | null; end: Date | null } {
+    return {
+      start: isValid(multiDistrib.raw_orderStartDate) ? multiDistrib.orderStartDate : null,
+      end: isValid(multiDistrib.raw_orderEndDate) ? multiDistrib.orderEndDate : null,
+    };
   }
 
   /** Le responsable gère le catalogue, la messagerie et les membres. */

@@ -35,6 +35,8 @@ fragment CatalogFormFields on CatalogForm {
     isParticipating
     orderStartDate
     orderEndDate
+    defaultOrderStartDate
+    defaultOrderEndDate
   }
 }
 

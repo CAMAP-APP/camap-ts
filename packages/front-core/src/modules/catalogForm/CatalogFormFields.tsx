@@ -162,6 +162,7 @@ const FirstDistribField = ({
   const selectable = getSelectableDistribs(multiDistribs, startDate, endDate);
   // un choix devenu invalide reste affiché, avec l'erreur
   const options = multiDistribs.filter((md) => md.id === value || selectable.includes(md));
+  const hasParticipation = multiDistribs.some(({ isParticipating }) => isParticipating);
   // une valeur manquante n'est signalée qu'à l'enregistrement
   const shownError = value !== null || touched ? error : undefined;
 
@@ -180,9 +181,10 @@ const FirstDistribField = ({
       SelectProps={{ displayEmpty: true }}
     >
       <MenuItem value="">{t(selectable.length > 0 ? 'chooseFirstDistrib' : 'noFirstDistrib')}</MenuItem>
-      {options.map(({ id, day }) => (
+      {options.map(({ id, day, isParticipating }) => (
         <MenuItem key={id} value={id}>
           {formatDateFr(parseISO(day), LONG_DAY_FORMAT)}
+          {hasParticipation && !isParticipating && ` (${t('notParticipating')})`}
         </MenuItem>
       ))}
     </TextField>
@@ -196,13 +198,18 @@ const FirstOrderPeriod = ({ catalog }: CatalogProps) => {
   const period = getFirstOrderPeriod({ catalog, values });
   if (!period) return null;
 
-  const { start, end, status } = period;
+  const { start, end, isDefaultEndDelay, status } = period;
   const isShown = status === OrderPeriodStatus.OK || status === OrderPeriodStatus.SHORT;
-  const dates = { start: formatDateFr(start, DATE_TIME_FORMAT), end: formatDateFr(end, DATE_TIME_FORMAT) };
+  const { firstDistributionDay } = catalog;
+  const dates = {
+    start: formatDateFr(start, DATE_TIME_FORMAT),
+    end: formatDateFr(end, DATE_TIME_FORMAT),
+    firstDistribution: firstDistributionDay ? formatDateFr(parseISO(firstDistributionDay), LONG_DAY_FORMAT) : '',
+  };
   return (
     <Grid item xs={12} aria-live="polite">
       <Alert severity={status === OrderPeriodStatus.OK ? 'info' : 'warning'} variant="standard">
-        {isShown && <div>{t('orderPeriod', dates)}</div>}
+        {isShown && <div>{t(isDefaultEndDelay ? 'orderPeriodDefaultEnd' : 'orderPeriod', dates)}</div>}
         {status !== OrderPeriodStatus.OK && <div>{t(`orderPeriod_${status}`, dates)}</div>}
       </Alert>
     </Grid>
@@ -250,14 +257,17 @@ export const CatalogDescriptionField = ({ catalog }: CatalogProps) => {
   const t = useFormTranslation();
   const [, , { setValue }] = useField<string>('description');
   return (
-    <Grid item xs={12}>
-      <HtmlEditor
-        id="catalog-description"
-        label={t('description')}
-        initialValue={catalog.description ?? ''}
-        onChange={setValue}
-      />
-    </Grid>
+    <>
+      <SectionTitle>{t('description')}</SectionTitle>
+      <Grid item xs={12}>
+        <HtmlEditor
+          id="catalog-description"
+          label={t('description')}
+          initialValue={catalog.description ?? ''}
+          onChange={setValue}
+        />
+      </Grid>
+    </>
   );
 };
 
@@ -265,15 +275,18 @@ export const CatalogDescriptionField = ({ catalog }: CatalogProps) => {
 export const CatalogVolunteersField = () => {
   const t = useFormTranslation();
   return (
-    <Grid item xs={12} sm={6}>
-      <FormTextField
-        name="distributorNum"
-        type="number"
-        label={t('distributorNum')}
-        helperText={t('distributorNumHelper')}
-        inputProps={{ min: 0, max: MAX_VOLUNTEERS, step: 1 }}
-      />
-    </Grid>
+    <>
+      <SectionTitle>{t('volunteers')}</SectionTitle>
+      <Grid item xs={12} sm={6}>
+        <FormTextField
+          name="distributorNum"
+          type="number"
+          label={t('distributorNum')}
+          helperText={t('distributorNumHelper')}
+          inputProps={{ min: 0, max: MAX_VOLUNTEERS, step: 1 }}
+        />
+      </Grid>
+    </>
   );
 };
 
@@ -355,14 +368,11 @@ export const CatalogOrdersFields = ({ catalog }: CatalogProps) => {
   const [orderEndField, , orderEndHelpers] = useField<number | null>('orderEndHoursBeforeDistrib');
   const isVariable = catalog.type === CatalogType.TYPE_VARORDER;
 
-  // délai qui sera enregistré ; un délai vidé (contrat variable) ne modifie pas les distributions existantes
-  const newOrderEnd = isVariable
-    ? values.orderEndHoursBeforeDistrib
-    : values.orderEndHoursBeforeDistrib || DEFAULT_CLASSIC_ORDER_END_HOURS;
-  const isOrderEndChanged = newOrderEnd !== null && newOrderEnd !== initialValues.orderEndHoursBeforeDistrib;
+  // délai qui sera enregistré ; un délai vidé (contrat variable) redonne les dates par défaut, zéro équivaut à vide
+  const newOrderEnd = values.orderEndHoursBeforeDistrib || (isVariable ? null : DEFAULT_CLASSIC_ORDER_END_HOURS);
+  const isOrderEndChanged = newOrderEnd !== (initialValues.orderEndHoursBeforeDistrib || null);
   const isOrderStartChanged =
-    values.orderStartDaysBeforeDistrib !== initialValues.orderStartDaysBeforeDistrib &&
-    values.orderStartDaysBeforeDistrib !== '';
+    (values.orderStartDaysBeforeDistrib || null) !== (initialValues.orderStartDaysBeforeDistrib || null);
 
   // sans distribution à venir (nouveau catalogue, par exemple), rien n'est remplacé
   const hasFutureDistribution =

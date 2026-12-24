@@ -173,7 +173,10 @@ export default BatchOrder;
 
 const AbsencesModal = ({ open, onClose }: { open: boolean, onClose: () => void }) => {
 
-  const { subscription, absenceDistributionsIds, setSubscriptionAbsences } = React.useContext(CsaCatalogContext);
+  const { t } = useCamapTranslation({ t: 'batch-order' });
+  const { catalog, subscription, absenceDistributionsIds, setSubscriptionAbsences } = React.useContext(CsaCatalogContext);
+  // sans absences autorisées, celles de la souscription ne sont jamais chargées
+  const hasNoAbsences = !!catalog && !catalog.absentDistribsMaxNb;
 
   const [
     updateSubscriptionAbsences,
@@ -195,7 +198,11 @@ const AbsencesModal = ({ open, onClose }: { open: boolean, onClose: () => void }
 
   return <Modal open={open && subscription !== undefined} onClose={onClose}>
     <div style={{ height: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>   
-      <CsaCatalogAbsences onNext={onNext} adminMode={true} />
+      {hasNoAbsences ? (
+        <Alert severity="info" variant="standard" onClose={onClose}>{t('noAbsencesAllowed')}</Alert>
+      ) : (
+        <CsaCatalogAbsences onNext={onNext} adminMode={true} />
+      )}
       {postAbsencesError && <Alert severity="error">{postAbsencesError}</Alert>}
     </div>
   </Modal>

@@ -63,11 +63,11 @@ const CatalogFormLayout = ({
             <Grid container spacing={2}>
               <CatalogIdentityFields catalog={catalog} />
               <CatalogDatesFields catalog={catalog} />
-              <CatalogDescriptionField catalog={catalog} />
-              {isNew && <CatalogVolunteersField />}
-              <CatalogOptionsFields catalog={catalog} />
               <CatalogOrdersFields catalog={catalog} />
               {catalog.type === CatalogType.TYPE_VARORDER && <CatalogCommitmentFields />}
+              {isNew && <CatalogVolunteersField />}
+              <CatalogDescriptionField catalog={catalog} />
+              <CatalogOptionsFields catalog={catalog} />
 
               <Grid item xs={12} aria-live="polite">
                 {submitCount > 0 && !isValid && <Alert severity="error">{t('invalidForm')}</Alert>}

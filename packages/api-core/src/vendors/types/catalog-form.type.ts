@@ -41,6 +41,13 @@ export class CatalogFormMultiDistrib {
 
   @Field(() => Date, { nullable: true })
   orderEndDate: Date | null;
+
+  /** Dates prévues par défaut pour cette distribution, reprises quand le catalogue n'a pas de délai */
+  @Field(() => Date, { nullable: true })
+  defaultOrderStartDate: Date | null;
+
+  @Field(() => Date, { nullable: true })
+  defaultOrderEndDate: Date | null;
 }
 
 /**

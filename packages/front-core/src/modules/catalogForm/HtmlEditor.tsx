@@ -1,4 +1,4 @@
-import { Box, FormLabel } from '@mui/material';
+import { Box } from '@mui/material';
 import React from 'react';
 
 interface TinyMceEditor {
@@ -39,6 +39,7 @@ const loadTinyMce = (): Promise<TinyMce> => {
 
 interface Props {
   id: string;
+  /** Lu par les lecteurs d'écran : le titre visible est affiché par le formulaire */
   label: string;
   /** Contenu de départ : les modifications sont ensuite transmises par onChange */
   initialValue: string;
@@ -66,6 +67,7 @@ const HtmlEditor = ({ id, label, initialValue, onChange }: Props) => {
         menubar: false,
         statusbar: false,
         license_key: 'gpl',
+        iframe_aria_text: label,
         // sinon TinyMCE réécrit les liens internes en liens relatifs à cette page
         convert_urls: false,
       });
@@ -88,17 +90,15 @@ const HtmlEditor = ({ id, label, initialValue, onChange }: Props) => {
   }, []);
 
   return (
-    <Box>
-      <FormLabel htmlFor={id}>{label}</FormLabel>
-      <Box
-        component="textarea"
-        id={id}
-        ref={textareaRef}
-        defaultValue={initialValue}
-        onChange={(event: React.ChangeEvent<HTMLTextAreaElement>) => onChange(event.target.value)}
-        sx={{ width: '100%', height: 250, mt: 1 }}
-      />
-    </Box>
+    <Box
+      component="textarea"
+      id={id}
+      aria-label={label}
+      ref={textareaRef}
+      defaultValue={initialValue}
+      onChange={(event: React.ChangeEvent<HTMLTextAreaElement>) => onChange(event.target.value)}
+      sx={{ width: '100%', height: 250 }}
+    />
   );
 };
 

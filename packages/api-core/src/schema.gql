@@ -343,6 +343,42 @@ type Volunteer {
   volunteerRole: VolunteerRole!
 }
 
+type MassPaymentsMember {
+  firstName: String!
+  lastName: String!
+}
+
+type MassPaymentsSubscription {
+  id: Int!
+  user: MassPaymentsMember!
+  user2: MassPaymentsMember
+  startDate: String!
+  endDate: String!
+  balance: Float!
+}
+
+type MassPaymentsForm {
+  catalogId: Int!
+  paymentTypes: [PaymentTypeId!]!
+  subscriptions: [MassPaymentsSubscription!]!
+}
+
+enum PaymentTypeId {
+  cash
+  check
+  transfer
+  onthespot
+  moneypot
+  cardTerminal
+}
+
+type MemberBalance {
+  userId: Int!
+  firstName: String!
+  lastName: String!
+  balance: Float!
+}
+
 type Operation {
   id: Int!
   name: String!
@@ -367,15 +403,6 @@ union OperationDataUnion = PaymentOperationTypeData | OrderOperationTypeData | S
 type PaymentOperationTypeData {
   type: PaymentTypeId!
   remoteOpId: String
-}
-
-enum PaymentTypeId {
-  cash
-  check
-  transfer
-  onthespot
-  moneypot
-  cardTerminal
 }
 
 type OrderOperationTypeData {
@@ -429,6 +456,8 @@ type CatalogFormMultiDistrib {
   isParticipating: Boolean!
   orderStartDate: DateTime
   orderEndDate: DateTime
+  defaultOrderStartDate: DateTime
+  defaultOrderEndDate: DateTime
 }
 
 type CatalogForm {
@@ -716,6 +745,8 @@ type Query {
   getUserListInGroupByListType(listType: String!, groupId: Int!, data: String): [User!]!
   userGroup(groupId: Int!, userId: Int!): UserGroup
   subscriptionContract(subscriptionId: Int!): SubscriptionContractFile!
+  massPaymentsForm(catalogId: Int!): MassPaymentsForm!
+  memberBalances(groupId: Int!): [MemberBalance!]!
   isEmailRegistered(email: String!): Boolean!
   getMessagesForGroup(groupId: Int!): [Message!]!
   getUserMessagesForGroup(groupId: Int!): [Message!]!
@@ -753,6 +784,7 @@ type Mutation {
   approveRequest(userId: Int!, groupId: Int!): UserGroup!
   validateOperation(id: Int!, type: PaymentTypeId): Operation!
   deleteOperation(id: Int!): Int
+  recordMassPayments(catalogId: Int!, input: MassPaymentsInput!): Int!
   login(input: LoginInput!): User!
   recordBadLogin: Int! @deprecated(reason: "Failed logins are counted by the server")
   register(input: RegisterInput!): User!
@@ -914,6 +946,17 @@ input CreateMembershipsInput {
   distributionId: Int
   membershipFee: Float
   userIds: [Int!]!
+}
+
+input MassPaymentsInput {
+  payments: [MassPaymentInput!]!
+}
+
+input MassPaymentInput {
+  subscriptionId: Int!
+  amount: Float!
+  type: PaymentTypeId!
+  label: String!
 }
 
 input LoginInput {
