@@ -1,4 +1,4 @@
-import { UnauthorizedException, UseGuards } from '@nestjs/common';
+import { ForbiddenException, UnauthorizedException, UseGuards } from '@nestjs/common';
 import {
   Args,
   Context,
@@ -21,7 +21,9 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { MaybeCurrentUser } from '../common/decorators/maybe-current-user.decorator';
 import { GqlAuthGuard } from '../common/guards/gql-auth.guard';
 import { MaybeAuthGuard } from '../common/guards/maybe-auth.guard';
+import { getInvitationKey } from '../common/utils';
 import { UserGroupsService } from '../groups/services/user-groups.service';
+import { CryptoService } from '../tools/crypto.service';
 import { UserEntity } from '../users/models/user.entity';
 import { User } from '../users/types/user.type';
 import { UsersService } from '../users/users.service';
@@ -39,6 +41,7 @@ export class AuthResolver {
     private readonly authService: AuthService,
     private readonly usersService: UsersService,
     private readonly userGroupsService: UserGroupsService,
+    private readonly cryptoService: CryptoService,
   ) {}
 
   /** */
@@ -78,6 +81,15 @@ export class AuthResolver {
       validationSchema = validationSchema.concat(addressSchemaNotRequired);
     await validationSchema.validate(input);
 
+    const { invitedGroupId, invitedUserEmail, invitationKey } = input;
+    if (
+      invitedGroupId &&
+      (!invitedUserEmail ||
+        invitationKey !== getInvitationKey(this.cryptoService, invitedUserEmail, invitedGroupId))
+    ) {
+      throw new ForbiddenException('Invalid invitation');
+    }
+
     const userAndCookies = await this.authService.registerAndLogin(
       input.email,
       input.password,
@@ -94,10 +106,10 @@ export class AuthResolver {
       input.phone2,
     );
 
-    if (input.invitedGroupId) {
+    if (invitedGroupId) {
       await this.userGroupsService.create(
         userAndCookies.user.id,
-        input.invitedGroupId,
+        invitedGroupId,
       );
     }
 
@@ -131,9 +143,13 @@ export class AuthResolver {
     @Args('groupId', { type: () => Int, nullable: true }) groupId?: number,
   ) {
     const user = await this.usersService.findOne(userId);
+    if (!user) throw new UnauthorizedException();
 
     if (!currentUser.isSuperAdmin()) {
-      if (!groupId || !this.userGroupsService.isGroupAdmin(user, groupId))
+      // L'administrateur du groupe ne peut se connecter qu'au compte d'un membre de ce groupe
+      if (!groupId || !(await this.userGroupsService.isGroupAdmin(currentUser, groupId)))
+        throw new UnauthorizedException();
+      if (!(await this.userGroupsService.get(user, groupId)))
         throw new UnauthorizedException();
       if (user.isSuperAdmin()) throw new UnauthorizedException();
       const numberOfGroupThisUserIsMemberOf = await this.userGroupsService.count({

@@ -1,5 +1,5 @@
-query getInvitedUserToRegister($email: String!) {
-  getInvitedUserToRegister(email: $email) {
+query getInvitedUserToRegister($email: String!, $groupId: Int!, $invitationKey: String!) {
+  getInvitedUserToRegister(email: $email, groupId: $groupId, invitationKey: $invitationKey) {
     firstName
     lastName
     email

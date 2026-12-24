@@ -77,7 +77,7 @@ export class OrdersResolver {
       throw new NotFoundException(`MultiDistrib ${multiDistribId} does not exist`);
     if (
       !catalogId &&
-      !this.userGroupsService.canManageAllCatalogs(currentUser, multiDistrib.groupId)
+      !(await this.userGroupsService.canManageAllCatalogs(currentUser, multiDistrib.groupId))
     ) {
       throw new ForbiddenException('Forbidden access');
     }

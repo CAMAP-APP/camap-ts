@@ -1,8 +1,13 @@
-import { NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException, UseGuards } from '@nestjs/common';
 import { Args, Int, Parent, Query, ResolveField, Resolver } from '@nestjs/graphql';
 import { zonedTimeToUtc } from 'date-fns-tz';
 import { TZ_PARIS } from '../../common/constants';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { GqlAuthGuard } from '../../common/guards/gql-auth.guard';
+import { UserGroupsService } from '../../groups/services/user-groups.service';
+import { VolunteersService } from '../../groups/services/volunteers.service';
 import { OrdersService } from '../../payments/services/orders.service';
+import { UserEntity } from '../../users/models/user.entity';
 import { DistributionEntity } from '../entities/distribution.entity';
 import { MultiDistribEntity } from '../entities/multi-distrib.entity';
 import { DistributionsService } from '../services/distributions.service';
@@ -23,13 +28,16 @@ export class DistributionsResolver {
     private readonly multiDistribsService: MultiDistribsService,
     private readonly ordersService: OrdersService,
     private readonly catalogService: CatalogsService,
-    private readonly placeService: PlacesService
+    private readonly placeService: PlacesService,
+    private readonly userGroupsService: UserGroupsService,
+    private readonly volunteersService: VolunteersService,
   ) {}
 
   /**
    * QUERIES
    */
 
+  @UseGuards(GqlAuthGuard)
   @Query(() => Distribution)
   async distribution(@Args({ name: 'id', type: () => Int }) id: number) {
     const distribution = await this.distributionsService.findOneDistribution(id);
@@ -95,8 +103,15 @@ export class DistributionsResolver {
 
   @ResolveField(() => [UserOrder])
   async userOrders(
-    @Parent() parent: Distribution & { userOrders?: Promise<UserOrder[]> },
+    @Parent()
+    parent: Distribution & { userOrders?: Promise<UserOrder[]>; multiDistribId?: number },
+    @CurrentUser() currentUser: UserEntity,
   ) {
+    if (!(await this.canSeeOrders(currentUser, parent))) {
+      throw new ForbiddenException(
+        'You do not have the authorization to see the orders of this distribution',
+      );
+    }
     if (parent.userOrders) {
       return parent.userOrders;
     }
@@ -118,5 +133,30 @@ export class DistributionsResolver {
       return this.multiDistribsService.finder.one(parent.multiDistribId);
     }
     throw new NotFoundException();
+  }
+
+  /**
+   * HELPERS
+   */
+  /** Mêmes droits que les feuilles d'émargement (AttendanceListResolver). */
+  private async canSeeOrders(
+    currentUser: UserEntity | undefined,
+    { catalogId, multiDistribId }: { catalogId: number; multiDistribId?: number },
+  ): Promise<boolean> {
+    if (!currentUser?.id) return false;
+
+    const catalog = await this.catalogService.findOneById(catalogId);
+    if (!catalog) return false;
+    if (await this.userGroupsService.canManageCatalog(currentUser, catalog)) return true;
+
+    // La feuille d'un contrat classique couvre toutes ses distributions
+    const multiDistribIds =
+      catalog.type === 0
+        ? (await catalog.distributions).map((distribution) => distribution.multiDistribId)
+        : [multiDistribId];
+    return this.volunteersService.userIsVolunteerOfMultiDistribs(
+      [...new Set(multiDistribIds.filter(Boolean))],
+      currentUser.id,
+    );
   }
 }
