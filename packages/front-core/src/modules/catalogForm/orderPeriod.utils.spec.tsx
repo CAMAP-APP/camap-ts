@@ -10,6 +10,8 @@ const distrib = {
   isParticipating: false,
   orderStartDate: new Date(2026, 0, 10),
   orderEndDate: new Date(2026, 1, 15),
+  defaultOrderStartDate: new Date(2026, 0, 10),
+  defaultOrderEndDate: new Date(2026, 1, 15),
 };
 
 const variable = {
@@ -66,6 +68,27 @@ describe('getFirstOrderPeriod', () => {
       getFirstOrderPeriod({ catalog, values: { ...values, orderEndHoursBeforeDistrib }, now: NOW })?.end;
     expect(getEnd(24)).toEqual(distrib.orderEndDate);
     expect(getEnd(48)).toEqual(new Date(2026, 1, 18, 18));
+  });
+
+  it('goes back to the default dates of the distribution when the delays are cleared', () => {
+    const catalog = {
+      ...variable,
+      multiDistribs: [
+        {
+          ...distrib,
+          isParticipating: true,
+          orderStartDate: new Date(2026, 1, 19, 18),
+          orderEndDate: new Date(2026, 1, 19, 18),
+        },
+      ],
+      orderStartDaysBeforeDistrib: 1,
+      orderEndHoursBeforeDistrib: 24,
+    };
+    expect(getFirstOrderPeriod({ catalog, values, now: NOW })).toEqual({
+      start: distrib.defaultOrderStartDate,
+      end: distrib.defaultOrderEndDate,
+      status: OrderPeriodStatus.OK,
+    });
   });
 
   it('warns when the vendor only takes part in other distributions', () => {

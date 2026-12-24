@@ -38,6 +38,8 @@ Cependant, il est possible de personnaliser cette fenêtre de temps pour chaque 
 
 Si ces champs sont définis, lorsque le catalogue participe à une distribution ( dans `DistributionService.participate()` ), on va personnaliser la date d'ouverture et de fermeture de commande, et les stocker dans `Distribution.orderStartDate` et `Distribution.orderEndDate`. Ce sont ces champs au final qui vont être pris en compte par le code pour savoir si un adhérent peut commander ou pas.
 
+Quand on modifie un de ces champs sur un catalogue existant, les distributions à venir sont recalculées. Si on le vide, elles reprennent les dates de leur `MultiDistrib`.
+
 ### Absences ( contrats variables )
 
 Il est possible de définir une **plage d'absences** autorisée afin de permettre aux adhérents de pouvoir être absent lors de certaines distributions.

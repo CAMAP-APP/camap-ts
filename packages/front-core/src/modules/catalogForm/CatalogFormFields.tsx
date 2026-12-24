@@ -362,14 +362,11 @@ export const CatalogOrdersFields = ({ catalog }: CatalogProps) => {
   const [orderEndField, , orderEndHelpers] = useField<number | null>('orderEndHoursBeforeDistrib');
   const isVariable = catalog.type === CatalogType.TYPE_VARORDER;
 
-  // délai qui sera enregistré ; un délai vidé (contrat variable) ne modifie pas les distributions existantes
-  const newOrderEnd = isVariable
-    ? values.orderEndHoursBeforeDistrib
-    : values.orderEndHoursBeforeDistrib || DEFAULT_CLASSIC_ORDER_END_HOURS;
-  const isOrderEndChanged = newOrderEnd !== null && newOrderEnd !== initialValues.orderEndHoursBeforeDistrib;
+  // délai qui sera enregistré ; un délai vidé (contrat variable) redonne les dates par défaut, zéro équivaut à vide
+  const newOrderEnd = values.orderEndHoursBeforeDistrib || (isVariable ? null : DEFAULT_CLASSIC_ORDER_END_HOURS);
+  const isOrderEndChanged = newOrderEnd !== (initialValues.orderEndHoursBeforeDistrib || null);
   const isOrderStartChanged =
-    values.orderStartDaysBeforeDistrib !== initialValues.orderStartDaysBeforeDistrib &&
-    values.orderStartDaysBeforeDistrib !== '';
+    (values.orderStartDaysBeforeDistrib || null) !== (initialValues.orderStartDaysBeforeDistrib || null);
 
   // sans distribution à venir (nouveau catalogue, par exemple), rien n'est remplacé
   const hasFutureDistribution =

@@ -196,6 +196,24 @@ describe('Catalog form (e2e)', () => {
     expect(savedPast.raw_orderEndDate).toEqual(past.raw_orderEndDate);
   });
 
+  it('gives the default dates of the group back to the future distributions when the delays are cleared', async () => {
+    const { contact, catalog, past, future, firstDistribId } = await genData();
+    const multiDistrib = await future.multiDistrib;
+    const { result } = await update(contact, catalog.id, {
+      ...baseInput(contact.id, firstDistribId),
+      orderStartDaysBeforeDistrib: null,
+      orderEndHoursBeforeDistrib: null,
+    });
+    expect(result.notices).toEqual(['DISTRIBUTIONS_ORDER_START_UPDATED', 'DISTRIBUTIONS_ORDER_END_UPDATED']);
+
+    const savedFuture = await distributionsRepo.findOne(future.id);
+    expect(savedFuture.raw_orderStartDate).toEqual(multiDistrib.raw_orderStartDate);
+    expect(savedFuture.raw_orderEndDate).toEqual(multiDistrib.raw_orderEndDate);
+    expect(savedFuture.raw_orderStartDate).not.toEqual(future.raw_orderStartDate);
+    const savedPast = await distributionsRepo.findOne(past.id);
+    expect(savedPast.raw_orderStartDate).toEqual(past.raw_orderStartDate);
+  });
+
   it('closes the orders of a classic contract 72 hours before by default, and ignores the variable options', async () => {
     const { contact, catalog, firstDistribId } = await genData(CatalogType.TYPE_CONSTORDERS);
     const { result } = await update(contact, catalog.id, {

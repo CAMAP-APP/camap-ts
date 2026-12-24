@@ -63,15 +63,18 @@ export const getFirstOrderPeriod = ({ catalog, values, now = new Date() }: Param
   const endHours = values.orderEndHoursBeforeDistrib || (isVariable ? null : DEFAULT_CLASSIC_ORDER_END_HOURS);
 
   // un délai inchangé ne modifie pas les dates d'une distribution où le producteur est déjà inscrit
-  const keepsStart = distrib.isParticipating && startDays === (catalog.orderStartDaysBeforeDistrib ?? null);
-  const keepsEnd = distrib.isParticipating && endHours === (catalog.orderEndHoursBeforeDistrib ?? null);
+  const keepsStart = distrib.isParticipating && startDays === (catalog.orderStartDaysBeforeDistrib || null);
+  const keepsEnd = distrib.isParticipating && endHours === (catalog.orderEndHoursBeforeDistrib || null);
 
-  const defaultEnd = distrib.orderEndDate ? new Date(distrib.orderEndDate) : null;
+  // un délai vidé redonne les dates par défaut de la distribution
+  const endDate = keepsEnd ? distrib.orderEndDate : distrib.defaultOrderEndDate;
+  const defaultEnd = endDate ? new Date(endDate) : null;
   const end = endHours === null || keepsEnd ? defaultEnd : subHours(distribDate, endHours);
   if (!end) return null;
 
   const catalogStart = startOfDay(values.startDate);
-  const defaultStart = distrib.orderStartDate ? new Date(distrib.orderStartDate) : catalogStart;
+  const startDate = keepsStart ? distrib.orderStartDate : distrib.defaultOrderStartDate;
+  const defaultStart = startDate ? new Date(startDate) : catalogStart;
   const opening = startDays === null || keepsStart ? defaultStart : subDays(distribDate, startDays);
   // un contrat classique est ouvert aux souscriptions dès le début du catalogue
   const start = isVariable ? max([catalogStart, opening]) : catalogStart;

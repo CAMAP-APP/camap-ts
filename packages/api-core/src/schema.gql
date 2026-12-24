@@ -456,6 +456,8 @@ type CatalogFormMultiDistrib {
   isParticipating: Boolean!
   orderStartDate: DateTime
   orderEndDate: DateTime
+  defaultOrderStartDate: DateTime
+  defaultOrderEndDate: DateTime
 }
 
 type CatalogForm {
