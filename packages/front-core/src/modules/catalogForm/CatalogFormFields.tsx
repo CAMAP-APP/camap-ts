@@ -275,15 +275,18 @@ export const CatalogDescriptionField = ({ catalog }: CatalogProps) => {
 export const CatalogVolunteersField = () => {
   const t = useFormTranslation();
   return (
-    <Grid item xs={12} sm={6}>
-      <FormTextField
-        name="distributorNum"
-        type="number"
-        label={t('distributorNum')}
-        helperText={t('distributorNumHelper')}
-        inputProps={{ min: 0, max: MAX_VOLUNTEERS, step: 1 }}
-      />
-    </Grid>
+    <>
+      <SectionTitle>{t('volunteers')}</SectionTitle>
+      <Grid item xs={12} sm={6}>
+        <FormTextField
+          name="distributorNum"
+          type="number"
+          label={t('distributorNum')}
+          helperText={t('distributorNumHelper')}
+          inputProps={{ min: 0, max: MAX_VOLUNTEERS, step: 1 }}
+        />
+      </Grid>
+    </>
   );
 };
 
