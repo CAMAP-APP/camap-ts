@@ -15,6 +15,7 @@
   "noFirstDistrib": "Non précisée",
   "noDistribPlanned": "Aucune distribution n'est planifiée entre ces dates. Vous pourrez préciser la première distribution plus tard.",
   "orderPeriod": "Commandes pour la première distribution : du {{start}} au {{end}}.",
+  "orderPeriodDefaultEnd": "Commandes pour la première distribution : du {{start}} au {{end}} (délai par défaut : 3 jours avant la distribution).",
   "orderPeriod_CLOSED_BEFORE_START": "Personne ne pourra commander pour la première distribution : les commandes ferment le {{end}}, avant la date de début du catalogue. Avancez la date de début ou réduisez le délai de fermeture.",
   "orderPeriod_ALREADY_CLOSED": "Les commandes pour la première distribution sont fermées depuis le {{end}}. Choisissez une distribution plus lointaine ou réduisez le délai de fermeture.",
   "orderPeriod_NEVER_OPEN": "Personne ne pourra commander pour la première distribution : les commandes ouvriraient le {{start}}, mais fermeraient le {{end}}. L'ouverture doit être avant la fermeture : vérifiez les deux délais.",

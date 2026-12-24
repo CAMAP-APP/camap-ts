@@ -198,7 +198,7 @@ const FirstOrderPeriod = ({ catalog }: CatalogProps) => {
   const period = getFirstOrderPeriod({ catalog, values });
   if (!period) return null;
 
-  const { start, end, status } = period;
+  const { start, end, isDefaultEndDelay, status } = period;
   const isShown = status === OrderPeriodStatus.OK || status === OrderPeriodStatus.SHORT;
   const { firstDistributionDay } = catalog;
   const dates = {
@@ -209,7 +209,7 @@ const FirstOrderPeriod = ({ catalog }: CatalogProps) => {
   return (
     <Grid item xs={12} aria-live="polite">
       <Alert severity={status === OrderPeriodStatus.OK ? 'info' : 'warning'} variant="standard">
-        {isShown && <div>{t('orderPeriod', dates)}</div>}
+        {isShown && <div>{t(isDefaultEndDelay ? 'orderPeriodDefaultEnd' : 'orderPeriod', dates)}</div>}
         {status !== OrderPeriodStatus.OK && <div>{t(`orderPeriod_${status}`, dates)}</div>}
       </Alert>
     </Grid>

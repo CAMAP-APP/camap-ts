@@ -22,6 +22,8 @@ export enum OrderPeriodStatus {
 export interface OrderPeriod {
   start: Date;
   end: Date;
+  /** La fermeture vient du délai par défaut des contrats classiques */
+  isDefaultEndDelay: boolean;
   status: OrderPeriodStatus;
 }
 
@@ -66,6 +68,8 @@ export const getFirstOrderPeriod = ({ catalog, values, now = new Date() }: Param
   const keepsStart = distrib.isParticipating && startDays === (catalog.orderStartDaysBeforeDistrib || null);
   const keepsEnd = distrib.isParticipating && endHours === (catalog.orderEndHoursBeforeDistrib || null);
 
+  const isDefaultEndDelay = !isVariable && !values.orderEndHoursBeforeDistrib && !keepsEnd;
+
   // un délai vidé redonne les dates par défaut de la distribution
   const endDate = keepsEnd ? distrib.orderEndDate : distrib.defaultOrderEndDate;
   const defaultEnd = endDate ? new Date(endDate) : null;
@@ -82,5 +86,5 @@ export const getFirstOrderPeriod = ({ catalog, values, now = new Date() }: Param
   // sans aucune inscription, le producteur sera inscrit plus tard : la période reste utile
   const isMissing = !distrib.isParticipating && catalog.multiDistribs.some(({ isParticipating }) => isParticipating);
   const status = isMissing ? OrderPeriodStatus.NOT_PARTICIPATING : getStatus(catalogStart, start, end, now);
-  return { start, end, status };
+  return { start, end, isDefaultEndDelay, status };
 };
