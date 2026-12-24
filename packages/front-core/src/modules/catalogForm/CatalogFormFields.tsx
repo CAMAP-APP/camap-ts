@@ -257,14 +257,17 @@ export const CatalogDescriptionField = ({ catalog }: CatalogProps) => {
   const t = useFormTranslation();
   const [, , { setValue }] = useField<string>('description');
   return (
-    <Grid item xs={12}>
-      <HtmlEditor
-        id="catalog-description"
-        label={t('description')}
-        initialValue={catalog.description ?? ''}
-        onChange={setValue}
-      />
-    </Grid>
+    <>
+      <SectionTitle>{t('description')}</SectionTitle>
+      <Grid item xs={12}>
+        <HtmlEditor
+          id="catalog-description"
+          label={t('description')}
+          initialValue={catalog.description ?? ''}
+          onChange={setValue}
+        />
+      </Grid>
+    </>
   );
 };
 
