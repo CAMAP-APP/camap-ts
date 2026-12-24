@@ -42,31 +42,22 @@ export class AttendanceListResolver {
       throw new NotFoundException();
     }
 
-    const canManageAllCatalogs = await this.userGroupsService.canManageAllCatalogs(
-      user,
-      catalog.groupId,
-    );
-    if (!canManageAllCatalogs) {
-      const canManageCatalog = await this.userGroupsService.canManageCatalog(
-        user,
-        catalog,
+    // Gestionnaires du catalogue, comme la page /distribution/csaList de camap-hx, et
+    // bénévoles d'une de ses distributions. Pas de canManageAllCatalogs() ici : il
+    // accepte aussi un droit limité à un autre catalogue du groupe.
+    const canManageCatalog = await this.userGroupsService.canManageCatalog(user, catalog);
+    if (!canManageCatalog) {
+      const catalogDistributions = await catalog.distributions;
+      const catalogMultiDistribIds = [
+        ...new Set(
+          catalogDistributions.map((distribution) => distribution.multiDistribId),
+        ),
+      ];
+      const isVolunteer = await this.volunteersService.userIsVolunteerOfMultiDistribs(
+        catalogMultiDistribIds,
+        user.id,
       );
-      if (!canManageCatalog) {
-        const catalogDistributions = await catalog.distributions;
-        const catalogMultiDistribIds = [
-          ...new Set(
-            catalogDistributions.map((distribution) => distribution.multiDistribId),
-          ),
-        ];
-        const isVolunteer =
-          await this.volunteersService.userIsVolunteerOfMultiDistribs(
-            catalogMultiDistribIds,
-            user.id,
-          );
-        if (!isVolunteer) {
-          throw new UnauthorizedException();
-        }
-      }
+      if (!isVolunteer) throw new UnauthorizedException();
     }
 
     // catalog.endDate est à minuit : sans fin de journée, une distribution
@@ -108,6 +99,17 @@ export class AttendanceListResolver {
     if (!distribution) throw new NotFoundException();
     if (catalog.id !== distribution.catalogId) {
       throw new InternalServerErrorException();
+    }
+
+    // Gestionnaires du catalogue, comme la page /distribution/csaList de camap-hx, et
+    // bénévoles de cette distribution.
+    const canManageCatalog = await this.userGroupsService.canManageCatalog(user, catalog);
+    if (!canManageCatalog) {
+      const isVolunteer = await this.volunteersService.userIsVolunteerOfMultiDistribs(
+        [distribution.multiDistribId],
+        user.id,
+      );
+      if (!isVolunteer) throw new UnauthorizedException();
     }
 
     const userOrders = await distribution.userOrders;
