@@ -39,6 +39,12 @@ export class RegisterInput {
   readonly invitedGroupId?: number;
 
   @Field({ nullable: true })
+  readonly invitedUserEmail?: string;
+
+  @Field({ nullable: true })
+  readonly invitationKey?: string;
+
+  @Field({ nullable: true })
   readonly email2?: string;
 
   @Field({ nullable: true })

@@ -33,10 +33,10 @@ export class CsaSubscriptionsService {
     catalogId: number
   ) {
     return this.subscriptionsRepo.findOne({
-      where: {
-        userId,
-        catalogId
-      },
+      where: [
+        { userId, catalogId },
+        { userId2: userId, catalogId },
+      ],
     });
   }
 

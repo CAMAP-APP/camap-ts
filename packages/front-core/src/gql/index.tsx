@@ -1119,6 +1119,8 @@ export type QueryGetGroupsOnMapArgs = {
 
 export type QueryGetInvitedUserToRegisterArgs = {
   email: Scalars['String'];
+  groupId: Scalars['Int'];
+  invitationKey: Scalars['String'];
 };
 
 
@@ -1317,7 +1319,9 @@ export type RegisterInput = {
   email2?: InputMaybe<Scalars['String']>;
   firstName: Scalars['String'];
   firstName2?: InputMaybe<Scalars['String']>;
+  invitationKey?: InputMaybe<Scalars['String']>;
   invitedGroupId?: InputMaybe<Scalars['Int']>;
+  invitedUserEmail?: InputMaybe<Scalars['String']>;
   lastName: Scalars['String'];
   lastName2?: InputMaybe<Scalars['String']>;
   password: Scalars['String'];
@@ -1901,6 +1905,8 @@ export type CreateVendorImageMutation = { __typename?: 'Mutation', createVendorI
 
 export type GetInvitedUserToRegisterQueryVariables = Exact<{
   email: Scalars['String'];
+  groupId: Scalars['Int'];
+  invitationKey: Scalars['String'];
 }>;
 
 
@@ -3990,8 +3996,12 @@ export type CreateVendorImageMutationHookResult = ReturnType<typeof useCreateVen
 export type CreateVendorImageMutationResult = Apollo.MutationResult<CreateVendorImageMutation>;
 export type CreateVendorImageMutationOptions = Apollo.BaseMutationOptions<CreateVendorImageMutation, CreateVendorImageMutationVariables>;
 export const GetInvitedUserToRegisterDocument = gql`
-    query getInvitedUserToRegister($email: String!) {
-  getInvitedUserToRegister(email: $email) {
+    query getInvitedUserToRegister($email: String!, $groupId: Int!, $invitationKey: String!) {
+  getInvitedUserToRegister(
+    email: $email
+    groupId: $groupId
+    invitationKey: $invitationKey
+  ) {
     firstName
     lastName
     email
@@ -4021,6 +4031,8 @@ export const GetInvitedUserToRegisterDocument = gql`
  * const { data, loading, error } = useGetInvitedUserToRegisterQuery({
  *   variables: {
  *      email: // value for 'email'
+ *      groupId: // value for 'groupId'
+ *      invitationKey: // value for 'invitationKey'
  *   },
  * });
  */
