@@ -56,7 +56,7 @@ export type Catalog = {
   subscriptions: Array<CsaSubscriptionType>;
   subscriptionsCount: Scalars['Int'];
   type: CatalogType;
-  user?: Maybe<User>;
+  user?: Maybe<Contact>;
   vendor: Vendor;
 };
 
@@ -131,6 +131,27 @@ export enum CatalogType {
   TYPE_CONSTORDERS = 'TYPE_CONSTORDERS',
   TYPE_VARORDER = 'TYPE_VARORDER'
 }
+
+export type Contact = {
+  __typename?: 'Contact';
+  email?: Maybe<Scalars['String']>;
+  firstName: Scalars['String'];
+  id: Scalars['Int'];
+  lastName: Scalars['String'];
+  phone?: Maybe<Scalars['String']>;
+};
+
+export type ControlKeyUser = {
+  __typename?: 'ControlKeyUser';
+  email: Scalars['String'];
+  email2?: Maybe<Scalars['String']>;
+  firstName: Scalars['String'];
+  firstName2?: Maybe<Scalars['String']>;
+  id: Scalars['Int'];
+  lastName: Scalars['String'];
+  lastName2?: Maybe<Scalars['String']>;
+  notifications: UserNotifications;
+};
 
 export type CreateCatalogInput = {
   catalogMinOrdersTotal?: InputMaybe<Scalars['Float']>;
@@ -349,7 +370,7 @@ export type Group = {
   multiDistribs: Array<MultiDistrib>;
   name: Scalars['String'];
   txtDistrib?: Maybe<Scalars['String']>;
-  user?: Maybe<User>;
+  user?: Maybe<Contact>;
   userGroup?: Maybe<UserGroup>;
   users?: Maybe<Array<User>>;
 };
@@ -593,6 +614,7 @@ export type Mutation = {
   recordMassPayments: Scalars['Int'];
   register: User;
   removeUsersFromGroup: RemoveUsersFromGroupResponse;
+  requestVendorClaim: Scalars['Boolean'];
   sendInvitesToNewMembers: SendInvitesToNewMembersResponse;
   setGroupImage: Group;
   setProductImage: Product;
@@ -600,6 +622,7 @@ export type Mutation = {
   updateCatalog: UpdateCatalogResult;
   updateUser: UpdateUserResult;
   updateUserNotifications: User;
+  updateUserNotificationsByControlKey: ControlKeyUser;
   updateVendor: Vendor;
   validateOperation: Operation;
 };
@@ -618,6 +641,7 @@ export type MutationCancelRequestArgs = {
 
 
 export type MutationClaimVendorArgs = {
+  claimKey: Scalars['String'];
   vendorId: Scalars['Int'];
 };
 
@@ -698,7 +722,7 @@ export type MutationDeleteOperationArgs = {
 
 export type MutationImportAndCreateMembersArgs = {
   groupId: Scalars['Int'];
-  withAccounts: Array<Scalars['Int']>;
+  withAccounts: Array<Scalars['String']>;
   withoutAccounts: Array<SendInvitesToNewMembersInput>;
 };
 
@@ -756,9 +780,14 @@ export type MutationRemoveUsersFromGroupArgs = {
 };
 
 
+export type MutationRequestVendorClaimArgs = {
+  vendorId: Scalars['Int'];
+};
+
+
 export type MutationSendInvitesToNewMembersArgs = {
   groupId: Scalars['Int'];
-  withAccounts: Array<Scalars['Int']>;
+  withAccounts: Array<Scalars['String']>;
   withoutAccounts: Array<SendInvitesToNewMembersInput>;
 };
 
@@ -802,6 +831,12 @@ export type MutationUpdateUserArgs = {
 
 
 export type MutationUpdateUserNotificationsArgs = {
+  input: UpdateUserNotificationsInput;
+};
+
+
+export type MutationUpdateUserNotificationsByControlKeyArgs = {
+  controlKey: Scalars['String'];
   input: UpdateUserNotificationsInput;
 };
 
@@ -985,7 +1020,7 @@ export type Query = {
   getMembershipFormData: MembershipFormData;
   getMessagesForGroup: Array<Message>;
   getOrderableCatalogsFromMultiDistrib: Array<Catalog>;
-  getUserFromControlKey: User;
+  getUserFromControlKey: ControlKeyUser;
   getUserListCount: UserList;
   getUserListInGroupByListType: Array<User>;
   getUserLists: Array<UserList>;
@@ -993,7 +1028,6 @@ export type Query = {
   getUserMessagesForGroup: Array<Message>;
   getUsersFromEmails: Array<ExistingAccount>;
   getVendorProfessions: Array<VendorProfession>;
-  getVendorWithEmailCheck: Vendor;
   getVendorsByUserId: Array<Vendor>;
   getVendorsFromCompanyNumber: Array<Vendor>;
   getWaitingListsOfGroup: Array<WaitingList>;
@@ -1010,7 +1044,6 @@ export type Query = {
   memberBalances: Array<MemberBalance>;
   message: Message;
   multiDistribs: Array<MultiDistrib>;
-  multiDistribution: MultiDistrib;
   myGroups: Array<GroupPreview>;
   newCatalogForm: CatalogForm;
   place: Place;
@@ -1184,11 +1217,6 @@ export type QueryGetUsersFromEmailsArgs = {
 };
 
 
-export type QueryGetVendorWithEmailCheckArgs = {
-  vendorId: Scalars['Int'];
-};
-
-
 export type QueryGetVendorsByUserIdArgs = {
   userId: Scalars['Int'];
 };
@@ -1259,11 +1287,6 @@ export type QueryMultiDistribsArgs = {
   groupId: Scalars['Int'];
   nextMultiDistribIfEmpty?: InputMaybe<Scalars['Boolean']>;
   toDate: Scalars['DateTime'];
-};
-
-
-export type QueryMultiDistributionArgs = {
-  id: Scalars['Int'];
 };
 
 
@@ -1364,6 +1387,7 @@ export type SendInvitesToNewMembersInput = {
 
 export type SendInvitesToNewMembersResponse = {
   __typename?: 'SendInvitesToNewMembersResponse';
+  invitedAccounts: Array<Scalars['Int']>;
   withAccounts: Array<Scalars['Int']>;
   withoutAccounts: Array<Scalars['String']>;
 };
@@ -1443,7 +1467,6 @@ export type UpdateUserInput = {
 };
 
 export type UpdateUserNotificationsInput = {
-  controlKey?: InputMaybe<Scalars['String']>;
   hasEmailNotif4h?: InputMaybe<Scalars['Boolean']>;
   hasEmailNotif24h?: InputMaybe<Scalars['Boolean']>;
   hasEmailNotifOuverture?: InputMaybe<Scalars['Boolean']>;
@@ -1821,7 +1844,7 @@ export type AttendanceClassicContractQueryVariables = Exact<{
 }>;
 
 
-export type AttendanceClassicContractQuery = { __typename?: 'Query', attendanceClassicContract: { __typename?: 'AttendanceClassicContract', catalog: { __typename?: 'Catalog', id: number, name: string, startDate: any, endDate: any, user?: { __typename?: 'User', id: number, firstName: string, lastName: string, phone?: string | null, email: string } | null, vendor: { __typename?: 'Vendor', id: number, name: string, phone?: string | null, email?: string | null }, group: { __typename?: 'Group', id: number, name: string, txtDistrib?: string | null }, products: Array<{ __typename?: 'Product', id: number, name: string, unitType: number, qt: number }> }, distributions: Array<{ __typename?: 'Distribution', id: number, date: any, userOrders: Array<{ __typename?: 'UserOrder', id: number, userId: number, smartQt: string, productId: number, quantity: number }> }>, subscriptions: Array<{ __typename?: 'CsaSubscriptionType', id: number, absentDistribIds?: string | null, user: { __typename?: 'User', id: number, lastName: string, firstName: string, lastName2?: string | null, firstName2?: string | null, phone?: string | null }, user2?: { __typename?: 'User', id: number, lastName: string, firstName: string, lastName2?: string | null, firstName2?: string | null, phone?: string | null } | null }> } };
+export type AttendanceClassicContractQuery = { __typename?: 'Query', attendanceClassicContract: { __typename?: 'AttendanceClassicContract', catalog: { __typename?: 'Catalog', id: number, name: string, startDate: any, endDate: any, user?: { __typename?: 'Contact', id: number, firstName: string, lastName: string, phone?: string | null, email?: string | null } | null, vendor: { __typename?: 'Vendor', id: number, name: string, phone?: string | null, email?: string | null }, group: { __typename?: 'Group', id: number, name: string, txtDistrib?: string | null }, products: Array<{ __typename?: 'Product', id: number, name: string, unitType: number, qt: number }> }, distributions: Array<{ __typename?: 'Distribution', id: number, date: any, userOrders: Array<{ __typename?: 'UserOrder', id: number, userId: number, smartQt: string, productId: number, quantity: number }> }>, subscriptions: Array<{ __typename?: 'CsaSubscriptionType', id: number, absentDistribIds?: string | null, user: { __typename?: 'User', id: number, lastName: string, firstName: string, lastName2?: string | null, firstName2?: string | null, phone?: string | null }, user2?: { __typename?: 'User', id: number, lastName: string, firstName: string, lastName2?: string | null, firstName2?: string | null, phone?: string | null } | null }> } };
 
 export type AttendanceVariableContractQueryVariables = Exact<{
   catalogId: Scalars['Int'];
@@ -1829,7 +1852,7 @@ export type AttendanceVariableContractQueryVariables = Exact<{
 }>;
 
 
-export type AttendanceVariableContractQuery = { __typename?: 'Query', attendanceVariableContract: { __typename?: 'AttendanceVariableContract', catalog: { __typename?: 'Catalog', id: number, name: string, startDate: any, endDate: any, user?: { __typename?: 'User', id: number, firstName: string, lastName: string, phone?: string | null, email: string } | null, vendor: { __typename?: 'Vendor', id: number, name: string, phone?: string | null, email?: string | null }, group: { __typename?: 'Group', id: number, name: string, txtDistrib?: string | null } }, subscriptions: Array<{ __typename?: 'CsaSubscriptionType', id: number, balance: number, absentDistribIds?: string | null, user: { __typename?: 'User', id: number, lastName: string, firstName: string, lastName2?: string | null, firstName2?: string | null, phone?: string | null } }>, distribution: { __typename?: 'Distribution', id: number, date: any, userOrders: Array<{ __typename?: 'UserOrder', id: number, userId: number, quantity: number, smartQt: string, subscriptionId?: number | null, productPrice: number, product: { __typename?: 'Product', id: number, name: string, qt: number, unitType: number, price: number, ref?: string | null, multiWeight: boolean } }>, multiDistrib: { __typename?: 'MultiDistrib', id: number, volunteers: Array<{ __typename?: 'Volunteer', volunteerRole: { __typename?: 'VolunteerRole', id: number, name: string, catalogId?: number | null, groupId: number }, user: { __typename?: 'User', id: number, lastName: string, firstName: string, phone?: string | null, email: string } }> } } } };
+export type AttendanceVariableContractQuery = { __typename?: 'Query', attendanceVariableContract: { __typename?: 'AttendanceVariableContract', catalog: { __typename?: 'Catalog', id: number, name: string, startDate: any, endDate: any, user?: { __typename?: 'Contact', id: number, firstName: string, lastName: string, phone?: string | null, email?: string | null } | null, vendor: { __typename?: 'Vendor', id: number, name: string, phone?: string | null, email?: string | null }, group: { __typename?: 'Group', id: number, name: string, txtDistrib?: string | null } }, subscriptions: Array<{ __typename?: 'CsaSubscriptionType', id: number, balance: number, absentDistribIds?: string | null, user: { __typename?: 'User', id: number, lastName: string, firstName: string, lastName2?: string | null, firstName2?: string | null, phone?: string | null } }>, distribution: { __typename?: 'Distribution', id: number, date: any, userOrders: Array<{ __typename?: 'UserOrder', id: number, userId: number, quantity: number, smartQt: string, subscriptionId?: number | null, productPrice: number, product: { __typename?: 'Product', id: number, name: string, qt: number, unitType: number, price: number, ref?: string | null, multiWeight: boolean } }>, multiDistrib: { __typename?: 'MultiDistrib', id: number, volunteers: Array<{ __typename?: 'Volunteer', volunteerRole: { __typename?: 'VolunteerRole', id: number, name: string, catalogId?: number | null, groupId: number }, user: { __typename?: 'User', id: number, lastName: string, firstName: string, phone?: string | null, email: string } }> } } } };
 
 export type GetCatalogSubscriptionsQueryVariables = Exact<{
   id: Scalars['Int'];
@@ -2022,21 +2045,21 @@ export type GetUsersFromEmailsQuery = { __typename?: 'Query', getUsersFromEmails
 
 export type SendInvitesToNewMembersMutationVariables = Exact<{
   groupId: Scalars['Int'];
-  withAccounts: Array<Scalars['Int']> | Scalars['Int'];
+  withAccounts: Array<Scalars['String']> | Scalars['String'];
   withoutAccounts: Array<SendInvitesToNewMembersInput> | SendInvitesToNewMembersInput;
 }>;
 
 
-export type SendInvitesToNewMembersMutation = { __typename?: 'Mutation', sendInvitesToNewMembers: { __typename?: 'SendInvitesToNewMembersResponse', withAccounts: Array<number>, withoutAccounts: Array<string> } };
+export type SendInvitesToNewMembersMutation = { __typename?: 'Mutation', sendInvitesToNewMembers: { __typename?: 'SendInvitesToNewMembersResponse', withAccounts: Array<number>, withoutAccounts: Array<string>, invitedAccounts: Array<number> } };
 
 export type ImportAndCreateMembersMutationVariables = Exact<{
   groupId: Scalars['Int'];
-  withAccounts: Array<Scalars['Int']> | Scalars['Int'];
+  withAccounts: Array<Scalars['String']> | Scalars['String'];
   withoutAccounts: Array<SendInvitesToNewMembersInput> | SendInvitesToNewMembersInput;
 }>;
 
 
-export type ImportAndCreateMembersMutation = { __typename?: 'Mutation', importAndCreateMembers: { __typename?: 'SendInvitesToNewMembersResponse', withAccounts: Array<number>, withoutAccounts: Array<string> } };
+export type ImportAndCreateMembersMutation = { __typename?: 'Mutation', importAndCreateMembers: { __typename?: 'SendInvitesToNewMembersResponse', withAccounts: Array<number>, withoutAccounts: Array<string>, invitedAccounts: Array<number> } };
 
 export type GetUserMembershipsQueryVariables = Exact<{
   userId: Scalars['Int'];
@@ -2170,7 +2193,17 @@ export type GetUserFromControlKeyQueryVariables = Exact<{
 }>;
 
 
-export type GetUserFromControlKeyQuery = { __typename?: 'Query', getUserFromControlKey: { __typename?: 'User', id: number, firstName: string, lastName: string, email: string, firstName2?: string | null, lastName2?: string | null, email2?: string | null, phone2?: string | null, notifications: { __typename?: 'UserNotifications', hasEmailNotif4h: boolean, hasEmailNotif24h: boolean, hasEmailNotifOuverture: boolean } } };
+export type GetUserFromControlKeyQuery = { __typename?: 'Query', getUserFromControlKey: { __typename?: 'ControlKeyUser', id: number, firstName: string, lastName: string, firstName2?: string | null, lastName2?: string | null, email: string, email2?: string | null, notifications: { __typename?: 'UserNotifications', hasEmailNotif4h: boolean, hasEmailNotif24h: boolean, hasEmailNotifOuverture: boolean } } };
+
+export type ControlKeyUserInfosFragment = { __typename?: 'ControlKeyUser', id: number, firstName: string, lastName: string, firstName2?: string | null, lastName2?: string | null, email: string, email2?: string | null, notifications: { __typename?: 'UserNotifications', hasEmailNotif4h: boolean, hasEmailNotif24h: boolean, hasEmailNotifOuverture: boolean } };
+
+export type UpdateUserNotificationsByControlKeyMutationVariables = Exact<{
+  input: UpdateUserNotificationsInput;
+  controlKey: Scalars['String'];
+}>;
+
+
+export type UpdateUserNotificationsByControlKeyMutation = { __typename?: 'Mutation', updateUserNotificationsByControlKey: { __typename?: 'ControlKeyUser', id: number, firstName: string, lastName: string, firstName2?: string | null, lastName2?: string | null, email: string, email2?: string | null, notifications: { __typename?: 'UserNotifications', hasEmailNotif4h: boolean, hasEmailNotif24h: boolean, hasEmailNotifOuverture: boolean } } };
 
 export type BaseUserFragment = { __typename?: 'User', id: number, firstName: string, lastName: string, email: string };
 
@@ -2264,8 +2297,16 @@ export type GetVendorDistributionsCsvQueryVariables = Exact<{
 
 export type GetVendorDistributionsCsvQuery = { __typename?: 'Query', vendor: { __typename?: 'Vendor', id: number, allCatalogs: Array<{ __typename?: 'Catalog', id: number, name: string, group: { __typename?: 'Group', id: number, name: string }, products: Array<{ __typename?: 'Product', id: number, name: string, active: boolean }> }>, allDistributions: Array<{ __typename?: 'VendorDistributions', group: { __typename?: 'Group', id: number }, distributions: Array<{ __typename?: 'Distribution', id: number, date: any, catalog: { __typename?: 'Catalog', id: number }, userOrders: Array<{ __typename?: 'UserOrder', quantity: number, product: { __typename?: 'Product', id: number } }> }> }> } };
 
+export type RequestVendorClaimMutationVariables = Exact<{
+  vendorId: Scalars['Int'];
+}>;
+
+
+export type RequestVendorClaimMutation = { __typename?: 'Mutation', requestVendorClaim: boolean };
+
 export type ClaimVendorMutationVariables = Exact<{
   vendorId: Scalars['Int'];
+  claimKey: Scalars['String'];
 }>;
 
 
@@ -2393,6 +2434,22 @@ export const PlaceFragmentDoc = gql`
   address2
   zipCode
   city
+}
+    `;
+export const ControlKeyUserInfosFragmentDoc = gql`
+    fragment ControlKeyUserInfos on ControlKeyUser {
+  id
+  firstName
+  lastName
+  firstName2
+  lastName2
+  email
+  email2
+  notifications {
+    hasEmailNotif4h
+    hasEmailNotif24h
+    hasEmailNotifOuverture
+  }
 }
     `;
 export const BaseUserFragmentDoc = gql`
@@ -4612,7 +4669,7 @@ export type GetUsersFromEmailsQueryHookResult = ReturnType<typeof useGetUsersFro
 export type GetUsersFromEmailsLazyQueryHookResult = ReturnType<typeof useGetUsersFromEmailsLazyQuery>;
 export type GetUsersFromEmailsQueryResult = Apollo.QueryResult<GetUsersFromEmailsQuery, GetUsersFromEmailsQueryVariables>;
 export const SendInvitesToNewMembersDocument = gql`
-    mutation sendInvitesToNewMembers($groupId: Int!, $withAccounts: [Int!]!, $withoutAccounts: [SendInvitesToNewMembersInput!]!) {
+    mutation sendInvitesToNewMembers($groupId: Int!, $withAccounts: [String!]!, $withoutAccounts: [SendInvitesToNewMembersInput!]!) {
   sendInvitesToNewMembers(
     groupId: $groupId
     withAccounts: $withAccounts
@@ -4620,6 +4677,7 @@ export const SendInvitesToNewMembersDocument = gql`
   ) {
     withAccounts
     withoutAccounts
+    invitedAccounts
   }
 }
     `;
@@ -4652,7 +4710,7 @@ export type SendInvitesToNewMembersMutationHookResult = ReturnType<typeof useSen
 export type SendInvitesToNewMembersMutationResult = Apollo.MutationResult<SendInvitesToNewMembersMutation>;
 export type SendInvitesToNewMembersMutationOptions = Apollo.BaseMutationOptions<SendInvitesToNewMembersMutation, SendInvitesToNewMembersMutationVariables>;
 export const ImportAndCreateMembersDocument = gql`
-    mutation importAndCreateMembers($groupId: Int!, $withAccounts: [Int!]!, $withoutAccounts: [SendInvitesToNewMembersInput!]!) {
+    mutation importAndCreateMembers($groupId: Int!, $withAccounts: [String!]!, $withoutAccounts: [SendInvitesToNewMembersInput!]!) {
   importAndCreateMembers(
     groupId: $groupId
     withAccounts: $withAccounts
@@ -4660,6 +4718,7 @@ export const ImportAndCreateMembersDocument = gql`
   ) {
     withAccounts
     withoutAccounts
+    invitedAccounts
   }
 }
     `;
@@ -5384,16 +5443,10 @@ export type DeleteAccountMutationOptions = Apollo.BaseMutationOptions<DeleteAcco
 export const GetUserFromControlKeyDocument = gql`
     query getUserFromControlKey($id: Int!, $controlKey: String!, $groupId: Int) {
   getUserFromControlKey(id: $id, controlKey: $controlKey, groupId: $groupId) {
-    ... on User {
-      ...BaseUser
-      ...NotificationsUser
-      ...PartnerUser
-    }
+    ...ControlKeyUserInfos
   }
 }
-    ${BaseUserFragmentDoc}
-${NotificationsUserFragmentDoc}
-${PartnerUserFragmentDoc}`;
+    ${ControlKeyUserInfosFragmentDoc}`;
 
 /**
  * __useGetUserFromControlKeyQuery__
@@ -5424,6 +5477,40 @@ export function useGetUserFromControlKeyLazyQuery(baseOptions?: ApolloReactHooks
 export type GetUserFromControlKeyQueryHookResult = ReturnType<typeof useGetUserFromControlKeyQuery>;
 export type GetUserFromControlKeyLazyQueryHookResult = ReturnType<typeof useGetUserFromControlKeyLazyQuery>;
 export type GetUserFromControlKeyQueryResult = Apollo.QueryResult<GetUserFromControlKeyQuery, GetUserFromControlKeyQueryVariables>;
+export const UpdateUserNotificationsByControlKeyDocument = gql`
+    mutation UpdateUserNotificationsByControlKey($input: UpdateUserNotificationsInput!, $controlKey: String!) {
+  updateUserNotificationsByControlKey(input: $input, controlKey: $controlKey) {
+    ...ControlKeyUserInfos
+  }
+}
+    ${ControlKeyUserInfosFragmentDoc}`;
+export type UpdateUserNotificationsByControlKeyMutationFn = Apollo.MutationFunction<UpdateUserNotificationsByControlKeyMutation, UpdateUserNotificationsByControlKeyMutationVariables>;
+
+/**
+ * __useUpdateUserNotificationsByControlKeyMutation__
+ *
+ * To run a mutation, you first call `useUpdateUserNotificationsByControlKeyMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useUpdateUserNotificationsByControlKeyMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [updateUserNotificationsByControlKeyMutation, { data, loading, error }] = useUpdateUserNotificationsByControlKeyMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *      controlKey: // value for 'controlKey'
+ *   },
+ * });
+ */
+export function useUpdateUserNotificationsByControlKeyMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<UpdateUserNotificationsByControlKeyMutation, UpdateUserNotificationsByControlKeyMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<UpdateUserNotificationsByControlKeyMutation, UpdateUserNotificationsByControlKeyMutationVariables>(UpdateUserNotificationsByControlKeyDocument, options);
+      }
+export type UpdateUserNotificationsByControlKeyMutationHookResult = ReturnType<typeof useUpdateUserNotificationsByControlKeyMutation>;
+export type UpdateUserNotificationsByControlKeyMutationResult = Apollo.MutationResult<UpdateUserNotificationsByControlKeyMutation>;
+export type UpdateUserNotificationsByControlKeyMutationOptions = Apollo.BaseMutationOptions<UpdateUserNotificationsByControlKeyMutation, UpdateUserNotificationsByControlKeyMutationVariables>;
 export const UserAccountDocument = gql`
     query UserAccount {
   me {
@@ -6036,9 +6123,40 @@ export function useGetVendorDistributionsCsvLazyQuery(baseOptions?: ApolloReactH
 export type GetVendorDistributionsCsvQueryHookResult = ReturnType<typeof useGetVendorDistributionsCsvQuery>;
 export type GetVendorDistributionsCsvLazyQueryHookResult = ReturnType<typeof useGetVendorDistributionsCsvLazyQuery>;
 export type GetVendorDistributionsCsvQueryResult = Apollo.QueryResult<GetVendorDistributionsCsvQuery, GetVendorDistributionsCsvQueryVariables>;
+export const RequestVendorClaimDocument = gql`
+    mutation RequestVendorClaim($vendorId: Int!) {
+  requestVendorClaim(vendorId: $vendorId)
+}
+    `;
+export type RequestVendorClaimMutationFn = Apollo.MutationFunction<RequestVendorClaimMutation, RequestVendorClaimMutationVariables>;
+
+/**
+ * __useRequestVendorClaimMutation__
+ *
+ * To run a mutation, you first call `useRequestVendorClaimMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useRequestVendorClaimMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [requestVendorClaimMutation, { data, loading, error }] = useRequestVendorClaimMutation({
+ *   variables: {
+ *      vendorId: // value for 'vendorId'
+ *   },
+ * });
+ */
+export function useRequestVendorClaimMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<RequestVendorClaimMutation, RequestVendorClaimMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<RequestVendorClaimMutation, RequestVendorClaimMutationVariables>(RequestVendorClaimDocument, options);
+      }
+export type RequestVendorClaimMutationHookResult = ReturnType<typeof useRequestVendorClaimMutation>;
+export type RequestVendorClaimMutationResult = Apollo.MutationResult<RequestVendorClaimMutation>;
+export type RequestVendorClaimMutationOptions = Apollo.BaseMutationOptions<RequestVendorClaimMutation, RequestVendorClaimMutationVariables>;
 export const ClaimVendorDocument = gql`
-    mutation ClaimVendor($vendorId: Int!) {
-  claimVendor(vendorId: $vendorId)
+    mutation ClaimVendor($vendorId: Int!, $claimKey: String!) {
+  claimVendor(vendorId: $vendorId, claimKey: $claimKey)
 }
     `;
 export type ClaimVendorMutationFn = Apollo.MutationFunction<ClaimVendorMutation, ClaimVendorMutationVariables>;
@@ -6057,6 +6175,7 @@ export type ClaimVendorMutationFn = Apollo.MutationFunction<ClaimVendorMutation,
  * const [claimVendorMutation, { data, loading, error }] = useClaimVendorMutation({
  *   variables: {
  *      vendorId: // value for 'vendorId'
+ *      claimKey: // value for 'claimKey'
  *   },
  * });
  */

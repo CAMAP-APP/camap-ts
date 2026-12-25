@@ -60,20 +60,6 @@ export const convertAllEmptyStringsToNull = <T>(entity: T): T => {
 /**
  * HELPERS
  */
-export function isControlKeyValid(
-  cryptoService: CryptoService,
-  userId: number,
-  controlKey: string,
-  groupId?: number
-): boolean {
-  let stringToHash = '';
-  if (groupId) {
-    stringToHash += groupId;
-  }
-  stringToHash += userId;
-  return controlKey === cryptoService.sha1(stringToHash);
-}
-
 /**
  * Clé des liens d'invitation : valable pour un email et un groupe.
  * Même calcul que `Main.doInvite()` de camap-hx.

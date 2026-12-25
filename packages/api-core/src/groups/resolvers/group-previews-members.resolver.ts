@@ -2,6 +2,7 @@ import { ForbiddenException, NotFoundException, UseGuards } from '@nestjs/common
 import { ConfigService } from '@nestjs/config';
 import { Args, Int, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { addressSchemaNotRequired, phoneSchema, userSchema } from 'camap-common';
+import { randomBytes } from 'crypto';
 import { Transactional } from 'typeorm-transactional-cls-hooked';
 import { AuthService } from '../../auth/auth.service';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -11,7 +12,6 @@ import { getInvitationKey } from '../../common/utils';
 import { MailsService } from '../../mails/mails.service';
 import { CacheService } from '../../tools/cache.service';
 import { CryptoService } from '../../tools/crypto.service';
-import { CacheEntity } from '../../tools/models/cache.entity';
 import { VariableService } from '../../tools/variable.service';
 import { UserEntity } from '../../users/models/user.entity';
 import { UsersService } from '../../users/users.service';
@@ -112,7 +112,11 @@ export class GroupPreviewMembersResolver {
   @Mutation(() => SendInvitesToNewMembersResponse)
   async importAndCreateMembers(
     @Args('groupId', { type: () => Int }) groupId: number,
-    @Args('withAccounts', { type: () => [Int] }) withAccounts: number[],
+    @Args('withAccounts', {
+      type: () => [String],
+      description: 'Emails of the existing accounts: an id alone does not prove that the manager knows the person',
+    })
+    withAccounts: string[],
     @Args('withoutAccounts', { type: () => [SendInvitesToNewMembersInput] })
     withoutAccounts: SendInvitesToNewMembersInput[],
     @CurrentUser() currentUser: UserEntity,
@@ -165,27 +169,24 @@ export class GroupPreviewMembersResolver {
       }
     }
 
-    const hashedUserEmails = withoutAccounts.map((user) =>
-      this.cryptoService.sha1(user.email),
-    );
-    // Store change password token in Cache
+    // Store change password token in Cache. Never return it: it opens the account.
     const twoWeeksInSeconds = 60 * 60 * 24 * 7 * 2;
-    const caches = await Promise.all(
-      newAccounts.map(
-        (user, index) =>
-          user &&
-          this.cacheService.set(
-            `${CacheService.PREFIXES.changePassword}-${hashedUserEmails[index]}`,
-            `i${user.id.toString()}`, // Haxe will be in charge of parsing this. We add an "i" to allow haxe parser to parse the user id.
-            twoWeeksInSeconds,
-          ),
-      ),
+    const tokens = await Promise.all(
+      newAccounts.map(async (user) => {
+        const token = `${CacheService.PREFIXES.changePassword}-${randomBytes(32).toString('hex')}`;
+        await this.cacheService.set(
+          token,
+          `i${user.id.toString()}`, // Haxe will be in charge of parsing this. We add an "i" to allow haxe parser to parse the user id.
+          twoWeeksInSeconds,
+        );
+        return token;
+      }),
     );
 
     // Add them to the group
     await Promise.all(
       newAccounts.map(
-        (user) => user && this.userGroupsService.create(user.id, groupId),
+        (user) => this.userGroupsService.create(user.id, groupId),
       ),
     );
 
@@ -194,11 +195,9 @@ export class GroupPreviewMembersResolver {
     // Send emails
     await Promise.all(
       newAccounts.map((recipient, index) => {
-        if (!recipient) return;
-        const token = caches[index].name;
-        let link = `${this.configService.get(
+        const link = `${this.configService.get(
           'CAMAP_HOST',
-        )}/user/forgottenPassword/${token}/${
+        )}/user/forgottenPassword/${tokens[index]}/${
           recipient.id
         }/true?mtm_campaign=new-user-created-by-other&mtm_medium=email`;
 
@@ -218,17 +217,15 @@ export class GroupPreviewMembersResolver {
       }),
     );
 
-    // For users with an account, we will add them to the group and send them an email
-    let usersWithAccount = await Promise.all(
-      withAccounts.map((id) => this.usersService.findOne(id)),
+    // For users with an account, we will add them to the group and send them an email.
+    // An account without any group is only invited: once in the group, its admin could log in as this person.
+    const existingUsers = await this.findNonMembersByEmails(withAccounts, groupId);
+    const numbersOfGroups = await Promise.all(
+      existingUsers.map((user) => this.userGroupsService.count({ where: { userId: user.id } })),
     );
-    // Filter users who are already member of this group
-    const usersWithAccountInGroup = await Promise.all(
-      usersWithAccount.map((u) => this.userGroupsService.get(u, groupId)),
-    );
-    usersWithAccount = usersWithAccount.filter(
-      (_, index) => !usersWithAccountInGroup[index],
-    );
+    const usersWithAccount = existingUsers.filter((_, index) => numbersOfGroups[index] > 0);
+    const usersToInvite = existingUsers.filter((_, index) => numbersOfGroups[index] === 0);
+    await this.sendInvitesToJoinGroup(usersToInvite, group, currentUser);
 
     // Add them to the group
     await Promise.all(
@@ -258,8 +255,9 @@ export class GroupPreviewMembersResolver {
     );
 
     return {
-      withoutAccounts: caches.filter((c) => !!c).map((c) => c.name),
+      withoutAccounts: newAccounts.map((u) => u.email),
       withAccounts: usersWithAccount.map((u) => u.id),
+      invitedAccounts: usersToInvite.map((u) => u.id),
     };
   }
 
@@ -267,7 +265,11 @@ export class GroupPreviewMembersResolver {
   @Mutation(() => SendInvitesToNewMembersResponse)
   async sendInvitesToNewMembers(
     @Args('groupId', { type: () => Int }) groupId: number,
-    @Args('withAccounts', { type: () => [Int] }) withAccounts: number[],
+    @Args('withAccounts', {
+      type: () => [String],
+      description: 'Emails of the existing accounts: an id alone does not prove that the manager knows the person',
+    })
+    withAccounts: string[],
     @Args('withoutAccounts', { type: () => [SendInvitesToNewMembersInput] })
     withoutAccounts: SendInvitesToNewMembersInput[],
     @CurrentUser() currentUser: UserEntity,
@@ -294,14 +296,12 @@ export class GroupPreviewMembersResolver {
     );
     // Stock invites in Cache
     const twoWeeksInSeconds = 60 * 60 * 24 * 7 * 2;
-    const caches: CacheEntity[] = [];
     for (const [index, user] of withoutAccounts.entries()) {
-      const cache = await this.cacheService.set(
+      await this.cacheService.set(
         `${CacheService.PREFIXES.invitation}-${hashedUserEmails[index]}`,
         JSON.stringify(user),
         twoWeeksInSeconds,
       );
-      caches.push(cache);
     }
 
     const theme = await this.variableService.getTheme();
@@ -332,22 +332,42 @@ export class GroupPreviewMembersResolver {
     );
 
     // For users with an account, we will send them a invite to join the group
-    let usersWithAccount = await Promise.all(
-      withAccounts.map((id) => this.usersService.findOne(id)),
-    );
-    // Filter users who are already member of this group
-    const usersWithAccountInGroup = await Promise.all(
-      usersWithAccount.map((u) => this.userGroupsService.get(u, groupId)),
-    );
-    usersWithAccount = usersWithAccount.filter(
-      (_, index) => !usersWithAccountInGroup[index],
-    );
+    const usersWithAccount = await this.findNonMembersByEmails(withAccounts, groupId);
+    await this.sendInvitesToJoinGroup(usersWithAccount, group, currentUser);
 
-    // Send invites by email
+    return {
+      withoutAccounts: withoutAccounts.map((u) => u.email),
+      withAccounts: usersWithAccount.map((u) => u.id),
+      invitedAccounts: [],
+    };
+  }
+
+  /**
+   * HELPERS
+   */
+  /** Comptes portant un de ces emails, sans ceux qui sont déjà membres du groupe. */
+  private async findNonMembersByEmails(emails: string[], groupId: number): Promise<UserEntity[]> {
+    // an empty email would match the accounts without second email
+    const givenEmails = emails.filter((email) => email.trim() !== '');
+    if (givenEmails.length === 0) return [];
+
+    const users = await this.usersService.findByEmails(givenEmails);
+    const userGroups = await Promise.all(
+      users.map((user) => this.userGroupsService.get(user, groupId)),
+    );
+    return users.filter((_, index) => !userGroups[index]);
+  }
+
+  private async sendInvitesToJoinGroup(
+    recipients: UserEntity[],
+    group: GroupEntity,
+    sender: UserEntity,
+  ): Promise<void> {
+    const theme = await this.variableService.getTheme();
     await Promise.all(
-      usersWithAccount.map((recipient) => {
+      recipients.map((recipient) => {
         const invitationKey = getInvitationKey(this.cryptoService, recipient.email, group.id);
-        let link = `${this.configService.get(
+        const link = `${this.configService.get(
           'CAMAP_HOST',
         )}/invite/${invitationKey}/${recipient.email}/${group.id}/${recipient.id}`;
 
@@ -356,26 +376,18 @@ export class GroupPreviewMembersResolver {
           {
             groupName: group.name,
             recipientName: recipient.firstName,
-            senderName: `${currentUser.firstName} ${currentUser.lastName}`,
+            senderName: `${sender.firstName} ${sender.lastName}`,
             link,
           },
           `Invitation à rejoindre un groupe ${theme.name}`,
           [recipient],
-          currentUser,
+          sender,
           true,
         );
       }),
     );
-
-    return {
-      withoutAccounts: caches.map((c) => c.name),
-      withAccounts: usersWithAccount.map((u) => u.id),
-    };
   }
 
-  /**
-   * HELPERS
-   */
   private async userIsAllowedToManageMembers(
     currentUser: UserEntity,
     groupId: number,

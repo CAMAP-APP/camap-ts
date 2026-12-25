@@ -68,6 +68,8 @@ const ImportOneMember = () => {
   const [finalisedDialogOpen, openFinalisedDialog] = React.useState(false);
   const [userIsAlreadyMemberEmails, setUserIsAlreadyMemberEmails] =
     React.useState('');
+  const [existingAccountInvited, setExistingAccountInvited] =
+    React.useState<boolean>(false);
   const [accountCreationModeChecked, setAccountCreationModeChecked] =
     React.useState<boolean>(false);
   const [accountCreationConsent, setAccountCreationConsent] =
@@ -169,7 +171,7 @@ const ImportOneMember = () => {
       const result = await mutation({
         variables: {
           groupId,
-          withAccounts: account ? [account.id] : [],
+          withAccounts: account ? [account.email] : [],
           withoutAccounts: !account ? [valuesRef.current] : [],
         },
       });
@@ -178,7 +180,9 @@ const ImportOneMember = () => {
           ?.importAndCreateMembers
         : (result.data as SendInvitesToNewMembersMutation)
           ?.sendInvitesToNewMembers;
-      if (account && data?.withAccounts.length === 0) {
+      const isInvited = !!data?.invitedAccounts.length;
+      setExistingAccountInvited(isInvited);
+      if (account && !isInvited && data?.withAccounts.length === 0) {
         // This user is already a member of this group
         let emails =
           valuesRef.current.email.toLowerCase() ===
@@ -285,7 +289,8 @@ const ImportOneMember = () => {
       getUsersFromEmailsData?.getUsersFromEmails?.length &&
       getUsersFromEmailsData?.getUsersFromEmails?.length > 0
     ) {
-      if (accountCreationModeChecked) return 'existingAccountHasBeenAdded';
+      if (accountCreationModeChecked && !existingAccountInvited)
+        return 'existingAccountHasBeenAdded';
       return 'emailhasBeenSentToExistingAccounts';
     } else {
       if (accountCreationModeChecked) return 'anAccountHasBeenCreated';
@@ -293,6 +298,7 @@ const ImportOneMember = () => {
     }
   }, [
     accountCreationModeChecked,
+    existingAccountInvited,
     getUsersFromEmailsData?.getUsersFromEmails?.length,
   ]);
 

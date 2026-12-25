@@ -76,17 +76,15 @@ export class WaitingListsResolver {
       );
     }
 
-    const users = await this.usersService.findByIds(userIdsToMoveToWL);
-    const userGroups = await Promise.all(
-      users.map((user) => this.userGroupsService.get(user, groupId)),
+    const requestedUsers = await this.usersService.findByIds(userIdsToMoveToWL);
+    const requestedUserGroups = await Promise.all(
+      requestedUsers.map((user) => this.userGroupsService.get(user, groupId)),
     );
-
-    userGroups.forEach((userGroup, index) => {
-      if (userGroup) return;
-      errors.push({ message: 'userNotInGroup', userId: users[index].id });
-      userGroups.splice(index, 1);
-      users.splice(index, 1);
-    });
+    const users = requestedUsers.filter((_, index) => requestedUserGroups[index]);
+    const userGroups = requestedUserGroups.filter((userGroup) => userGroup);
+    requestedUsers
+      .filter((user) => !users.includes(user))
+      .forEach((user) => errors.push({ message: 'userNotInGroup', userId: user.id }));
 
     const isGroupAdmins = await Promise.all(
       users.map((user) => this.userGroupsService.isGroupAdmin(user, group)),
@@ -105,7 +103,7 @@ export class WaitingListsResolver {
     }
 
     await Promise.all(
-      userGroups.map((ug) => ug && this.userGroupsService.delete(ug)),
+      userGroups.map((ug) => this.userGroupsService.delete(ug)),
     );
 
     return {

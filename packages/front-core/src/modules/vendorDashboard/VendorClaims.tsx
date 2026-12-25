@@ -1,15 +1,16 @@
-import { GetClaimableVendorsQuery, useClaimVendorMutation, useGetClaimableVendorsQuery, useGetDefaultVendorByUserIdQuery, Vendor } from "@gql";
-import { Alert, Box, Button, Collapse, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, List, ListItem, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from "@mui/material";
+import ApolloErrorAlert from "@components/utils/errors/ApolloErrorAlert";
+import { GetClaimableVendorsQuery, useGetClaimableVendorsQuery, useRequestVendorClaimMutation } from "@gql";
+import { Alert, Box, Button, Collapse, IconButton, List, ListItem, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from "@mui/material";
 import { useCamapTranslation } from "@utils/hooks/use-camap-translation";
 import { PropsFrom } from "@utils/ts-react";
 import { useState } from "react";
 import { VendorImage } from "../../components/vendor/VendorImage";
-import VendorsMergeMessage from "./VendorsMergeMessage";
 import CamapIcon, { CamapIconId } from "@components/utils/CamapIcon";
 
-const VendorClaimRow = ({ vendor, onClaim }: {
+const VendorClaimRow = ({ vendor, onClaim, disabled }: {
     vendor: GetClaimableVendorsQuery['getClaimableVendors'][number],
-    onClaim: (vendorId:number) => void
+    onClaim: (vendorId:number) => void,
+    disabled: boolean
 }) => {
     const [open, setOpen] = useState(false);
     const { tVendorDash } = useCamapTranslation({ tVendorDash: "vendorDashboard" });
@@ -63,6 +64,7 @@ const VendorClaimRow = ({ vendor, onClaim }: {
                 <Box sx={{ display: "flex", flexFlow: "column" }}>
                     <Button variant='contained' color="warning" size="small"
                         onClick={() => onClaim(vendor.id)}
+                        disabled={disabled}
                     >
                         {tVendorDash("claim")}
                     </Button>
@@ -97,60 +99,31 @@ const VendorClaimRow = ({ vendor, onClaim }: {
 
 export const VendorClaims = (
     props: {
-        sx?: PropsFrom<typeof Box>['sx'],
-        onClaim: (vendorId: number) => void
+        sx?: PropsFrom<typeof Box>['sx']
     }
 ) => {
     const { tVendorDash } = useCamapTranslation({ tVendorDash: "vendorDashboard" });
-
-    const [claimingVendorId, setClaimingVendorId] = useState<number | null>(null);
-    const [vendorToClaim, setVendorToClaim] = useState<Pick<Vendor, "id"|"name"|"companyNumber"|"image"> | null>(null);
 
     // Claimable Vendors
     const {
         data: { getClaimableVendors: claimableVendors } = {},
         loading: claimableVendorsLoading,
-        error: claimableVendorsError,
-        refetch: refetchClaimableVendors
+        error: claimableVendorsError
     } = useGetClaimableVendorsQuery();
 
-    const {
-        data: { getDefaultVendorByUserId: defaultVendor } = {},
-        refetch: refetchDefaultVendor,
-    } = useGetDefaultVendorByUserIdQuery({
-        variables: { userId: window._Camap.userId || -1 }
-    });
+    const [requestVendorClaim, { loading: requestLoading, error: requestError }] = useRequestVendorClaimMutation();
+    const [requestedVendorEmail, setRequestedVendorEmail] = useState<string | null>(null);
 
-    // Claim vendor mutation
-    const [claimVendorMutation] = useClaimVendorMutation();
-
-    const handleClaimButtonClick = (vendorId: number) => {
-        setVendorToClaim(claimableVendors?.find(v => v.id === vendorId) ?? null);
-    };
-
-    const handleConfirmClaim = async () => {
-        if (!vendorToClaim) return;
-        
+    // Le lien de confirmation part à l'email de la fiche : la revendication se termine dans VendorClaim.module
+    const onClaimRequest = async (vendorId: number) => {
+        setRequestedVendorEmail(null);
         try {
-            setClaimingVendorId(vendorToClaim.id);
-            await claimVendorMutation({
-                variables: { vendorId: vendorToClaim.id },
-            });
-            
-            refetchClaimableVendors();
-            refetchDefaultVendor();
-            props.onClaim(vendorToClaim.id);
-            
+            await requestVendorClaim({ variables: { vendorId } });
+            setRequestedVendorEmail(claimableVendors?.find(v => v.id === vendorId)?.email ?? '');
         } catch (error) {
-            console.error('Error claiming vendor:', error);
-        } finally {
-            setClaimingVendorId(null);
-            setVendorToClaim(null);
+            // affichée avec requestError
+            console.error('Error requesting vendor claim:', error);
         }
-    };
-
-    const handleCancelClaim = () => {
-        setVendorToClaim(null);
     };
 
     if (
@@ -163,6 +136,10 @@ export const VendorClaims = (
 
     return <Box sx={{ ...props.sx }}>
         <Typography variant="h5" gutterBottom>{tVendorDash("yourEmailAssociatedVendors")}</Typography>
+        {requestError && <Box mb={2}><ApolloErrorAlert error={requestError} /></Box>}
+        {requestedVendorEmail !== null && <Alert severity="success" sx={{ mb: 2 }}>
+            {tVendorDash("claimLinkSent", { email: requestedVendorEmail })}
+        </Alert>}
         <TableContainer component={Paper} sx={{
                 '& ul, & li': { m: 0, p:0 },
                 '& td:not(:last-child)': { pr: 1 }
@@ -181,67 +158,10 @@ export const VendorClaims = (
                 </TableHead>
                 <TableBody>
                     {claimableVendors?.map((vendor) => 
-                        <VendorClaimRow key={vendor.id} vendor={vendor} onClaim={handleClaimButtonClick} />
+                        <VendorClaimRow key={vendor.id} vendor={vendor} onClaim={onClaimRequest} disabled={requestLoading} />
                     )}
                 </TableBody>
             </Table>
         </TableContainer>
-        
-        {/* Confirmation Dialog */}
-        <Dialog
-            open={vendorToClaim != null}
-            closeAfterTransition={false}
-            onClose={handleCancelClaim}
-            maxWidth="sm"
-            fullWidth
-        >
-            <DialogTitle>
-                <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                    <Typography variant="h4" component="span" sx={{ fontWeight: 'bold' }}>
-                        {tVendorDash("confirmClaim")}
-                    </Typography>
-                </Box>
-            </DialogTitle>
-            
-            <DialogContent>
-                <Alert severity="warning" sx={{ marginBottom: 2 }}>
-                    <Typography variant="body2">
-                        <strong>{tVendorDash("warning")}</strong> {tVendorDash("actionCannotBeUndone")}
-                    </Typography>
-                </Alert>
-                <Alert severity="warning" sx={{ marginBottom: 2 }}>
-                    <Typography variant="body2">
-                        {tVendorDash("claimConfirmationMessage")}
-                    </Typography>
-                </Alert>
-                <Alert severity="info" sx={{ marginBottom: 2 }}>
-                    <Typography variant="body2">
-                        {tVendorDash("claimConfirmationInfoRights")}
-                    </Typography>
-                </Alert>
-                <Typography variant="h5">
-                    {tVendorDash("claimConfirmationMerge")}
-                </Typography>
-                {defaultVendor && vendorToClaim && <VendorsMergeMessage
-                    mergeTarget={defaultVendor}
-                    mergedVendors={[vendorToClaim]}
-                />}
-            </DialogContent>
-            <DialogActions>
-                <Button
-                    onClick={handleCancelClaim}
-                >
-                    {tVendorDash("noCancel")}
-                </Button>
-                <Button 
-                    onClick={handleConfirmClaim}
-                    variant="contained"
-                    color="primary"
-                    disabled={claimingVendorId !== null}
-                >
-                    {claimingVendorId !== null ? tVendorDash("claiming") : tVendorDash("yesClaim")}
-                </Button>
-            </DialogActions>
-        </Dialog>
     </Box>;
 }

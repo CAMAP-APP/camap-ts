@@ -1,6 +1,8 @@
 import { BadRequestException, ForbiddenException, forwardRef, Inject, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
+  formatUserName,
   isCompanyNumberOfWrongLength,
   isSiretRequiredForCountry,
   isValidSiret,
@@ -19,7 +21,10 @@ import {
   SelectQueryBuilder,
 } from 'typeorm';
 import { Transactional } from 'typeorm-transactional-cls-hooked';
+import { getVendorClaimKey, isSameKey } from '../../common/link-keys';
 import { GroupEntity } from '../../groups/entities/group.entity';
+import { MailsService } from '../../mails/mails.service';
+import { CryptoService } from '../../tools/crypto.service';
 import { VariableNames, VariableService } from '../../tools/variable.service';
 import { CatalogEntity } from '../entities/catalog.entity';
 import { VendorDisabledReason, VendorEntity } from '../entities/vendor.entity';
@@ -82,6 +87,18 @@ export const assertVendorNotLockedForUser = (
 };
 
 /**
+ * L'email d'une fiche sans propriétaire permet de la revendiquer :
+ * seul un super admin peut le changer (même règle que camap-hx).
+ */
+export const assertCanEditVendorEmail = (vendor: VendorEntity, user: UserEntity, email: string): void => {
+  if (email.trim() === (vendor.email ?? '').trim()) return;
+  if (user.isSuperAdmin() || vendor.userId === user.id) return;
+  throw new ForbiddenException(
+    "Seul un administrateur peut changer l'email d'une fiche producteur : contactez le support.",
+  );
+};
+
+/**
  * Vendor Service
  */
 @Injectable()
@@ -98,6 +115,9 @@ export class VendorService {
     private readonly catalogService: CatalogsService,
     @Inject(forwardRef(() => UserGroupsService))
     private readonly userGroupsService: UserGroupsService,
+    private readonly cryptoService: CryptoService,
+    private readonly mailsService: MailsService,
+    private readonly configService: ConfigService,
   ) {}
 
   findAll() {
@@ -379,47 +399,70 @@ export class VendorService {
     return this.update(vendor);
   }
 
+  /** Envoie à l'email de la fiche le lien qui permet à ce compte de la revendiquer. */
   @Transactional()
-  async claim(userId: number, vendorId: number): Promise<number> {
-    const [user,vendor] = await Promise.all([
-      this.usersService.findOne(userId),
-      this.getVendorFormIdOrEntity(vendorId)
-    ]);
-    if(!user) throw new NotFoundException(`Unkown user ${userId}`);
-    if(!vendor) throw new NotFoundException(`Unkown vendor ${vendorId}`);
+  async requestClaim(userId: number, vendorId: number): Promise<void> {
+    const { user, vendor } = await this.getClaimableVendor(userId, vendorId);
+    const claimKey = getVendorClaimKey(this.cryptoService, vendor.id, user.id, vendor.email);
+    const theme = await this.variableService.getTheme();
+    await this.mailsService.createBufferedJsonMail(
+      'vendorClaim.twig',
+      {
+        userName: formatUserName(user),
+        userEmail: user.email,
+        vendorName: vendor.name,
+        link: `${this.configService.get('CAMAP_HOST')}/vendor/claim/${vendor.id}/${claimKey}`,
+      },
+      `Confirmez la gestion de votre fiche producteur ${theme.name}`,
+      [{ email: vendor.email }],
+    );
+  }
 
-    if(vendor.userId != null)
-      throw new UnauthorizedException(`vendor ${vendor.id} is already claimed`);
-
-    if(vendor.email != user.email && vendor.email != user.email2)
-      throw new UnauthorizedException(`user ${user.id} does not have the same email as vendor ${vendor.id}`);
+  @Transactional()
+  async claim(userId: number, vendorId: number, claimKey: string): Promise<number> {
+    const { user, vendor } = await this.getClaimableVendor(userId, vendorId);
+    if (!isSameKey(getVendorClaimKey(this.cryptoService, vendor.id, user.id, vendor.email), claimKey)) {
+      throw new UnauthorizedException('invalid claim key');
+    }
 
     // ensure user is in vendor's groups
-    await Promise.all(
-      (await this.catalogService.getGroupsForActiveCatalogsFromVendor(vendorId))
-        .map(async(group) => {
-          console.log(group.name);
-          await this.userGroupsService.getOrCreate(
-            userId,
-            group.id
-          )
-        })
-    )
+    const groups = await this.catalogService.getGroupsForActiveCatalogsFromVendor(vendorId);
+    await Promise.all(groups.map((group) => this.userGroupsService.getOrCreate(userId, group.id)));
 
     // if there's already a vendor linked to this user, squash
     const refVendor = await this.vendorsRepo.findOne({ where: { userId } });
-    if(refVendor){
-      this.catalogService.migrateVendor(vendor, refVendor);
-      this.vendorsRepo.delete({ id: vendor.id });
-      return refVendor.id
-    } else {
-      this.update({
-        id: vendor.id,
-        userId
-      });
-
+    if (!refVendor) {
+      await this.update({ id: vendor.id, userId });
       return vendorId;
     }
+    await this.catalogService.migrateVendor(vendor, refVendor);
+    await this.vendorsRepo.delete({ id: vendor.id });
+    return refVendor.id;
+  }
+
+  /** Fiche sans propriétaire qui porte un des emails du compte. */
+  private async getClaimableVendor(
+    userId: number,
+    vendorId: number,
+  ): Promise<{ user: UserEntity; vendor: VendorEntity }> {
+    const [user, vendor] = await Promise.all([
+      this.usersService.findOne(userId),
+      this.findOne(vendorId),
+    ]);
+    if (!user) throw new NotFoundException(`Unkown user ${userId}`);
+    if (!vendor) throw new NotFoundException(`Unkown vendor ${vendorId}`);
+    if (vendor.userId != null) {
+      throw new UnauthorizedException(`vendor ${vendor.id} is already claimed`);
+    }
+
+    const vendorEmail = vendor.email?.trim().toLowerCase();
+    const hasVendorEmail = [user.email, user.email2].some(
+      (email) => Boolean(email) && email.trim().toLowerCase() === vendorEmail,
+    );
+    if (!hasVendorEmail) {
+      throw new UnauthorizedException(`user ${user.id} does not have the same email as vendor ${vendor.id}`);
+    }
+    return { user, vendor };
   }
 
   @Transactional()

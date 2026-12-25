@@ -89,7 +89,7 @@ export class OperationResolver {
   }
 
   private async checkRight(user: UserEntity, groupId: number, doThrow = false) {
-    const canManageAllCatalogs = await this.userGroupsService.canManageAllCatalogs(
+    const canManageAllCatalogs = await this.userGroupsService.hasUnrestrictedCatalogAdminRight(
       user,
       groupId,
     );

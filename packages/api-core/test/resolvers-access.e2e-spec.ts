@@ -150,39 +150,22 @@ describe('Resolvers access (e2e)', () => {
   });
 
   describe('updateUserNotifications', () => {
-    const update = (user: UserEntity | undefined, userId: number, controlKey?: string) =>
+    const update = (user: UserEntity | undefined, userId: number) =>
       send(
         user,
         `mutation($input: UpdateUserNotificationsInput!) {
           updateUserNotifications(input: $input) { id notifications { hasEmailNotif4h } }
         }`,
-        { input: { userId, controlKey, hasEmailNotif4h: true } },
+        { input: { userId, hasEmailNotif4h: true } },
       );
 
-    // With NODE_ENV=test, the guard refuses any request without session: test the real behaviour
-    const nodeEnv = process.env.NODE_ENV;
-    beforeEach(() => {
-      process.env.NODE_ENV = 'e2e';
-    });
-    afterEach(() => {
-      process.env.NODE_ENV = nodeEnv;
-    });
-
-    it('allows the user, and the link of the mails without session', async () => {
+    it('allows the user', async () => {
       const user = await userIn(group);
       await expectAllowed(update(user, user.id));
-
-      const controlKey = helper.app.get(CryptoService).sha1(`${user.id}`);
-      await expectAllowed(update(undefined, user.id, controlKey));
     });
 
-    it('denies without session nor valid key', async () => {
-      const user = await userIn(group);
-      await expectDenied(update(undefined, user.id));
-      await expectDenied(update(undefined, user.id, 'wrong'));
-    });
-
-    it('denies another user', async () => {
+    it('denies without session and another user', async () => {
+      await expectDenied(update(undefined, (await userIn(group)).id));
       await expectDenied(update(await userIn(group), (await userIn(group)).id));
     });
   });
@@ -570,9 +553,9 @@ describe('Resolvers access (e2e)', () => {
         expect(await readContact(await userIn(group))).toEqual(hidden);
       });
 
-      it('is returned to the user having the email of the vendor, to claim it', async () => {
+      it('is not returned to a user with the email of the vendor, who only sees this email', async () => {
         const claimer = await generators.genUser({ rights: [], email: 'Producteur@example.com' });
-        expect(await readContact(claimer)).toEqual(visible);
+        expect(await readContact(claimer)).toEqual({ ...visible, phone: null });
         await repository(UserEntity).delete(claimer.id);
       });
 

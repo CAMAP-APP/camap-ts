@@ -2,7 +2,7 @@ import { Field, Int, ObjectType, registerEnumType } from '@nestjs/graphql';
 import { EntityFile } from '../../tools/models/entity-file.type';
 import { CsaSubscriptionType } from '../../groups/types/csa-subscription.type';
 import { Group } from '../../groups/types/group.type';
-import { User } from '../../users/types/user.type';
+import { Contact } from '../../users/types/contact.type';
 import { CatalogType } from '../catalog.interface';
 import { Product } from './product.type';
 import { Vendor } from './vendor.type';
@@ -32,8 +32,8 @@ export class Catalog {
   @Field(() => Vendor)
   vendor: Vendor;
 
-  @Field(() => User, { nullable: true })
-  user?: User;
+  @Field(() => Contact, { nullable: true })
+  user?: Contact;
 
   @Field(() => [Product])
   products: Product[];

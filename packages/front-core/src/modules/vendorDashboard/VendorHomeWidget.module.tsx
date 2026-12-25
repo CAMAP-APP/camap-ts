@@ -18,7 +18,6 @@ const VendorHomeWidget = () => {
         data: { hasVendorsByUserId: claimedVendors } = {},
         loading: claimedVendorsLoading,
         error: claimedVendorsError,
-        refetch: refetchClaimedVendors,
     } = useHasVendorsByUserIdQuery({
         variables: { userId: userData?.me?.id || -1 },
         skip: !userData?.me?.id,
@@ -34,7 +33,7 @@ const VendorHomeWidget = () => {
 
     return (
         <>
-            <VendorClaims onClaim={() => refetchClaimedVendors()} sx={{ mb: 2 }} />
+            <VendorClaims sx={{ mb: 2 }} />
             {claimedVendors && <Box sx={{
                 display: 'flex',
                 justifyContent: 'center',

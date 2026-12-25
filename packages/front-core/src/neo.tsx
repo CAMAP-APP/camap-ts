@@ -164,6 +164,10 @@ const modules: Record<string, {
     module: React.lazy(() => import('./modules/vendorCreate/VendorCreate.module')),
     wrapper: ApolloWrapper
   },
+  vendorClaim: {
+    module: React.lazy(() => import('./modules/vendorDashboard/VendorClaim.module')),
+    wrapper: ApolloWrapper
+  },
   vendorHomeWidget: {
     module: React.lazy(() => import('./modules/vendorDashboard/VendorHomeWidget.module')),
     wrapper: ApolloWrapper

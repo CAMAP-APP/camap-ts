@@ -181,8 +181,12 @@ query GetVendorDistributionsCsv($vendorId: Int!, $fromDate: DateTime) {
   }
 }
 
-mutation ClaimVendor($vendorId: Int!) {
-  claimVendor(vendorId: $vendorId)
+mutation RequestVendorClaim($vendorId: Int!) {
+  requestVendorClaim(vendorId: $vendorId)
+}
+
+mutation ClaimVendor($vendorId: Int!, $claimKey: String!) {
+  claimVendor(vendorId: $vendorId, claimKey: $claimKey)
 }
 
 mutation ConsolidateVendors($vendorId: Int!) {

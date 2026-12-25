@@ -1,4 +1,4 @@
-import { Catalog, Group, User, Vendor, VolunteerRole } from '@gql';
+import { Catalog, Contact, Group, User, Vendor, VolunteerRole } from '@gql';
 import * as ExcelJS from 'exceljs';
 import { saveAs } from 'file-saver';
 import { Maybe } from 'graphql/jsutils/Maybe';
@@ -12,7 +12,7 @@ export const exportAttendanceCSV = (
   fileName: string,
   catalog?: Pick<Catalog, 'id' | 'name'> & {
     group: Pick<Group, 'name' | 'txtDistrib'>;
-    user?: Pick<User, 'firstName' | 'lastName' | 'phone' | 'email'> | null;
+    user?: Pick<Contact, 'firstName' | 'lastName' | 'phone' | 'email'> | null;
     vendor: Pick<Vendor, 'name' | 'email' | 'phone'>;
   },
   volunteers?: Array<{
@@ -100,7 +100,7 @@ export const exportAttendanceXlsx = async (
   fileName: string,
   catalog?: Pick<Catalog, 'name'> & {
     group: Pick<Group, 'name' | 'txtDistrib'>;
-    user?: Pick<User, 'firstName' | 'lastName' | 'phone' | 'email'> | null;
+    user?: Pick<Contact, 'firstName' | 'lastName' | 'phone' | 'email'> | null;
     vendor: Pick<Vendor, 'name' | 'email' | 'phone'>;
   },
   volunteers?: Array<{
@@ -281,7 +281,7 @@ export const formatUserSubNames = (
 };
 
 export const formatVolunteer = (
-  user: Pick<User, 'lastName' | 'firstName' | 'phone' | 'email'>,
+  user: Pick<Contact, 'lastName' | 'firstName' | 'phone' | 'email'>,
   showPhone: boolean = true,
   volunteerRole?: Pick<VolunteerRole, 'name'>,
 ) => {
@@ -355,14 +355,14 @@ export const saveAttendanceUserFormat = (newFormat: CsaAttendanceFormat) => {
 };
 
 export const formatCatalogContact = (
-  user: Pick<User, 'firstName' | 'lastName' | 'phone' | 'email'>,
+  user: Pick<Contact, 'firstName' | 'lastName' | 'phone' | 'email'>,
   showPhone: boolean = true,
 ) => {
   let res = formatUserName(user);
   if (showPhone && user.phone) {
     res = `${res} - ${user.phone}`;
   }
-  res = `${res} - ${user.email}`;
+  if (user.email) res = `${res} - ${user.email}`;
   return res;
 };
 
