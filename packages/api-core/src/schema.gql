@@ -2,6 +2,14 @@
 # THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
 # ------------------------------------------------------
 
+type Contact {
+  id: Int!
+  firstName: String!
+  lastName: String!
+  email: String
+  phone: String
+}
+
 type UserNotifications {
   hasEmailNotif4h: Boolean!
   hasEmailNotif24h: Boolean!
@@ -62,7 +70,7 @@ type Group {
   hasPhoneRequired: Boolean!
   hasAddressRequired: Boolean!
   users: [User!]
-  user: User
+  user: Contact
   hasMembership: Boolean!
   membershipFee: Float
   txtDistrib: String
@@ -267,7 +275,7 @@ type Catalog {
   startDate: DateTime!
   endDate: DateTime!
   vendor: Vendor!
-  user: User
+  user: Contact
   products: [Product!]!
   group: Group!
   subscriptions: [CsaSubscriptionType!]!
@@ -526,6 +534,17 @@ type VendorProfession {
   name: String!
 }
 
+type ControlKeyUser {
+  id: Int!
+  firstName: String!
+  lastName: String!
+  email: String!
+  email2: String
+  firstName2: String
+  lastName2: String
+  notifications: UserNotifications!
+}
+
 type ExistingAccount {
   id: Int!
   firstName: String!
@@ -562,6 +581,7 @@ type GroupPreviewCatalogs {
 type SendInvitesToNewMembersResponse {
   withoutAccounts: [String!]!
   withAccounts: [Int!]!
+  invitedAccounts: [Int!]!
 }
 
 type GroupPreviewMembers {
@@ -696,14 +716,13 @@ type OtherAttachment {
 type Query {
   me: User!
   user(id: Int!): User!
-  getUserFromControlKey(id: Int!, controlKey: String!, groupId: Int): User!
+  getUserFromControlKey(id: Int!, controlKey: String!, groupId: Int): ControlKeyUser!
   isGroupAdmin(groupId: Int!): Boolean!
   canManageAllCatalogs(groupId: Int!): Boolean!
   getEmailRecipientsByUserIds(inGroup: Int!, ids: [Int!]!): [User!]!
   getUsersFromEmails(groupId: Int!, emails: [String!]!): [ExistingAccount!]!
   getInvitedUserToRegister(email: String!, groupId: Int!, invitationKey: String!): InvitedUser
   distribution(id: Int!): Distribution!
-  multiDistribution(id: Int!): MultiDistrib!
   multiDistribs(groupId: Int!, fromDate: DateTime!, toDate: DateTime!, nextMultiDistribIfEmpty: Boolean): [MultiDistrib!]!
   distributedMultiDistribs(groupId: Int!): [MultiDistrib!]!
   attendanceClassicContract(catalogId: Int!, startDate: DateTime, endDate: DateTime): AttendanceClassicContract!
@@ -711,7 +730,6 @@ type Query {
   distributionCycles(groupId: Int!): [DistributionCycle!]!
   place(id: Int!): Place!
   vendor(id: Int!): Vendor!
-  getVendorWithEmailCheck(vendorId: Int!): Vendor!
   getActiveVendorsFromGroup(groupId: Int!): [Vendor!]!
   getClaimableVendors: [Vendor!]!
   getVendorsByUserId(userId: Int!): [Vendor!]!
@@ -757,10 +775,12 @@ type Query {
 type Mutation {
   updateUser(input: UpdateUserInput!): UpdateUserResult!
   updateUserNotifications(input: UpdateUserNotificationsInput!): User!
+  updateUserNotificationsByControlKey(input: UpdateUserNotificationsInput!, controlKey: String!): ControlKeyUser!
   deleteAccount(userId: Int!, password: String!): Int!
   createDocument(entityType: String!, entityId: Int!, base64EncodedFile: String!, fileName: String!, name: String, visibility: String!): EntityFile!
   deleteDocument(id: Int!): Int!
-  claimVendor(vendorId: Int!): Int!
+  requestVendorClaim(vendorId: Int!): Boolean!
+  claimVendor(vendorId: Int!, claimKey: String!): Int!
   consolidateVendors(vendorId: Int!): Boolean!
   createVendor(groupId: Int!, input: CreateVendorInput!): CreateVendorResult!
   updateVendor(vendorId: Int!, name: String!, email: String!, city: String!, zipCode: String!, companyNumber: String!, address1: String, address2: String, phone: String, showPhone: Boolean! = true, showEmail: Boolean! = true, linkText: String, desc: String, linkUrl: String, country: String, longDesc: String, profession: Int, production2: Int, production3: Int, peopleName: String, lat: Float, lng: Float): Vendor!
@@ -774,8 +794,24 @@ type Mutation {
   quitGroupByControlKey(groupId: Int!, userId: Int!, controlKey: String!): UserGroup!
   setGroupImage(groupId: Int!, base64EncodedImage: String!, mimeType: String!, fileName: String!, maxWidth: Int!): Group!
   removeUsersFromGroup(userIds: [Int!]!, groupId: Int!): RemoveUsersFromGroupResponse!
-  importAndCreateMembers(groupId: Int!, withAccounts: [Int!]!, withoutAccounts: [SendInvitesToNewMembersInput!]!): SendInvitesToNewMembersResponse!
-  sendInvitesToNewMembers(groupId: Int!, withAccounts: [Int!]!, withoutAccounts: [SendInvitesToNewMembersInput!]!): SendInvitesToNewMembersResponse!
+  importAndCreateMembers(
+    groupId: Int!
+
+    """
+    Emails of the existing accounts: an id alone does not prove that the manager knows the person
+    """
+    withAccounts: [String!]!
+    withoutAccounts: [SendInvitesToNewMembersInput!]!
+  ): SendInvitesToNewMembersResponse!
+  sendInvitesToNewMembers(
+    groupId: Int!
+
+    """
+    Emails of the existing accounts: an id alone does not prove that the manager knows the person
+    """
+    withAccounts: [String!]!
+    withoutAccounts: [SendInvitesToNewMembersInput!]!
+  ): SendInvitesToNewMembersResponse!
   createMembership(input: CreateMembershipInput!): Membership!
   createMemberships(input: CreateMembershipsInput!): CreateMembershipsResponse!
   deleteMembership(groupId: Int!, userId: Int!, year: Int!): String!
@@ -825,7 +861,6 @@ input UpdateUserInput {
 
 input UpdateUserNotificationsInput {
   userId: Int!
-  controlKey: String
   hasEmailNotif4h: Boolean
   hasEmailNotif24h: Boolean
   hasEmailNotifOuverture: Boolean

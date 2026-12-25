@@ -25,7 +25,8 @@ import { EntityFileService } from '../../tools/entityFile.service';
 import { EntityFileEntity } from '../../tools/models/entity-file.entity';
 import { EntityFile } from '../../tools/models/entity-file.type';
 import { UserEntity } from '../../users/models/user.entity';
-import { User } from '../../users/types/user.type';
+import { Contact } from '../../users/types/contact.type';
+import { toContact } from '../../users/user.utils';
 import { UsersService } from '../../users/users.service';
 import { CatalogType } from '../catalog.interface';
 import { CatalogEntity } from '../entities/catalog.entity';
@@ -194,17 +195,21 @@ export class CatalogsResolver {
     return null;
   }
 
-  @ResolveField(() => User, { nullable: true })
+  @ResolveField(() => Contact, { nullable: true })
   async user(
-    @Parent() parent: Catalog & { user?: Promise<UserEntity>; userId?: number },
-  ) {
-    if (parent.user) {
-      return parent.user;
-    }
-    if (parent.userId) {
-      return this.usersService.findOne(parent.userId);
-    }
-    return null;
+    @Parent()
+    parent: Omit<Catalog, 'user'> & { user?: Promise<UserEntity | null>; userId?: number },
+    @CurrentUser() currentUser: UserEntity | undefined,
+  ): Promise<Contact | null> {
+    const user = await (parent.user ??
+      (parent.userId ? this.usersService.findOne(parent.userId) : null));
+    if (!user) return null;
+
+    const canSeeContactDetails =
+      Boolean(currentUser?.id) &&
+      ((await this.userGroupsService.isGroupMember(currentUser, parent.groupId)) ||
+        (await this.canManageCatalog(currentUser, parent.id)));
+    return toContact(user, canSeeContactDetails);
   }
 
   @ResolveField(() => [Product])

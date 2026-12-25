@@ -34,6 +34,7 @@ import { UserEntity } from '../../users/models/user.entity';
 import { VendorDisabledReason, VendorEntity } from '../entities/vendor.entity';
 import { CatalogsService } from '../services/catalogs.service';
 import {
+  assertCanEditVendorEmail,
   assertVendorNotLockedForUser,
   checkVendorCompanyNumber,
   formatVendorLinkUrl,
@@ -73,29 +74,16 @@ export class VendorsResolver {
     return vendor;
   }
 
-  // This query will return a vendor if the currentUser's email is the same of the one of the vendor in argument.
-  @UseGuards(GqlAuthGuard)
-  @Query(() => Vendor)
-  async getVendorWithEmailCheck(
-    @Args({ name: 'vendorId', type: () => Int }) vendorId: number,
-    @CurrentUser() currentUser: UserEntity,
-  ) {
-    const vendor = await this.vendorsService.findOne(vendorId);
-    if (!vendor) throw new NotFoundException();
-    if (
-      currentUser.email.toLowerCase() !== vendor.email.toLowerCase() &&
-      currentUser.email2.toLowerCase() !== vendor.email.toLowerCase()
-    ) {
-      throw new UnauthorizedException();
-    }
-    return vendor;
-  }
-
   @UseGuards(GqlAuthGuard)
   @Query(() => [Vendor])
   async getActiveVendorsFromGroup(
     @Args({ name: 'groupId', type: () => Int }) groupId: number,
+    @CurrentUser() currentUser: UserEntity,
   ) {
+    // liste de destinataires de la messagerie
+    if (!(await this.userGroupsService.canManageMessages(currentUser, groupId))) {
+      throw new ForbiddenException('You do not have the authorization to manage the messages of this group');
+    }
     const activeCatalogs =
       await this.catalogsService.getActiveCatalogsFromActiveVendorsInGroup(groupId);
     return this.vendorsService.getFromCatalogs(activeCatalogs.map((c) => c.id));
@@ -185,14 +173,27 @@ export class VendorsResolver {
   /**
    * MUTATIONS
    */
+  /** Envoie le lien de revendication à l'email de la fiche : l'email d'un compte n'est jamais vérifié. */
+  @UseGuards(GqlAuthGuard)
+  @Transactional()
+  @Mutation(() => Boolean)
+  async requestVendorClaim(
+    @Args({ name: 'vendorId', type: () => Int }) vendorId: number,
+    @CurrentUser() currentUser: UserEntity,
+  ): Promise<boolean> {
+    await this.vendorsService.requestClaim(currentUser.id, vendorId);
+    return true;
+  }
+
   @UseGuards(GqlAuthGuard)
   @Transactional()
   @Mutation(() => Int)
   async claimVendor(
     @Args({ name: 'vendorId', type: () => Int }) vendorId: number,
+    @Args({ name: 'claimKey', type: () => String }) claimKey: string,
     @CurrentUser() currentUser: UserEntity,
-  ) {
-    return this.vendorsService.claim(currentUser.id, vendorId);
+  ): Promise<number> {
+    return this.vendorsService.claim(currentUser.id, vendorId, claimKey);
   }
 
   @UseGuards(GqlAuthGuard)
@@ -296,6 +297,7 @@ export class VendorsResolver {
       throw new ForbiddenException(`Current user cannot update vendor ${vendorId}.`);
     }
     assertVendorNotLockedForUser(vendor, currentUser, { allowProfileEdit: true });
+    assertCanEditVendorEmail(vendor, currentUser, email);
 
     // Validate email format
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -524,7 +526,7 @@ export class VendorsResolver {
     @Parent() parent: VendorEntity,
     @CurrentUser() currentUser: UserEntity
   ): Promise<string | null> {
-    if (parent.showEmail) return parent.email;
+    if (parent.showEmail || this.hasEmailOfVendor(currentUser, parent)) return parent.email;
     return (await this.canSeeVendorContact(currentUser, parent)) ? parent.email : '';
   }
 
@@ -643,9 +645,17 @@ export class VendorsResolver {
     return true;
   }
 
+  private hasEmailOfVendor(currentUser: UserEntity | undefined, vendor: VendorEntity): boolean {
+    const vendorEmail = vendor.email?.toLowerCase();
+    return [currentUser?.email, currentUser?.email2].some(
+      (email) => Boolean(email) && email.toLowerCase() === vendorEmail,
+    );
+  }
+
   /**
    * Coordonnées que le producteur n'affiche pas publiquement : visibles par lui-même (fiche
-   * revendiquée ou à revendiquer) et par les gestionnaires d'un de ses catalogues, même terminé.
+   * revendiquée) et par les gestionnaires d'un de ses catalogues, même terminé.
+   * Avoir l'email de la fiche ne suffit pas : l'email d'un compte n'est pas vérifié.
    */
   private async canSeeVendorContact(
     currentUser: UserEntity | undefined,
@@ -653,12 +663,6 @@ export class VendorsResolver {
   ): Promise<boolean> {
     if (!currentUser?.id) return false;
     if (currentUser.isSuperAdmin() || vendor.userId === currentUser.id) return true;
-
-    const vendorEmail = vendor.email?.toLowerCase();
-    const hasVendorEmail = [currentUser.email, currentUser.email2].some(
-      (email) => Boolean(email) && email.toLowerCase() === vendorEmail,
-    );
-    if (hasVendorEmail) return true;
 
     const catalogs = await this.catalogsService.findByVendor(vendor.id, false);
     const rights = await Promise.all(

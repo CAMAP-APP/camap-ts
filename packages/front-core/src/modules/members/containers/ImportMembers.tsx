@@ -96,6 +96,7 @@ const ImportMembers = () => {
   const [alreadyMembersEmails, setAlreadyMembersEmails] = React.useState<
     string[]
   >([]);
+  const [invitedEmails, setInvitedEmails] = React.useState<string[]>([]);
 
   const columnLabels = React.useMemo(
     () =>
@@ -142,7 +143,7 @@ const ImportMembers = () => {
   }, [registeredUser, data, t]);
   const hasFoundAccountWithOtherName = !!foundAccounts?.some((account) => account.warning);
 
-  // rows of existing accounts are not sent to the API (only their id) : their errors do not block the import
+  // rows of existing accounts are not sent to the API (only their email) : their errors do not block the import
   const errors = React.useMemo(() => {
     if (fileError) return [fileError];
     if (!registeredUser && !getUsersError) return [];
@@ -232,7 +233,7 @@ const ImportMembers = () => {
     const options = {
       variables: {
         groupId,
-        withAccounts: data.getUsersFromEmails.map((u) => u.id),
+        withAccounts: data.getUsersFromEmails.map((u) => u.email),
         withoutAccounts: unregisteredUser.map((u) => {
           return {
             firstName: u[0],
@@ -257,6 +258,7 @@ const ImportMembers = () => {
     const result = await mutation(options);
 
     const newAlreadyMembersEmails: string[] = [];
+    const newInvitedEmails: string[] = [];
     data.getUsersFromEmails.forEach((u) => {
       const data = accountCreationModeChecked
         ? (result.data as ImportAndCreateMembersMutation)
@@ -264,6 +266,10 @@ const ImportMembers = () => {
         : (result.data as SendInvitesToNewMembersMutation)
             ?.sendInvitesToNewMembers;
       if (!data) return;
+      if (data.invitedAccounts.includes(u.id)) {
+        newInvitedEmails.push(u.email);
+        return;
+      }
       if (!data.withAccounts.includes(u.id)) {
         // This user is already a member of this group
         let emails = `${u.email} `;
@@ -274,6 +280,7 @@ const ImportMembers = () => {
       }
     });
     setAlreadyMembersEmails(newAlreadyMembersEmails);
+    setInvitedEmails(newInvitedEmails);
 
     openFinalisedDialog(true);
   };
@@ -455,20 +462,34 @@ const ImportMembers = () => {
                   alreadyMembersEmails.length &&
                   mutationData &&
                   !mutationData.withAccounts.length &&
-                  !mutationData.withoutAccounts.length
+                  !mutationData.withoutAccounts.length &&
+                  !invitedEmails.length
                     ? undefined
                     : t(
                         accountCreationModeChecked
-                          ? !!mutationData?.withAccounts.length &&
-                            !!mutationData?.withoutAccounts.length
+                          ? invitedEmails.length > 0 &&
+                            !mutationData?.withAccounts.length &&
+                            !mutationData?.withoutAccounts.length
+                            ? 'invitesHaveBeenSent'
+                            : !!mutationData?.withAccounts.length &&
+                              !!mutationData?.withoutAccounts.length
                             ? 'accountHaveBeenCreatedAndInvitesHaveBeenSent'
                             : 'accountHaveBeenCreated'
                           : 'invitesHaveBeenSent',
                       )
                 }
                 content={
-                  alreadyMembersEmails.length ? (
+                  alreadyMembersEmails.length || invitedEmails.length ? (
                     <>
+                      {invitedEmails.length > 0 && (
+                        <Box mb={1}>
+                          <Alert severity="info">
+                            {t('accountsWithoutGroupInvited', {
+                              emails: invitedEmails.join(', '),
+                            })}
+                          </Alert>
+                        </Box>
+                      )}
                       {alreadyMembersEmails.map((emails) => (
                         <Box key={emails} mb={1}>
                           <Alert severity="info">

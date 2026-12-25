@@ -1,7 +1,7 @@
 import { ApolloProvider } from '@apollo/client';
 import {
   GetUserFromControlKeyDocument,
-  UpdateUserNotificationsDocument,
+  UpdateUserNotificationsByControlKeyDocument,
   User,
 } from '@gql';
 import initApolloClient from '@lib/initApollo';
@@ -59,11 +59,11 @@ const mock: MockedRequests = {
   },
 
   UpdateUserNotifications: {
-    query: UpdateUserNotificationsDocument,
+    query: UpdateUserNotificationsByControlKeyDocument,
     handler: ([{ input }]) => {
       return Promise.resolve({
         data: {
-          updateUserNotifications: genUser({ notifications: input }),
+          updateUserNotificationsByControlKey: genUser({ notifications: input }),
         },
       });
     },

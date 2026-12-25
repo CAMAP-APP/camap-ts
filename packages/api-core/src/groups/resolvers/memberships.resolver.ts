@@ -171,6 +171,9 @@ export class MembershipsResolver {
 
     const user = await this.userService.findOne(userId);
     if (!user) throw new ForbiddenException('This user does not exists');
+    if (!(await this.userGroupService.get(user, groupId))) {
+      throw new ForbiddenException('This user is not a member of this group');
+    }
 
     if (!group.hasMembership)
       throw new ForbiddenException('This group does not have memberships');
@@ -178,7 +181,9 @@ export class MembershipsResolver {
     let distribution: MultiDistribEntity;
     if (distributionId) {
       distribution = await this.multiDistribsService.finder.one(distributionId);
-      if (!distribution) throw new NotFoundException('distribution not found');
+      if (!distribution || distribution.groupId !== groupId) {
+        throw new NotFoundException('distribution not found');
+      }
     }
     return this.membershipService.createMembership(
       user,
@@ -210,8 +215,6 @@ export class MembershipsResolver {
     const errors: CreateMembershipsResponseError[] = [];
 
     const userIdsToCreateMembership = [...userIds];
-    const users = await this.userService.findByIds(userIds);
-
     const memberships = await Promise.all(
       userIds.map((userId) =>
         this.membershipService.getUserMembership(userId, groupId, membershipYear),
@@ -221,7 +224,7 @@ export class MembershipsResolver {
     let index = memberships.length - 1;
     while (index >= 0) {
       if (memberships[index]) {
-        errors.push({ message: 'membershipAlreayExists', userId: users[index].id });
+        errors.push({ message: 'membershipAlreayExists', userId: userIds[index] });
         userIdsToCreateMembership.splice(index, 1);
       }
       index -= 1;

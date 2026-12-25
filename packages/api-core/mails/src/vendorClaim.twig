@@ -1,0 +1,30 @@
+{% extends "_layout-camap.twig" %}
+
+{% block styles %}
+	<link rel="stylesheet" href="./styles/material.css">
+{% endblock %}
+
+{% block content %}
+    <div>
+        <p>
+            <b>Bonjour,</b>
+        </p>
+        <p>
+            <b>{{userName}}</b> ({{userEmail}}) demande à gérer la fiche producteur <b>{{vendorName}}</b> sur {{theme.name}}.
+        </p>
+        <p>
+            Si cette demande vient de vous, cliquez ici pour la confirmer, en étant connecté avec ce même compte :
+            <a class="button" href={{link}} target="_blank" rel="noreferrer noopener notrack">
+                <span class="button-label">
+                    Revendiquer cette fiche producteur
+                </span>
+            </a>
+        </p>
+        <p>
+            Si vous n'êtes pas à l'origine de cette demande, ignorez cet email et ne transférez pas ce lien.
+        </p>
+        <p>
+            L'équipe {{theme.name}}
+        </p>
+    </div>
+{% endblock %}

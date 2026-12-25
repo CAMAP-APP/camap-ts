@@ -101,7 +101,7 @@ export class DistributionCyclesResolver {
    * HELPERS
    */
   private async checkCanManageAllCatalogs(groupId: number, currentUser: UserEntity) {
-    const canManageAllCatalogs = await this.userGroupsService.canManageAllCatalogs(
+    const canManageAllCatalogs = await this.userGroupsService.hasUnrestrictedCatalogAdminRight(
       currentUser,
       groupId,
     );

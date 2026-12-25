@@ -17,13 +17,15 @@ import { MultiDistribEntity } from '../../shop/entities/multi-distrib.entity';
 import { MultiDistribsService } from '../../shop/services/multi-distribs.service';
 import { MultiDistrib } from '../../shop/types/multi-distrib.type';
 import { UserEntity } from '../../users/models/user.entity';
+import { Contact } from '../../users/types/contact.type';
+import { toContact } from '../../users/user.utils';
 import { UsersService } from '../../users/users.service';
 import { GroupEntity } from '../entities/group.entity';
 import { GroupsService } from '../services/groups.service';
 import { UserGroupsService } from '../services/user-groups.service';
 import { Group } from '../types/group.type';
 import { UserGroup } from '../types/user-group.type';
-import { isControlKeyValid } from '../../common/utils';
+import { getQuitGroupKey, isSameKey } from '../../common/link-keys';
 import { CryptoService } from '../../tools/crypto.service';
 import { OrdersService } from '../../payments/services/orders.service';
 
@@ -58,9 +60,14 @@ export class GroupsResolver {
    * RESOLVE FIELDS
    */
   @UseGuards(GqlAuthGuard)
-  @ResolveField()
-  async user(@Parent() group: GroupEntity) {
-    return this.usersService.findOne(group.userId);
+  @ResolveField(() => Contact, { nullable: true })
+  async user(
+    @Parent() group: GroupEntity,
+    @CurrentUser() currentUser: UserEntity,
+  ): Promise<Contact | null> {
+    const user = group.userId ? await this.usersService.findOne(group.userId) : null;
+    if (!user) return null;
+    return toContact(user, await this.userGroupsService.isGroupMember(currentUser, group.id));
   }
 
   @UseGuards(GqlAuthGuard)
@@ -108,7 +115,7 @@ export class GroupsResolver {
     @Args('userId', { type: () => Int }) userId: number,
     @Args('controlKey', { type: () => String }) controlKey: string,
   ) {
-    if (!isControlKeyValid(this.cryptoService, userId, controlKey, groupId)) {
+    if (!isSameKey(getQuitGroupKey(this.cryptoService, groupId, userId), controlKey)) {
       throw new UnauthorizedException();
     }
     const user = await this.usersService.findOne(userId);

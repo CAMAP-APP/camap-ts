@@ -30,7 +30,7 @@ export class UserGroupsResolver {
       currentUser,
       groupId,
     );
-    const canManageAllCatalogs = await this.userGroupsService.canManageAllCatalogs(
+    const canManageAllCatalogs = await this.userGroupsService.hasUnrestrictedCatalogAdminRight(
       currentUser,
       groupId,
     );

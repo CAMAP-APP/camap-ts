@@ -32,6 +32,8 @@
     "claim": "Revendiquer",
     "contactGroups": "Contacter les AMAP",
     "confirmClaim": "Êtes-vous sûr de vouloir revendiquer cette fiche producteur ?",
+    "claimLinkSent": "Un lien de confirmation a été envoyé à {{email}}. Ouvrez-le en restant connecté à ce compte pour terminer la revendication.",
+    "claimLinkInvalid": "Ce lien n'est pas valable pour votre compte, ou cette fiche producteur a déjà été revendiquée. Vérifiez que vous êtes connecté avec le compte qui a fait la demande.",
     "claimConfirmationMessage": "Celà vous donnera accès à cette fiche producteur et empêchera tout autre utilisateur de la modifier.",
     "claimConfirmationInfoRights": "Les utilisateurs qui le peuvent continueront de pouvoir modifier les contrats associés à cette fiche producteur.",
     "claimConfirmationMerge": "Cette fiche producteur va être consolidée avec votre fiche existante",

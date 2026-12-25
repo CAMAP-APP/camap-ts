@@ -44,7 +44,7 @@ type CatalogLike = {
     firstName: string;
     lastName: string;
     phone?: string | null;
-    email: string;
+    email?: string | null;
   } | null;
   vendor: {
     id: number;

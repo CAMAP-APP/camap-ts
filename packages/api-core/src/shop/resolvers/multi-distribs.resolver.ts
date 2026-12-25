@@ -35,7 +35,6 @@ import { VolunteerRole } from '../../groups/types/volunteer-role.type';
 import { Volunteer } from '../../groups/types/volunteer.type';
 import { UserEntity } from '../../users/models/user.entity';
 import { MultiDistribEntity } from '../entities/multi-distrib.entity';
-import { MultiDistribsLoader } from '../loaders/multiDistribs.loader';
 import { MultiDistribOpenStatus } from '../multi-distrib-status';
 import { MultiDistribsService } from '../services/multi-distribs.service';
 import { Basket } from '../types/basket.type';
@@ -58,22 +57,6 @@ export class MultiDistribsResolver {
   /**
    * QUERIES
    */
-
-  @UseGuards(GqlAuthGuard)
-  @Query(() => MultiDistrib)
-  async multiDistribution(
-    @Args({ name: 'id', type: () => Int }) id: number,
-    @Loader(MultiDistribsLoader)
-    multiDistribsLoader: DataLoader<number, MultiDistribEntity>,
-  ) {
-    const multiDistrib: MultiDistribEntity = await multiDistribsLoader.load(id);
-    if (!multiDistrib) {
-      throw new NotFoundException();
-    }
-    return multiDistrib;
-  }
-
-
 
   @UseGuards(GqlAuthGuard)
   @Query(() => [MultiDistrib])
@@ -152,12 +135,19 @@ export class MultiDistribsResolver {
   }
 
 
+  /** Bénévoles et leurs coordonnées : mêmes personnes que la feuille d'émargement. */
   @ResolveField(() => [Volunteer])
   async volunteers(
-    @Parent() parent: MultiDistrib,
+    @Parent() parent: MultiDistribEntity,
     @Loader(VolunteersOfMultiDistribLoader)
     volunteersOfMultiDistribLoader: DataLoader<number, Basket[]>,
+    @MaybeCurrentUser() currentUser?: UserEntity,
   ) {
+    if (!(await this.canSeeVolunteers(parent, currentUser))) {
+      throw new ForbiddenException(
+        'You do not have the authorization to access the volunteers of this distribution',
+      );
+    }
     return volunteersOfMultiDistribLoader.load(parent.id);
   }
 
@@ -213,8 +203,26 @@ export class MultiDistribsResolver {
     return { multiDistrib, group };
   }
 
+  private async canSeeVolunteers(
+    multiDistrib: MultiDistribEntity,
+    currentUser?: UserEntity,
+  ): Promise<boolean> {
+    if (!currentUser?.id) return false;
+    if (await this.userGroupsService.isGroupAdmin(currentUser, multiDistrib.groupId)) return true;
+    if (await this.volunteersService.userIsVolunteerOfMultiDistribs([multiDistrib.id], currentUser.id)) {
+      return true;
+    }
+
+    // coordinateur ou producteur d'un des catalogues distribués
+    const distributions = await multiDistrib.distributions;
+    for (const { catalogId } of distributions) {
+      if (await this.userGroupsService.canManageCatalog(currentUser, catalogId)) return true;
+    }
+    return false;
+  }
+
   private async checkCanManageAllCatalogs(groupId: number, currentUser: UserEntity) {
-    if (!(await this.userGroupsService.canManageAllCatalogs(currentUser, groupId))) {
+    if (!(await this.userGroupsService.hasUnrestrictedCatalogAdminRight(currentUser, groupId))) {
       throw new ForbiddenException(
         'You do not have the authorization to manage all catalogs of this group',
       );
