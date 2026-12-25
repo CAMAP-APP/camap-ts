@@ -38,7 +38,6 @@ describe('MultiDistribsService', () => {
   const mockPaymentsService = {
     findPaymentsByBasketId: jest.fn(),
     validatePayment: jest.fn(),
-    getOnTheSpotAllowedPaymentTypes: jest.fn(),
   };
 
   const mockMailsService = {

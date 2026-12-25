@@ -1,5 +1,5 @@
 /* eslint-disable no-prototype-builtins */
-import { Group, User } from '@gql';
+import { Contact, Group, User } from '@gql';
 import { subYears } from 'date-fns';
 import faker from 'faker/locale/fr';
 import { aIntId } from './utils';
@@ -77,6 +77,15 @@ export const aUser = (
   };
 };
 
+export const aContact = (): { __typename: 'Contact' } & Contact => ({
+  __typename: 'Contact',
+  id: aIntId(),
+  firstName: faker.name.firstName(),
+  lastName: faker.name.lastName(),
+  email: faker.internet.email(),
+  phone: faker.phone.phoneNumber(),
+});
+
 export const aGroup = (
   overrides?: Partial<Group>,
 ): { __typename: 'Group' } & Group => {
@@ -87,16 +96,12 @@ export const aGroup = (
       overrides && overrides.hasOwnProperty('name')
         ? overrides.name!
         : faker.company.companyName(),
-    iban:
-      overrides && overrides.hasOwnProperty('iban')
-        ? overrides.iban!
-        : 'NL91ABNA0417164300',
     users:
       overrides && overrides.hasOwnProperty('users')
         ? overrides.users!
         : [aUser()],
     user:
-      overrides && overrides.hasOwnProperty('user') ? overrides.user! : aUser(),
+      overrides && overrides.hasOwnProperty('user') ? overrides.user! : aContact(),
     hasMembership:
       overrides && overrides.hasOwnProperty('hasMembership')
         ? overrides.hasMembership!

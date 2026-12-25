@@ -1,6 +1,7 @@
 {
 	"batchOrder": "Saisie de commandes en lot",
 	"allowedAbsences": "Absences autorisées",
+	"noAbsencesAllowed": "Ce contrat n'autorise pas les absences.",
 	"noSubscriptions": "Aucune souscription pour ce catalogue",
 	"noUsers": "Aucun utilisateur pour ce catalogue",
 	"userHasNoSubscription": "Cet utilisateur n'a pas de souscription pour ce catalogue",

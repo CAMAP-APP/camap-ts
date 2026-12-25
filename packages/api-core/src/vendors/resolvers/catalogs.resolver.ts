@@ -1,13 +1,15 @@
-import { ForbiddenException, NotFoundException, UseGuards } from '@nestjs/common';
+import { ForbiddenException, NotFoundException, UseGuards, ValidationPipe } from '@nestjs/common';
 import {
   Args,
   Int,
+  Mutation,
   Parent,
   Query,
   ResolveField,
   Resolver,
   Subscription,
 } from '@nestjs/graphql';
+import { Transactional } from 'typeorm-transactional-cls-hooked';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Loader } from '../../common/decorators/dataloder.decorator';
 import { GqlAuthGuard } from '../../common/guards/gql-auth.guard';
@@ -23,14 +25,23 @@ import { EntityFileService } from '../../tools/entityFile.service';
 import { EntityFileEntity } from '../../tools/models/entity-file.entity';
 import { EntityFile } from '../../tools/models/entity-file.type';
 import { UserEntity } from '../../users/models/user.entity';
-import { User } from '../../users/types/user.type';
+import { Contact } from '../../users/types/contact.type';
+import { toContact } from '../../users/user.utils';
 import { UsersService } from '../../users/users.service';
+import { CatalogType } from '../catalog.interface';
+import { CatalogEntity } from '../entities/catalog.entity';
 import { ProductEntity } from '../entities/product.entity';
 import { VendorsLoader } from '../loaders/vendors.loader';
+import { CatalogFormService } from '../services/catalog-form.service';
 import { CatalogsService } from '../services/catalogs.service';
 import { ProductsService } from '../services/products.service';
+import { VendorService } from '../services/vendor.service';
+import { CatalogForm, UpdateCatalogResult } from '../types/catalog-form.type';
+import { CatalogHomeVisibility } from '../types/catalog-home-visibility.type';
 import { Catalog } from '../types/catalog.type';
 import { Product } from '../types/product.type';
+import { CreateCatalogInput } from '../types/create-catalog.input';
+import { UpdateCatalogInput } from '../types/update-catalog.input';
 import { Vendor } from '../types/vendor.type';
 import DataLoader = require('dataloader');
 import { VendorEntity } from '../entities/vendor.entity';
@@ -40,6 +51,8 @@ import { VendorEntity } from '../entities/vendor.entity';
 export class CatalogsResolver {
   constructor(
     private readonly catalogsService: CatalogsService,
+    private readonly catalogFormService: CatalogFormService,
+    private readonly vendorService: VendorService,
     private readonly multiDistribsService: MultiDistribsService,
     private readonly usersService: UsersService,
     private readonly productsService: ProductsService,
@@ -65,6 +78,81 @@ export class CatalogsResolver {
     }
     if (!catalog) throw new NotFoundException();
 
+    return catalog;
+  }
+
+  /** Explique aux gestionnaires pourquoi un catalogue est visible ou non à l'accueil */
+  @Query(() => CatalogHomeVisibility)
+  async catalogHomeVisibility(
+    @Args('catalogId', { type: () => Int }) catalogId: number,
+    @CurrentUser() currentUser: UserEntity,
+  ): Promise<CatalogHomeVisibility> {
+    const catalog = await this.getManagedCatalog(currentUser, catalogId);
+    return this.catalogsService.getHomeVisibility(catalog);
+  }
+
+  @Query(() => CatalogForm)
+  async catalogForm(
+    @Args('catalogId', { type: () => Int }) catalogId: number,
+    @CurrentUser() currentUser: UserEntity,
+  ): Promise<CatalogForm> {
+    const catalog = await this.getManagedCatalog(currentUser, catalogId);
+    return this.catalogFormService.getForm(catalog);
+  }
+
+  @Transactional()
+  @Mutation(() => UpdateCatalogResult)
+  async updateCatalog(
+    @Args('catalogId', { type: () => Int }) catalogId: number,
+    @Args({ name: 'input', type: () => UpdateCatalogInput }, new ValidationPipe({ transform: true, whitelist: true }))
+    input: UpdateCatalogInput,
+    @CurrentUser() currentUser: UserEntity,
+  ): Promise<UpdateCatalogResult> {
+    const catalog = await this.getManagedCatalog(currentUser, catalogId);
+    return this.catalogFormService.update(catalog, input);
+  }
+
+  @Query(() => CatalogForm)
+  async newCatalogForm(
+    @Args('groupId', { type: () => Int }) groupId: number,
+    @Args('vendorId', { type: () => Int }) vendorId: number,
+    @Args('type', { type: () => CatalogType }) type: CatalogType,
+    @CurrentUser() currentUser: UserEntity,
+  ): Promise<CatalogForm> {
+    await this.assertCanCreateCatalog(currentUser, groupId);
+    return this.catalogFormService.getNewForm(groupId, await this.getVendor(vendorId), type);
+  }
+
+  /** Renvoie l'id du catalogue créé. */
+  @Transactional()
+  @Mutation(() => Int)
+  async createCatalog(
+    @Args('groupId', { type: () => Int }) groupId: number,
+    @Args({ name: 'input', type: () => CreateCatalogInput }, new ValidationPipe({ transform: true, whitelist: true }))
+    input: CreateCatalogInput,
+    @CurrentUser() currentUser: UserEntity,
+  ): Promise<number> {
+    await this.assertCanCreateCatalog(currentUser, groupId);
+    return this.catalogFormService.create(groupId, await this.getVendor(input.vendorId), input);
+  }
+
+  private async assertCanCreateCatalog(currentUser: UserEntity, groupId: number): Promise<void> {
+    if (await this.userGroupsService.hasUnrestrictedCatalogAdminRight(currentUser, groupId)) return;
+    throw new ForbiddenException('You do not have the authorization to create a catalog in this group');
+  }
+
+  private async getVendor(vendorId: number): Promise<VendorEntity> {
+    const vendor = await this.vendorService.findOne(vendorId);
+    if (!vendor) throw new NotFoundException();
+    return vendor;
+  }
+
+  private async getManagedCatalog(currentUser: UserEntity, catalogId: number): Promise<CatalogEntity> {
+    const catalog = await this.catalogsService.findOneById(catalogId);
+    if (!catalog) throw new NotFoundException();
+    if (!(await this.userGroupsService.canManageCatalog(currentUser, catalog))) {
+      throw new ForbiddenException('You do not have the authorization to manage this catalog');
+    }
     return catalog;
   }
 
@@ -107,17 +195,21 @@ export class CatalogsResolver {
     return null;
   }
 
-  @ResolveField(() => User, { nullable: true })
+  @ResolveField(() => Contact, { nullable: true })
   async user(
-    @Parent() parent: Catalog & { user?: Promise<UserEntity>; userId?: number },
-  ) {
-    if (parent.user) {
-      return parent.user;
-    }
-    if (parent.userId) {
-      return this.usersService.findOne(parent.userId);
-    }
-    return null;
+    @Parent()
+    parent: Omit<Catalog, 'user'> & { user?: Promise<UserEntity | null>; userId?: number },
+    @CurrentUser() currentUser: UserEntity | undefined,
+  ): Promise<Contact | null> {
+    const user = await (parent.user ??
+      (parent.userId ? this.usersService.findOne(parent.userId) : null));
+    if (!user) return null;
+
+    const canSeeContactDetails =
+      Boolean(currentUser?.id) &&
+      ((await this.userGroupsService.isGroupMember(currentUser, parent.groupId)) ||
+        (await this.canManageCatalog(currentUser, parent.id)));
+    return toContact(user, canSeeContactDetails);
   }
 
   @ResolveField(() => [Product])

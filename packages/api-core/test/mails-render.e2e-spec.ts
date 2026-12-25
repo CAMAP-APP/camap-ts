@@ -60,4 +60,20 @@ describe('Mail templates rendering (e2e)', () => {
 
     expect(html).toMatch(/<p[^>]*from-editor[^>]*>Bonjour<\/p>/);
   });
+
+  it('Should style the button of vendorClaim.twig', async () => {
+    const link = 'https://camap.test/vendor/claim/12/0a1b2c';
+    const html = await mailsService.renderTwing('vendorClaim.twig', {
+      userName: 'Jeanne Martin',
+      userEmail: 'jeanne@example.com',
+      vendorName: 'Ferme des Lilas',
+      link,
+      theme: { name: 'CAMAP' },
+    });
+
+    expect(html).toContain('Ferme des Lilas');
+    const [button] = html.match(/<a class="button"[^>]*>/) ?? [];
+    expect(button).toContain(link);
+    expect(button).toContain('background-color: #eb702f');
+  });
 });

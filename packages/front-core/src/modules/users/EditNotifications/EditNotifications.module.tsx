@@ -2,7 +2,7 @@ import CircularProgressBox from '@components/utils/CircularProgressBox';
 import ApolloErrorAlert from '@components/utils/errors/ApolloErrorAlert';
 import {
   useGetUserFromControlKeyQuery,
-  useUpdateUserNotificationsMutation,
+  useUpdateUserNotificationsByControlKeyMutation,
 } from '@gql';
 import { Box, Card, CardContent, Typography } from '@mui/material';
 import { useCamapTranslation } from '../../../utils/hooks/use-camap-translation';
@@ -32,7 +32,7 @@ const EditNotificationsModule = ({
     },
   });
 
-  const [updateUserNotifications] = useUpdateUserNotificationsMutation();
+  const [updateUserNotifications] = useUpdateUserNotificationsByControlKeyMutation();
 
   const user = data?.getUserFromControlKey;
 
@@ -48,7 +48,7 @@ const EditNotificationsModule = ({
 
     try {
       await updateUserNotifications({
-        variables: { input: { ...values, userId: user.id, controlKey } },
+        variables: { input: { ...values, userId: user.id }, controlKey },
       });
       bag.setStatus({ success: true });
     } catch (error) {

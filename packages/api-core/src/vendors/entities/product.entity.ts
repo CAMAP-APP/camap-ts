@@ -101,12 +101,4 @@ export class ProductEntity {
   /** */
   @OneToMany(() => ProductDistributionStockEntity, (productDistributionStock) => productDistributionStock.product)
   distributionStocks: Promise<ProductDistributionStockEntity[]>;
-
-  /**
-   * get price including margins
-   */
-  async getPriceWithMargins(): Promise<number> {
-    const catalog = await this.catalog;
-    return this.price + (catalog.percentageValue / 100) * this.price;
-  }
 }

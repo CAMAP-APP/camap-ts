@@ -96,7 +96,7 @@ export class GroupPreviewCatalogssResolver {
     currentUser: UserEntity,
     groupId: number,
   ) {
-    const hasRight = await this.userGroupsService.canManageAllCatalogs(
+    const hasRight = await this.userGroupsService.hasUnrestrictedCatalogAdminRight(
       currentUser,
       groupId,
     );

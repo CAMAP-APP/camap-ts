@@ -1,5 +1,4 @@
 import { Field, Int, ObjectType } from '@nestjs/graphql';
-import { PaymentTypeId } from '../../payments/interfaces';
 import { GroupDisabledReason } from '../entities/group.entity';
 
 @ObjectType()
@@ -10,9 +9,6 @@ export class GroupPreview {
   @Field()
   name: string;
 
-  @Field(() => [PaymentTypeId], { nullable: true })
-  allowedPaymentsType?: PaymentTypeId[];
-
   @Field()
   currencyCode: String;
 
@@ -21,9 +17,6 @@ export class GroupPreview {
 
   @Field(() => Int)
   betaFlags: number;
-
-  @Field({ nullable: true })
-  iban?: string;
 
   @Field({ nullable: true })
   extUrl?: string;

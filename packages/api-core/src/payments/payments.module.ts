@@ -9,10 +9,16 @@ import { UserOrderEntity } from '../shop/entities/user-order.entity';
 import { ShopModule } from '../shop/shop.module';
 import { ToolsModule } from '../tools/tools.module';
 import { UsersModule } from '../users/users.module';
+import { CatalogEntity } from '../vendors/entities/catalog.entity';
+import { BalancesCheckCron } from './balances-check.cron';
 // import { PaymentsBridgeController } from './controllers/payments-bridge.controller';
 import { OperationEntity } from './entities/operation.entity';
 import { RelatedPaymentsLoader } from './loaders/operations.loader';
+import { MassPaymentsResolver } from './resolvers/mass-payments.resolver';
+import { MemberBalancesResolver } from './resolvers/member-balances.resolver';
 import { OperationResolver } from './resolvers/operation.resolver';
+import { BalancesCheckService } from './services/balances-check.service';
+import { MassPaymentsService } from './services/mass-payments.service';
 import { OperationsService } from './services/operations.service';
 import { OrdersService } from './services/orders.service';
 import { PaymentsService } from './services/payments.service';
@@ -21,7 +27,7 @@ import { CsaSubscriptionEntity } from '../groups/entities/csa-subscription.entit
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([OperationEntity, UserOrderEntity, BasketEntity, CsaSubscriptionEntity]),
+    TypeOrmModule.forFeature([OperationEntity, UserOrderEntity, BasketEntity, CsaSubscriptionEntity, CatalogEntity]),
     ConfigModule,
     HttpModule,
     forwardRef(() => MailsModule),
@@ -36,6 +42,11 @@ import { CsaSubscriptionEntity } from '../groups/entities/csa-subscription.entit
     OperationResolver,
     RelatedPaymentsLoader,
     OrdersService,
+    MassPaymentsService,
+    MassPaymentsResolver,
+    MemberBalancesResolver,
+    BalancesCheckService,
+    BalancesCheckCron,
   ],
   exports: [PaymentsService, OperationsService, OrdersService],
 })

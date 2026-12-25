@@ -4,8 +4,6 @@ import { roundPrice } from 'camap-common';
 import { DeepPartial, In, Repository } from 'typeorm';
 import { Transactional } from 'typeorm-transactional-cls-hooked';
 import { checkDeleted } from '../../common/utils';
-import { GroupEntity } from '../../groups/entities/group.entity';
-import { GroupsService } from '../../groups/services/groups.service';
 import { UserGroupsService } from '../../groups/services/user-groups.service';
 import { CsaSubscriptionsService } from '../../groups/services/csa-subscriptions.service';
 import {
@@ -13,17 +11,7 @@ import {
   OperationEntity,
   PaymentOperationTypeData,
 } from '../entities/operation.entity';
-import {
-  cashPaymentType,
-  checkPaymentType,
-  moneyPotPaymentType,
-  onTheSpotCardTerminalPaymentType,
-  onTheSpotPaymentType,
-  PaymentContext,
-  PaymentType,
-  PaymentTypeId,
-  transferPaymentType,
-} from '../interfaces';
+import { ON_THE_SPOT_PAYMENT_TYPES, PaymentTypeId } from '../interfaces';
 import { OperationType } from '../OperationType';
 import { CsaSubscriptionEntity } from '../../groups/entities/csa-subscription.entity';
 
@@ -34,8 +22,6 @@ export class PaymentsService {
     private readonly operationRepo: Repository<OperationEntity>,
     @Inject(forwardRef(() => UserGroupsService))
     private readonly userGroupsService: UserGroupsService,
-    @Inject(forwardRef(() => GroupsService))
-    private readonly groupsService: GroupsService,
     @Inject(forwardRef(() => CsaSubscriptionsService))
     private readonly csasubscriptionsService: CsaSubscriptionsService,
     @InjectRepository(CsaSubscriptionEntity)
@@ -56,99 +42,6 @@ export class PaymentsService {
       .select('o.id, o.amount, o.userId')
       .where(`o.userId = ${userId}`)
       .getRawMany();
-  }
-
-  /**
-   *  Retuns an array of payment types depending on the use case
-   */
-  async getPaymentTypes(
-    context: PaymentContext,
-    groupIdOrEntity?: number | GroupEntity | undefined,
-  ): Promise<PaymentType[]> {
-    let group: GroupEntity;
-    if (groupIdOrEntity) {
-      if (typeof groupIdOrEntity === 'number') {
-        group = await this.groupsService.findOne(groupIdOrEntity);
-      } else {
-        group = groupIdOrEntity;
-      }
-    }
-
-    switch (context) {
-      // every payment type
-      case PaymentContext.PCAll: {
-        const res: PaymentType[] = [
-          cashPaymentType,
-          checkPaymentType,
-          transferPaymentType,
-          // moneyPotPaymentType,
-          onTheSpotPaymentType,
-          onTheSpotCardTerminalPaymentType,
-        ];
-        return res;
-      }
-      // when selecting wich payment types to enable
-      case PaymentContext.PCGroupAdmin: {
-        const allPaymentTypes = await this.getPaymentTypes(
-          PaymentContext.PCAll,
-          group,
-        );
-        // Exclude On the spot payment
-        return allPaymentTypes.filter((pt) => pt.id !== 'onthespot');
-      }
-      // For the payment page
-      case PaymentContext.PCPayment: {
-        if (!group || !group.allowedPaymentsType) return [];
-        const payments = await this.getPaymentTypes(PaymentContext.PCAll, group);
-        // ontheSpot payment type replaces checks or cash
-        let hasOnTheSpotPaymentTypes = false;
-        const res = [];
-        group.allowedPaymentsType.forEach((paymentTypeId) => {
-          const found = payments.find((p) => p.id === paymentTypeId);
-          if (found) {
-            if (found.onTheSpot) {
-              hasOnTheSpotPaymentTypes = true;
-            } else {
-              res.push(found);
-            }
-          }
-        });
-        if (hasOnTheSpotPaymentTypes) {
-          res.push(onTheSpotPaymentType);
-        }
-        return res;
-      }
-      // For when a coordinator does a manual refund or adds manually a payment
-      case PaymentContext.PCManualEntry: {
-        // Exclude the MoneyPot payment
-        const toExcludeTypes: PaymentTypeId[] = [moneyPotPaymentType.id];
-        const groupAdminPaymentTypes = await this.getPaymentTypes(
-          PaymentContext.PCGroupAdmin,
-          group,
-        );
-        return groupAdminPaymentTypes.filter((p) => !toExcludeTypes.includes(p.id));
-      }
-      default:
-        return [];
-    }
-  }
-
-  // Get payment types wich are "on the spot"
-  async getOnTheSpotPaymentTypes(): Promise<PaymentTypeId[]> {
-    return (await this.getPaymentTypes(PaymentContext.PCAll))
-      .filter((p) => p.onTheSpot)
-      .map((p) => p.id);
-  }
-
-  /**
-   * Returns all the payment types that are on the spot and that are allowed for this group
-   */
-  async getOnTheSpotAllowedPaymentTypes(groupId: number): Promise<PaymentTypeId[]> {
-    const group = await this.groupsService.findOne(groupId);
-    const onTheSpotPaymentTypes = await this.getOnTheSpotPaymentTypes();
-    return onTheSpotPaymentTypes.filter((paymentType) =>
-      group.allowedPaymentsType.includes(paymentType),
-    );
   }
 
   /**
@@ -210,13 +103,12 @@ export class PaymentsService {
       let relatedPaymentOperationToUpdate: OperationEntity;
       if (type === 'onthespot') {
         // If we already had an unpaid onTheSpot payment, let's reuse it.
-        const onTheSpotPaymentTypes = await this.getOnTheSpotPaymentTypes();
         relatedPaymentOperationToUpdate = relatedPaymentOperations.find((o) => {
           const data = o.data as PaymentOperationTypeData;
           return (
             o.pending &&
             (data.type === PaymentTypeId.onthespot ||
-              onTheSpotPaymentTypes.includes(data.type))
+              ON_THE_SPOT_PAYMENT_TYPES.includes(data.type))
           );
         });
       }
@@ -243,16 +135,7 @@ export class PaymentsService {
       }
     }
 
-    let adaptedType = type;
-    if (type === 'onthespot') {
-      const onTheSpotAllowedPaymentTypes =
-        await this.getOnTheSpotAllowedPaymentTypes(groupId);
-      if (onTheSpotAllowedPaymentTypes.length === 1) {
-        // There is only one on the spot payment type so we can directly set it here
-        adaptedType = onTheSpotAllowedPaymentTypes[0];
-      }
-    }
-    const data: PaymentOperationTypeData = { type: adaptedType };
+    const data: PaymentOperationTypeData = { type };
     if (remoteOpId) data.remoteOpId = remoteOpId;
 
     const operationInput = this.operationRepo.create({
@@ -279,42 +162,39 @@ export class PaymentsService {
    */
   @Transactional()
   async updateUserBalance(userId: number, groupId: number) {
-    const result: { balance: number } = await this.operationRepo
-      .createQueryBuilder('operation')
-      .select('SUM(amount) as balance')
-      .addFrom(CsaSubscriptionEntity, 'sub')
-      .where(
-        'operation.userId = :userId AND operation.groupId = :groupId AND operation.subscriptionId = sub.id AND YEAR(sub.startDate) > 2022',
-        {
-          userId,
-          groupId,
-        },
-      )
-      .getRawOne();
-    const balance = Math.round(result.balance * 100) / 100;
+    const balance = await this.getUserBalance(userId, groupId);
     return this.userGroupsService.update(userId, groupId, { balance });
   }
 
   /**
    * Get User Balance
    */
-  async getUserBalance(userId: number, groupId: number) {
-    const result: { balance: number } = await this.operationRepo
-      .createQueryBuilder('operation')
-      .select('SUM(amount) as balance')
-      .addFrom(CsaSubscriptionEntity, 'sub')
-      .where(
-        'operation.userId = :userId AND operation.groupId = :groupId AND operation.subscriptionId = sub.id AND YEAR(sub.startDate) > 2022',
-        {
-          userId,
-          groupId,
-        },
-      )
-      .getRawOne();
-    const balance = Math.round(result.balance * 100) / 100;
-    return balance;
+  async getUserBalance(userId: number, groupId: number): Promise<number> {
+    const result = await this.createBalanceQuery(groupId)
+      .andWhere('operation.userId = :userId', { userId })
+      .getRawOne<{ balance: number | null }>();
+    return roundPrice(result.balance ?? 0);
   }
 
+  /**
+   * Up to date balances of a whole group, by user id. The members without any operation are left out.
+   */
+  async getGroupBalances(groupId: number): Promise<Map<number, number>> {
+    const rows = await this.createBalanceQuery(groupId)
+      .addSelect('operation.userId', 'userId')
+      .groupBy('operation.userId')
+      .getRawMany<{ userId: number; balance: number }>();
+    return new Map(rows.map(({ userId, balance }) => [userId, roundPrice(balance)]));
+  }
+
+  /** Only the operations linked to a subscription started from 2023 count (see also BalancesCheckService) */
+  private createBalanceQuery(groupId: number) {
+    return this.operationRepo
+      .createQueryBuilder('operation')
+      .select('SUM(operation.amount)', 'balance')
+      .innerJoin(CsaSubscriptionEntity, 'sub', 'operation.subscriptionId = sub.id')
+      .where('operation.groupId = :groupId AND YEAR(sub.startDate) > 2022', { groupId });
+  }
 
   /**
    * get payments linked to an order operation

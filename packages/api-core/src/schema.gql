@@ -2,6 +2,14 @@
 # THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
 # ------------------------------------------------------
 
+type Contact {
+  id: Int!
+  firstName: String!
+  lastName: String!
+  email: String
+  phone: String
+}
+
 type UserNotifications {
   hasEmailNotif4h: Boolean!
   hasEmailNotif24h: Boolean!
@@ -36,24 +44,13 @@ scalar DateTime
 type GroupPreview {
   id: Int!
   name: String!
-  allowedPaymentsType: [PaymentTypeId!]
   currencyCode: String!
   flags: Int!
   betaFlags: Int!
-  iban: String
   extUrl: String
   disabled: GroupDisabledReason
   hasPhoneRequired: Boolean!
   hasAddressRequired: Boolean!
-}
-
-enum PaymentTypeId {
-  cash
-  check
-  transfer
-  onthespot
-  moneypot
-  cardTerminal
 }
 
 enum GroupDisabledReason {
@@ -65,17 +62,15 @@ enum GroupDisabledReason {
 type Group {
   id: Int!
   name: String!
-  allowedPaymentsType: [PaymentTypeId!]
   currencyCode: String!
   flags: Int!
   betaFlags: Int!
-  iban: String
   extUrl: String
   disabled: GroupDisabledReason
   hasPhoneRequired: Boolean!
   hasAddressRequired: Boolean!
   users: [User!]
-  user: User
+  user: Contact
   hasMembership: Boolean!
   membershipFee: Float
   txtDistrib: String
@@ -111,6 +106,23 @@ type ProductImportResult {
   warnings: [ProductImportWarning!]!
 }
 
+type CatalogHomeVisibility {
+  visible: Boolean!
+  hiddenReasons: [CatalogHiddenReason!]!
+  startDate: DateTime!
+  endDate: DateTime!
+  nextOrdersOpening: DateTime
+}
+
+enum CatalogHiddenReason {
+  ONLINE_ORDERS_DISABLED
+  NOT_STARTED
+  ENDED
+  ORDERS_NOT_OPEN_YET
+  ORDERS_CLOSED
+  NO_UPCOMING_DISTRIBUTION
+}
+
 type EntityFile {
   id: Int!
   entityType: String!
@@ -125,6 +137,7 @@ type EntityFile {
 type Product {
   id: Int!
   name: String!
+  price: Float!
   qt: Float!
   unitType: Int!
   vat: Float!
@@ -143,7 +156,6 @@ type Product {
   active: Boolean!
   currency: String!
   image: String!
-  price: Float!
   vendorId: Int!
   vendorName: String!
   catalogName: String!
@@ -263,7 +275,7 @@ type Catalog {
   startDate: DateTime!
   endDate: DateTime!
   vendor: Vendor!
-  user: User
+  user: Contact
   products: [Product!]!
   group: Group!
   subscriptions: [CsaSubscriptionType!]!
@@ -339,6 +351,42 @@ type Volunteer {
   volunteerRole: VolunteerRole!
 }
 
+type MassPaymentsMember {
+  firstName: String!
+  lastName: String!
+}
+
+type MassPaymentsSubscription {
+  id: Int!
+  user: MassPaymentsMember!
+  user2: MassPaymentsMember
+  startDate: String!
+  endDate: String!
+  balance: Float!
+}
+
+type MassPaymentsForm {
+  catalogId: Int!
+  paymentTypes: [PaymentTypeId!]!
+  subscriptions: [MassPaymentsSubscription!]!
+}
+
+enum PaymentTypeId {
+  cash
+  check
+  transfer
+  onthespot
+  moneypot
+  cardTerminal
+}
+
+type MemberBalance {
+  userId: Int!
+  firstName: String!
+  lastName: String!
+  balance: Float!
+}
+
 type Operation {
   id: Int!
   name: String!
@@ -377,6 +425,88 @@ type MembershipOperationTypeData {
   year: Int!
 }
 
+type VendorSearchResult {
+  id: Int!
+  name: String!
+  city: String!
+  zipCode: String!
+  image: String
+  disabled: VendorDisabledReason
+}
+
+type VendorDuplicate {
+  field: VendorDuplicateField!
+  vendor: VendorSearchResult!
+}
+
+enum VendorDuplicateField {
+  EMAIL
+  COMPANY_NUMBER
+}
+
+type CreateVendorResult {
+  vendorId: Int
+  duplicate: VendorDuplicate
+}
+
+type CatalogFormMember {
+  id: Int!
+  firstName: String!
+  lastName: String!
+  firstName2: String
+  lastName2: String
+}
+
+type CatalogFormMultiDistrib {
+  id: Int!
+  day: String!
+  date: DateTime!
+  isParticipating: Boolean!
+  orderStartDate: DateTime
+  orderEndDate: DateTime
+  defaultOrderStartDate: DateTime
+  defaultOrderEndDate: DateTime
+}
+
+type CatalogForm {
+  id: Int
+  name: String!
+  type: CatalogType!
+  vendorName: String!
+  vendorCity: String!
+  contactId: Int
+  startDate: String!
+  endDate: String!
+  firstDistribId: Int
+  description: String
+  usersCanOrder: Boolean!
+  stockManagement: Boolean!
+  displayPricesOnGroupPage: Boolean!
+  notifyVendorOnOrderEnd: Boolean!
+  notifyContactOnOrderEnd: Boolean!
+  contractPdfEnabled: Boolean!
+  orderStartDaysBeforeDistrib: Int
+  orderEndHoursBeforeDistrib: Int
+  distribMinOrdersTotal: Float!
+  catalogMinOrdersTotal: Float!
+  firstDistributionDay: String
+  lastDistributionDay: String
+  members: [CatalogFormMember!]!
+  multiDistribs: [CatalogFormMultiDistrib!]!
+}
+
+type UpdateCatalogResult {
+  catalog: CatalogForm!
+  notices: [UpdateCatalogNotice!]!
+}
+
+enum UpdateCatalogNotice {
+  DEFAULT_ORDER_END_APPLIED
+  DISTRIBUTIONS_ORDER_START_UPDATED
+  DISTRIBUTIONS_ORDER_END_UPDATED
+  MISSING_PRODUCT_STOCK
+}
+
 type ExportedProduct {
   name: String!
   price: Float!
@@ -402,6 +532,17 @@ type File {
 type VendorProfession {
   id: Int!
   name: String!
+}
+
+type ControlKeyUser {
+  id: Int!
+  firstName: String!
+  lastName: String!
+  email: String!
+  email2: String
+  firstName2: String
+  lastName2: String
+  notifications: UserNotifications!
 }
 
 type ExistingAccount {
@@ -440,6 +581,7 @@ type GroupPreviewCatalogs {
 type SendInvitesToNewMembersResponse {
   withoutAccounts: [String!]!
   withAccounts: [Int!]!
+  invitedAccounts: [Int!]!
 }
 
 type GroupPreviewMembers {
@@ -574,14 +716,13 @@ type OtherAttachment {
 type Query {
   me: User!
   user(id: Int!): User!
-  getUserFromControlKey(id: Int!, controlKey: String!, groupId: Int): User!
+  getUserFromControlKey(id: Int!, controlKey: String!, groupId: Int): ControlKeyUser!
   isGroupAdmin(groupId: Int!): Boolean!
   canManageAllCatalogs(groupId: Int!): Boolean!
   getEmailRecipientsByUserIds(inGroup: Int!, ids: [Int!]!): [User!]!
   getUsersFromEmails(groupId: Int!, emails: [String!]!): [ExistingAccount!]!
   getInvitedUserToRegister(email: String!, groupId: Int!, invitationKey: String!): InvitedUser
   distribution(id: Int!): Distribution!
-  multiDistribution(id: Int!): MultiDistrib!
   multiDistribs(groupId: Int!, fromDate: DateTime!, toDate: DateTime!, nextMultiDistribIfEmpty: Boolean): [MultiDistrib!]!
   distributedMultiDistribs(groupId: Int!): [MultiDistrib!]!
   attendanceClassicContract(catalogId: Int!, startDate: DateTime, endDate: DateTime): AttendanceClassicContract!
@@ -589,15 +730,18 @@ type Query {
   distributionCycles(groupId: Int!): [DistributionCycle!]!
   place(id: Int!): Place!
   vendor(id: Int!): Vendor!
-  getVendorWithEmailCheck(vendorId: Int!): Vendor!
   getActiveVendorsFromGroup(groupId: Int!): [Vendor!]!
   getClaimableVendors: [Vendor!]!
   getVendorsByUserId(userId: Int!): [Vendor!]!
   getDefaultVendorByUserId(userId: Int!): Vendor!
   hasVendorsByUserId(userId: Int!): Boolean!
   getVendorsFromCompanyNumber(companyNumber: String!): [Vendor!]!
+  searchVendors(groupId: Int!, search: String, profession: Int): [VendorSearchResult!]!
   getVendorProfessions: [VendorProfession!]!
   catalog(id: Int!): Catalog!
+  catalogHomeVisibility(catalogId: Int!): CatalogHomeVisibility!
+  catalogForm(catalogId: Int!): CatalogForm!
+  newCatalogForm(groupId: Int!, vendorId: Int!, type: CatalogType!): CatalogForm!
   getOrderableCatalogsFromMultiDistrib(multiDistribId: Int!): [Catalog!]!
   getActiveCatalogs(groupId: Int!): [Catalog!]!
   catalogProductsForExport(catalogId: Int!): [ExportedProduct!]!
@@ -605,7 +749,6 @@ type Query {
   group(id: Int!): Group!
   groupPreview(id: Int!): GroupPreview!
   groupPreviews: [GroupPreview!]!
-  groupPreviews2: [GroupPreview!]!
   getGroupsOnMap(lat: Float, lng: Float, minLat: Float, minLng: Float, maxLat: Float, maxLng: Float): [GroupPreviewMap!]!
   myGroups: [GroupPreview!]!
   groupPreviewMembers(id: Int!): GroupPreviewMembers!
@@ -620,6 +763,8 @@ type Query {
   getUserListInGroupByListType(listType: String!, groupId: Int!, data: String): [User!]!
   userGroup(groupId: Int!, userId: Int!): UserGroup
   subscriptionContract(subscriptionId: Int!): SubscriptionContractFile!
+  massPaymentsForm(catalogId: Int!): MassPaymentsForm!
+  memberBalances(groupId: Int!): [MemberBalance!]!
   isEmailRegistered(email: String!): Boolean!
   getMessagesForGroup(groupId: Int!): [Message!]!
   getUserMessagesForGroup(groupId: Int!): [Message!]!
@@ -630,22 +775,43 @@ type Query {
 type Mutation {
   updateUser(input: UpdateUserInput!): UpdateUserResult!
   updateUserNotifications(input: UpdateUserNotificationsInput!): User!
+  updateUserNotificationsByControlKey(input: UpdateUserNotificationsInput!, controlKey: String!): ControlKeyUser!
   deleteAccount(userId: Int!, password: String!): Int!
   createDocument(entityType: String!, entityId: Int!, base64EncodedFile: String!, fileName: String!, name: String, visibility: String!): EntityFile!
   deleteDocument(id: Int!): Int!
-  claimVendor(vendorId: Int!): Int!
+  requestVendorClaim(vendorId: Int!): Boolean!
+  claimVendor(vendorId: Int!, claimKey: String!): Int!
   consolidateVendors(vendorId: Int!): Boolean!
+  createVendor(groupId: Int!, input: CreateVendorInput!): CreateVendorResult!
   updateVendor(vendorId: Int!, name: String!, email: String!, city: String!, zipCode: String!, companyNumber: String!, address1: String, address2: String, phone: String, showPhone: Boolean! = true, showEmail: Boolean! = true, linkText: String, desc: String, linkUrl: String, country: String, longDesc: String, profession: Int, production2: Int, production3: Int, peopleName: String, lat: Float, lng: Float): Vendor!
   setVendorImage(vendorId: Int!, base64EncodedImage: String!, mimeType: String!, fileName: String!, maxWidth: Int!): Vendor!
   createVendorImage(vendorId: Int!, base64EncodedImage: String!, mimeType: String!, fileName: String!, maxWidth: Int!): VendorImage!
+  updateCatalog(catalogId: Int!, input: UpdateCatalogInput!): UpdateCatalogResult!
+  createCatalog(groupId: Int!, input: CreateCatalogInput!): Int!
   setProductImage(productId: Int!, base64EncodedImage: String!, mimeType: String!, fileName: String!, maxWidth: Int!): Product!
   importCatalogProducts(catalogId: Int!, products: [ProductImportInput!]!): ProductImportResult!
   quitGroup(groupId: Int!): UserGroup!
   quitGroupByControlKey(groupId: Int!, userId: Int!, controlKey: String!): UserGroup!
   setGroupImage(groupId: Int!, base64EncodedImage: String!, mimeType: String!, fileName: String!, maxWidth: Int!): Group!
   removeUsersFromGroup(userIds: [Int!]!, groupId: Int!): RemoveUsersFromGroupResponse!
-  importAndCreateMembers(groupId: Int!, withAccounts: [Int!]!, withoutAccounts: [SendInvitesToNewMembersInput!]!): SendInvitesToNewMembersResponse!
-  sendInvitesToNewMembers(groupId: Int!, withAccounts: [Int!]!, withoutAccounts: [SendInvitesToNewMembersInput!]!): SendInvitesToNewMembersResponse!
+  importAndCreateMembers(
+    groupId: Int!
+
+    """
+    Emails of the existing accounts: an id alone does not prove that the manager knows the person
+    """
+    withAccounts: [String!]!
+    withoutAccounts: [SendInvitesToNewMembersInput!]!
+  ): SendInvitesToNewMembersResponse!
+  sendInvitesToNewMembers(
+    groupId: Int!
+
+    """
+    Emails of the existing accounts: an id alone does not prove that the manager knows the person
+    """
+    withAccounts: [String!]!
+    withoutAccounts: [SendInvitesToNewMembersInput!]!
+  ): SendInvitesToNewMembersResponse!
   createMembership(input: CreateMembershipInput!): Membership!
   createMemberships(input: CreateMembershipsInput!): CreateMembershipsResponse!
   deleteMembership(groupId: Int!, userId: Int!, year: Int!): String!
@@ -654,6 +820,7 @@ type Mutation {
   approveRequest(userId: Int!, groupId: Int!): UserGroup!
   validateOperation(id: Int!, type: PaymentTypeId): Operation!
   deleteOperation(id: Int!): Int
+  recordMassPayments(catalogId: Int!, input: MassPaymentsInput!): Int!
   login(input: LoginInput!): User!
   recordBadLogin: Int! @deprecated(reason: "Failed logins are counted by the server")
   register(input: RegisterInput!): User!
@@ -694,10 +861,73 @@ input UpdateUserInput {
 
 input UpdateUserNotificationsInput {
   userId: Int!
-  controlKey: String
   hasEmailNotif4h: Boolean
   hasEmailNotif24h: Boolean
   hasEmailNotifOuverture: Boolean
+}
+
+input CreateVendorInput {
+  name: String!
+  peopleName: String
+  email: String!
+  showEmail: Boolean!
+  phone: String
+  showPhone: Boolean!
+  address1: String
+  address2: String
+  zipCode: String!
+  city: String!
+  country: String!
+  companyNumber: String!
+  profession: Int!
+  production2: Int
+  production3: Int
+  desc: String
+  linkText: String
+  linkUrl: String
+  lat: Float!
+  lng: Float!
+}
+
+input UpdateCatalogInput {
+  name: String!
+  contactId: Int!
+  startDate: String!
+  endDate: String!
+  firstDistribId: Int
+  description: String
+  usersCanOrder: Boolean!
+  stockManagement: Boolean!
+  displayPricesOnGroupPage: Boolean!
+  notifyVendorOnOrderEnd: Boolean!
+  notifyContactOnOrderEnd: Boolean!
+  contractPdfEnabled: Boolean!
+  orderStartDaysBeforeDistrib: Int
+  orderEndHoursBeforeDistrib: Int
+  distribMinOrdersTotal: Float
+  catalogMinOrdersTotal: Float
+}
+
+input CreateCatalogInput {
+  name: String!
+  contactId: Int!
+  startDate: String!
+  endDate: String!
+  firstDistribId: Int
+  description: String
+  usersCanOrder: Boolean!
+  stockManagement: Boolean!
+  displayPricesOnGroupPage: Boolean!
+  notifyVendorOnOrderEnd: Boolean!
+  notifyContactOnOrderEnd: Boolean!
+  contractPdfEnabled: Boolean!
+  orderStartDaysBeforeDistrib: Int
+  orderEndHoursBeforeDistrib: Int
+  distribMinOrdersTotal: Float
+  catalogMinOrdersTotal: Float
+  vendorId: Int!
+  type: CatalogType!
+  distributorNum: Int!
 }
 
 input ProductImportInput {
@@ -751,6 +981,17 @@ input CreateMembershipsInput {
   distributionId: Int
   membershipFee: Float
   userIds: [Int!]!
+}
+
+input MassPaymentsInput {
+  payments: [MassPaymentInput!]!
+}
+
+input MassPaymentInput {
+  subscriptionId: Int!
+  amount: Float!
+  type: PaymentTypeId!
+  label: String!
 }
 
 input LoginInput {

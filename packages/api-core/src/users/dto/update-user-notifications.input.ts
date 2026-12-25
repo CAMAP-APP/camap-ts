@@ -5,9 +5,6 @@ export class UpdateUserNotificationsInput {
   @Field(() => Int)
   userId: number;
 
-  @Field({ nullable: true })
-  controlKey?: string;
-
   @Field(() => Boolean, { nullable: true })
   hasEmailNotif4h?: boolean;
 

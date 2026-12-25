@@ -161,7 +161,7 @@ export const getUsersFromEmails = gql`
 export const sendInvitesToNewMembers = gql`
   mutation sendInvitesToNewMembers(
     $groupId: Int!
-    $withAccounts: [Int!]!
+    $withAccounts: [String!]!
     $withoutAccounts: [SendInvitesToNewMembersInput!]!
   ) {
     sendInvitesToNewMembers(
@@ -171,6 +171,7 @@ export const sendInvitesToNewMembers = gql`
     ) {
       withAccounts
       withoutAccounts
+      invitedAccounts
     }
   }
 `;
@@ -178,7 +179,7 @@ export const sendInvitesToNewMembers = gql`
 export const importAndCreateMembers = gql`
   mutation importAndCreateMembers(
     $groupId: Int!
-    $withAccounts: [Int!]!
+    $withAccounts: [String!]!
     $withoutAccounts: [SendInvitesToNewMembersInput!]!
   ) {
     importAndCreateMembers(
@@ -188,6 +189,7 @@ export const importAndCreateMembers = gql`
     ) {
       withAccounts
       withoutAccounts
+      invitedAccounts
     }
   }
 `;

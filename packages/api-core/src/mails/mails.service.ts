@@ -12,6 +12,7 @@ import {
   createMailTwingEnvironment,
   renderMailTemplate,
 } from '../common/mailer/adapters/twing.adapter';
+import { getQuitGroupFromMessageKey } from '../common/link-keys';
 import { MAILS_TEMPLATE_DIR } from '../common/mailer/constants/mailer.constant';
 import {
   Address,
@@ -345,7 +346,7 @@ export class MailsService {
    * HELPERS
    */
   getQuitGroupLink(groupId: number) {
-    const hash = this.cryptoService.sha1(groupId.toString());
+    const hash = getQuitGroupFromMessageKey(this.cryptoService, groupId);
     return `${this.configService.get(
       'CAMAP_HOST',
     )}/user/quitGroupFromMessage/${groupId}/${hash}`;

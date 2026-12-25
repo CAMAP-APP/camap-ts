@@ -48,8 +48,23 @@ const modules: Record<string, {
     module: React.lazy(() => import('./modules/batchOrder/BatchOrder.module')),
     wrapper: ApolloWrapper
   },
+  catalogCreate: {
+    module: React.lazy(() => import('./modules/catalogForm/CatalogCreate.module')),
+    wrapper: ApolloWrapper
+  },
+  catalogTypeChoice: {
+    module: React.lazy(() => import('./modules/catalogForm/CatalogTypeChoice.module')),
+  },
+  catalogForm: {
+    module: React.lazy(() => import('./modules/catalogForm/CatalogForm.module')),
+    wrapper: ApolloWrapper
+  },
   catalogProductsCsv: {
     module: React.lazy(() => import('./modules/catalogProductsCsv/CatalogProductsCsv.module')),
+    wrapper: ApolloWrapper
+  },
+  catalogVisibility: {
+    module: React.lazy(() => import('./modules/catalogVisibility/CatalogVisibility.module')),
     wrapper: ApolloWrapper
   },
   classicContractAttendance: {
@@ -97,6 +112,14 @@ const modules: Record<string, {
     module: React.lazy(() => import('./modules/loginRegistration/LoginRegistration.module')),
     wrapper: ApolloWrapper
   },
+  massPayments: {
+    module: React.lazy(() => import('./modules/massPayments/MassPayments.module')),
+    wrapper: ApolloWrapper
+  },
+  memberBalances: {
+    module: React.lazy(() => import('./modules/memberBalances/MemberBalances.module')),
+    wrapper: ApolloWrapper
+  },
   members: {
     module: React.lazy(() => import('./modules/members/Members.module')),
     wrapper: ApolloWrapper
@@ -137,6 +160,14 @@ const modules: Record<string, {
   vatBox: {
     module: React.lazy(() => import('./modules/vatBox/VatBox.module'))
   },
+  vendorCreate: {
+    module: React.lazy(() => import('./modules/vendorCreate/VendorCreate.module')),
+    wrapper: ApolloWrapper
+  },
+  vendorClaim: {
+    module: React.lazy(() => import('./modules/vendorDashboard/VendorClaim.module')),
+    wrapper: ApolloWrapper
+  },
   vendorHomeWidget: {
     module: React.lazy(() => import('./modules/vendorDashboard/VendorHomeWidget.module')),
     wrapper: ApolloWrapper
@@ -147,6 +178,10 @@ const modules: Record<string, {
   },
   vendorProfile: {
     module: React.lazy(() => import('./modules/vendorProfile/VendorProfile.module')),
+    wrapper: ApolloWrapper
+  },
+  vendorSearch: {
+    module: React.lazy(() => import('./modules/vendorSearch/VendorSearch.module')),
     wrapper: ApolloWrapper
   },
   volunteersCalendar: {

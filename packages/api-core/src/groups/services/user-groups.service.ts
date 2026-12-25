@@ -123,6 +123,19 @@ export class UserGroupsService {
     return this.hasRight(user, groupId, UserRight.catalogAdmin);
   }
 
+  /**
+   * Droit sur tous les catalogues du groupe, comme `User.canManageAllContracts()` de camap-hx :
+   * contrairement à `canManageAllCatalogs()`, un droit limité à certains catalogues ne suffit pas.
+   */
+  async hasUnrestrictedCatalogAdminRight(user: UserEntity, groupId: number): Promise<boolean> {
+    // super-admin
+    if (user.rights === 1) return true;
+
+    const userGroup = await this.get(user, groupId);
+    if (!userGroup || !userGroup.rights) return false;
+    return userGroup.rights.some((r) => r.right === UserRight.catalogAdmin && !r.params);
+  }
+
   async canManageMessages(user: UserEntity, groupId: number): Promise<boolean> {
     return this.hasRight(user, groupId, UserRight.messages);
   }
@@ -165,6 +178,41 @@ export class UserGroupsService {
       }
     });
     return hasRight;
+  }
+
+  /** Ajoute des droits à un membre, au format lu par camap-hx (`UserGroup.giveRight`). */
+  async giveRights(
+    userId: number,
+    groupId: number,
+    newRights: UserGroupEntity['rights'],
+  ): Promise<void> {
+    const userGroup = await this.get(userId, groupId);
+    if (!userGroup) return;
+
+    const rights = [...(userGroup.rights ?? [])];
+    newRights.forEach(({ right, params }) => {
+      // un droit sans paramètre porte sur tous les catalogues
+      const hasRight = rights.some(
+        (r) => r.right === right && (!r.params || (params ?? []).some((param) => r.params.includes(param))),
+      );
+      if (!hasRight) rights.push({ right, params });
+    });
+    await this.userGroupsRepo.update({ userId, groupId }, { rights });
+  }
+
+  /** Retire la gestion d'un catalogue précis ; la gestion de tous les catalogues est conservée. */
+  async removeCatalogRight(userId: number, groupId: number, catalogId: number): Promise<void> {
+    const userGroup = await this.get(userId, groupId);
+    if (!userGroup?.rights) return;
+
+    const rights = userGroup.rights
+      .map((r) =>
+        r.right === UserRight.catalogAdmin && r.params
+          ? { ...r, params: r.params.filter((param) => param !== catalogId.toString()) }
+          : r,
+      )
+      .filter((r) => r.right !== UserRight.catalogAdmin || !r.params || r.params.length > 0);
+    await this.userGroupsRepo.update({ userId, groupId }, { rights });
   }
 
   private async hasRight(

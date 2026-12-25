@@ -6,7 +6,6 @@ import { GroupEntity } from '../src/groups/entities/group.entity';
 import { SendInvitesToNewMembersResponse } from '../src/groups/inputs/send-invites-to-new-members-response.type';
 import { UserGroup } from '../src/groups/types/user-group.type';
 import { MailsService } from '../src/mails/mails.service';
-import { CacheService } from '../src/tools/cache.service';
 import { RightSite } from '../src/users/models/user.entity';
 import {
   closeTestApp,
@@ -27,7 +26,7 @@ const QUIT_GROUP = gql`
 const SEND_INVITES_TO_NEW_MEMBERS = gql`
   mutation sendInvitesToNewMembers(
     $groupId: Int!
-    $withAccounts: [Int!]!
+    $withAccounts: [String!]!
     $withoutAccounts: [SendInvitesToNewMembersInput!]!
   ) {
     sendInvitesToNewMembers(
@@ -149,7 +148,7 @@ describe('Groups (e2e)', () => {
     expect(errors).toBeUndefined();
   });
 
-  it('SEND INVITES TO NEW MEMBERS - If withAccounts contain 3 ids of existing users that are not in this group, Should return these ids.', async () => {
+  it('SEND INVITES TO NEW MEMBERS - If withAccounts contain 3 emails of existing users that are not in this group, Should return their ids.', async () => {
     const user = await generators.genUser({
       rights: [RightSite.SuperAdmin],
     });
@@ -171,7 +170,7 @@ describe('Groups (e2e)', () => {
       query: SEND_INVITES_TO_NEW_MEMBERS,
       variables: {
         groupId: group.id,
-        withAccounts: existingUsers.map((u) => u.id),
+        withAccounts: existingUsers.map((u) => u.email),
         withoutAccounts: [],
       },
     });
@@ -183,7 +182,7 @@ describe('Groups (e2e)', () => {
     expect(errors).toBeUndefined();
   });
 
-  it('SEND INVITES TO NEW MEMBERS - If withAccounts contain an id of an existing users that is member of this group, Should return en empty array.', async () => {
+  it('SEND INVITES TO NEW MEMBERS - If withAccounts contain the email of an existing user that is member of this group, Should return en empty array.', async () => {
     const user = await generators.genUser({
       rights: [RightSite.SuperAdmin],
     });
@@ -201,7 +200,7 @@ describe('Groups (e2e)', () => {
       query: SEND_INVITES_TO_NEW_MEMBERS,
       variables: {
         groupId: group.id,
-        withAccounts: [otherUser.id],
+        withAccounts: [otherUser.email],
         withoutAccounts: [],
       },
     });
@@ -211,7 +210,7 @@ describe('Groups (e2e)', () => {
     expect(errors).toBeUndefined();
   });
 
-  it('SEND INVITES TO NEW MEMBERS - If withoutAccounts contain data of users, Should return the created Cache keys.', async () => {
+  it('SEND INVITES TO NEW MEMBERS - If withoutAccounts contain data of users, Should return their emails, not the created Cache keys.', async () => {
     const user = await generators.genUser({
       rights: [RightSite.SuperAdmin],
     });
@@ -230,9 +229,7 @@ describe('Groups (e2e)', () => {
     });
 
     expect(data).toBeDefined();
-    expect(data.sendInvitesToNewMembers.withoutAccounts[0]).toMatch(
-      new RegExp(`${CacheService.PREFIXES.invitation}-`, 'g'),
-    );
+    expect(data.sendInvitesToNewMembers.withoutAccounts).toEqual([USER_WITHOUT_ACCOUNT.email]);
     expect(data.sendInvitesToNewMembers.withAccounts).toHaveLength(0);
     expect(errors).toBeUndefined();
   });
@@ -299,7 +296,7 @@ describe('Groups (e2e)', () => {
       query: SEND_INVITES_TO_NEW_MEMBERS,
       variables: {
         groupId: group.id,
-        withAccounts: existingUsers.map((u) => u.id),
+        withAccounts: existingUsers.map((u) => u.email),
         withoutAccounts: [USER_WITHOUT_ACCOUNT],
       },
     });

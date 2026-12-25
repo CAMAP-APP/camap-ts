@@ -19,11 +19,9 @@ import { addressSchemaNotRequired, formatUserName, phoneSchema, userSchema } fro
 import { Request, Response } from 'express';
 import { AuthService, SID_COOKIE_NAME } from '../auth/auth.service';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
-import { MaybeCurrentUser } from '../common/decorators/maybe-current-user.decorator';
 import { MutationFail } from '../common/decorators/mutation-fail.decorator';
 import { TransactionalMutation } from '../common/decorators/transactional-mutation.decorator';
 import { GqlAuthGuard } from '../common/guards/gql-auth.guard';
-import { MaybeAuthGuard } from '../common/guards/maybe-auth.guard';
 import { GroupsService } from '../groups/services/groups.service';
 import { UserGroupsService } from '../groups/services/user-groups.service';
 import { MailsService } from '../mails/mails.service';
@@ -32,6 +30,7 @@ import { CryptoService } from '../tools/crypto.service';
 import { UpdateUserNotificationsInput } from './dto/update-user-notifications.input';
 import { UpdateUserInput } from './dto/update-user.input';
 import { UserEntity } from './models/user.entity';
+import { ControlKeyUser } from './types/control-key-user.type';
 import { ExistingAccount } from './types/existing-account.type';
 import { InvitedUser } from './types/invited-user.type';
 import { UpdateUserResult } from './types/update-user-result.type';
@@ -44,7 +43,8 @@ import {
   userHasEmailNotifOuverture,
 } from './user.utils';
 import { UsersService } from './users.service';
-import { getInvitationKey, isControlKeyValid } from '../common/utils';
+import { getNotificationsKey, getQuitGroupKey, isSameKey } from '../common/link-keys';
+import { getInvitationKey } from '../common/utils';
 import { In } from 'typeorm';
 import { UserGroupEntity } from 'src/groups/entities/user-group.entity';
 
@@ -81,17 +81,21 @@ export class UsersResolver {
     return this.usersService.findOne(id);
   }
 
-  @Query(() => User)
+  /** Lien d'un email : « quitter ce groupe » avec groupId, préférences de notification sinon. */
+  @Query(() => ControlKeyUser)
   async getUserFromControlKey(
     @Args({ name: 'id', type: () => Int }) id: number,
     @Args({ name: 'controlKey' }) controlKey: string,
     @Args({ name: 'groupId', type: () => Int, nullable: true }) groupId?: number,
-  ) {
-    if (!isControlKeyValid(this.cryptoService, id, controlKey, groupId)) {
-      throw new UnauthorizedException();
-    }
+  ): Promise<ControlKeyUser> {
+    const expectedKey = groupId
+      ? getQuitGroupKey(this.cryptoService, groupId, id)
+      : getNotificationsKey(this.cryptoService, id);
+    if (!isSameKey(expectedKey, controlKey)) throw new UnauthorizedException();
 
-    return this.usersService.findOne(id);
+    const user = await this.usersService.findOne(id);
+    if (!user) throw new NotFoundException();
+    return this.toControlKeyUser(user);
   }
 
   @UseGuards(GqlAuthGuard)
@@ -195,11 +199,7 @@ export class UsersResolver {
   async notifications(@Parent() parent: User) {
     const user = await this.usersService.findOne(parent.id);
     if (!user) throw new NotFoundException();
-    return {
-      hasEmailNotif4h: userHasEmailNotif4h(user),
-      hasEmailNotif24h: userHasEmailNotif24h(user),
-      hasEmailNotifOuverture: userHasEmailNotifOuverture(user),
-    };
+    return this.toNotifications(user);
   }
 
   @ResolveField(() => Date, { nullable: true })
@@ -228,24 +228,28 @@ export class UsersResolver {
     return this.usersService.update({ ...user, ...input });
   }
 
-  @UseGuards(MaybeAuthGuard)
+  @UseGuards(GqlAuthGuard)
   @TransactionalMutation(() => User)
   async updateUserNotifications(
-    @Args('input') { userId, controlKey, ...input }: UpdateUserNotificationsInput,
-    @MaybeCurrentUser() currentUser?: UserEntity,
+    @Args('input') { userId, ...input }: UpdateUserNotificationsInput,
+    @CurrentUser() currentUser: UserEntity,
   ) {
-    // Either we have a connected user or a controlKey.
-    if (controlKey) {
-      if (!isControlKeyValid(this.cryptoService, userId, controlKey)) {
-        throw new UnauthorizedException();
-      }
-    } else if (userId !== currentUser?.id) {
+    if (userId !== currentUser.id) throw new UnauthorizedException();
+    return this.usersService.updateNotifications(userId, input);
+  }
+
+  /** Sans connexion, avec la clé du lien reçu par email. */
+  @TransactionalMutation(() => ControlKeyUser)
+  async updateUserNotificationsByControlKey(
+    @Args('input') { userId, ...input }: UpdateUserNotificationsInput,
+    @Args('controlKey') controlKey: string,
+  ): Promise<ControlKeyUser> {
+    if (!isSameKey(getNotificationsKey(this.cryptoService, userId), controlKey)) {
       throw new UnauthorizedException();
     }
-
     const user = await this.usersService.findOne(userId);
     if (!user) throw new NotFoundException();
-    return this.usersService.updateNotifications(userId, { ...input });
+    return this.toControlKeyUser(await this.usersService.updateNotifications(userId, input));
   }
 
   @UseGuards(GqlAuthGuard)
@@ -297,5 +301,30 @@ export class UsersResolver {
     );
 
     return deletedUserId;
+  }
+
+  /**
+   * HELPERS
+   */
+  private toNotifications(user: UserEntity): UserNotifications {
+    return {
+      hasEmailNotif4h: userHasEmailNotif4h(user),
+      hasEmailNotif24h: userHasEmailNotif24h(user),
+      hasEmailNotifOuverture: userHasEmailNotifOuverture(user),
+    };
+  }
+
+  private toControlKeyUser(user: UserEntity): ControlKeyUser {
+    const { id, firstName, lastName, email, email2, firstName2, lastName2 } = user;
+    return {
+      id,
+      firstName,
+      lastName,
+      email,
+      email2,
+      firstName2,
+      lastName2,
+      notifications: this.toNotifications(user),
+    };
   }
 }

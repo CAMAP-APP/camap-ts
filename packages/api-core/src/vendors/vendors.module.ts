@@ -1,10 +1,12 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { FilesModule } from '../files/files.module';
+import { VolunteerRoleEntity } from '../groups/entities/volunteer-role.entity';
 import { GroupsModule } from '../groups/groups.module';
 import { MailsModule } from '../mails/mails.module';
 import { PaymentsModule } from '../payments/payments.module';
 import { DistributionEntity } from '../shop/entities/distribution.entity';
+import { MultiDistribEntity } from '../shop/entities/multi-distrib.entity';
 import { UserOrderEntity } from '../shop/entities/user-order.entity';
 import { ShopModule } from '../shop/shop.module';
 import { ToolsModule } from '../tools/tools.module';
@@ -18,6 +20,7 @@ import { VendorsLoader } from './loaders/vendors.loader';
 import { CatalogsResolver } from './resolvers/catalogs.resolver';
 import { ProductsResolver } from './resolvers/products.resolver';
 import { VendorsResolver } from './resolvers/vendors.resolver';
+import { CatalogFormService } from './services/catalog-form.service';
 import { CatalogsService } from './services/catalogs.service';
 import { ProductStockService } from './services/product-stock.service';
 import { ProductsService } from './services/products.service';
@@ -31,8 +34,10 @@ import { ProductDistributionStockEntity } from './entities/productDistributionSt
       CatalogEntity,
       ProductEntity,
       DistributionEntity,
+      MultiDistribEntity,
       ProductDistributionStockEntity,
       UserOrderEntity,
+      VolunteerRoleEntity,
     ]),
     forwardRef(() => ToolsModule),
     forwardRef(() => FilesModule),
@@ -49,6 +54,7 @@ import { ProductDistributionStockEntity } from './entities/productDistributionSt
     VendorService,
     VendorsResolver,
     CatalogsResolver,
+    CatalogFormService,
     CatalogsService,
     ProductsService,
     ProductStockService,

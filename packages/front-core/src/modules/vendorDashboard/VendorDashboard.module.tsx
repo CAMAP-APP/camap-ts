@@ -193,7 +193,7 @@ const VendorDashboardRouter = (props: { basePath: string }) => {
                 </div>
             </div>
             <div className="row">
-                <VendorClaims onClaim={() => { refetchClaimedVendors() }} />
+                <VendorClaims />
             </div>
         </Paper>
 

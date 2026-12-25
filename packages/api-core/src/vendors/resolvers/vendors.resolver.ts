@@ -1,9 +1,9 @@
 import {
-  BadRequestException,
   ForbiddenException,
   NotFoundException,
   UnauthorizedException,
   UseGuards,
+  ValidationPipe,
 } from '@nestjs/common';
 import {
   Args,
@@ -15,7 +15,6 @@ import {
   ResolveField,
   Resolver,
 } from '@nestjs/graphql';
-import { isSiretRequiredForCountry, isValidSiret, looksLikeSiren, normalizeSiret } from 'camap-common';
 import { GroupEntity } from 'src/groups/entities/group.entity';
 import { Transactional } from 'typeorm-transactional-cls-hooked';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -24,6 +23,7 @@ import { GqlAuthGuard } from '../../common/guards/gql-auth.guard';
 import { compressImage } from '../../common/image';
 import { FilesService } from '../../files/file.service';
 import { File } from '../../files/models/file.type';
+import { GroupsService } from '../../groups/services/groups.service';
 import { UserGroupsService } from '../../groups/services/user-groups.service';
 import { DistributionEntity } from '../../shop/entities/distribution.entity';
 import { DistributionsService } from '../../shop/services/distributions.service';
@@ -33,8 +33,17 @@ import { VendorPortraitsLoader } from '../../tools/tools.loader';
 import { UserEntity } from '../../users/models/user.entity';
 import { VendorDisabledReason, VendorEntity } from '../entities/vendor.entity';
 import { CatalogsService } from '../services/catalogs.service';
-import { assertVendorNotLockedForUser, VendorService } from '../services/vendor.service';
+import {
+  assertCanEditVendorEmail,
+  assertVendorNotLockedForUser,
+  checkVendorCompanyNumber,
+  formatVendorLinkUrl,
+  VendorService,
+} from '../services/vendor.service';
 import { Catalog } from '../types/catalog.type';
+import { CreateVendorResult } from '../types/create-vendor-result.type';
+import { CreateVendorInput } from '../types/create-vendor.input';
+import { VendorSearchResult } from '../types/vendor-search-result.type';
 import { Vendor, VendorDistributions } from '../types/vendor.type';
 import { VendorImage } from '../types/vendorImages.type';
 import { VendorProfession } from '../types/vendorProfession.type';
@@ -49,6 +58,7 @@ export class VendorsResolver {
     private readonly entityFilesService: EntityFileService,
     private readonly distributionsService: DistributionsService,
     private readonly userGroupsService: UserGroupsService,
+    private readonly groupsService: GroupsService,
   ) { }
 
   /** QUERIES */
@@ -64,29 +74,16 @@ export class VendorsResolver {
     return vendor;
   }
 
-  // This query will return a vendor if the currentUser's email is the same of the one of the vendor in argument.
-  @UseGuards(GqlAuthGuard)
-  @Query(() => Vendor)
-  async getVendorWithEmailCheck(
-    @Args({ name: 'vendorId', type: () => Int }) vendorId: number,
-    @CurrentUser() currentUser: UserEntity,
-  ) {
-    const vendor = await this.vendorsService.findOne(vendorId);
-    if (!vendor) throw new NotFoundException();
-    if (
-      currentUser.email.toLowerCase() !== vendor.email.toLowerCase() &&
-      currentUser.email2.toLowerCase() !== vendor.email.toLowerCase()
-    ) {
-      throw new UnauthorizedException();
-    }
-    return vendor;
-  }
-
   @UseGuards(GqlAuthGuard)
   @Query(() => [Vendor])
   async getActiveVendorsFromGroup(
     @Args({ name: 'groupId', type: () => Int }) groupId: number,
+    @CurrentUser() currentUser: UserEntity,
   ) {
+    // liste de destinataires de la messagerie
+    if (!(await this.userGroupsService.canManageMessages(currentUser, groupId))) {
+      throw new ForbiddenException('You do not have the authorization to manage the messages of this group');
+    }
     const activeCatalogs =
       await this.catalogsService.getActiveCatalogsFromActiveVendorsInGroup(groupId);
     return this.vendorsService.getFromCatalogs(activeCatalogs.map((c) => c.id));
@@ -150,6 +147,24 @@ export class VendorsResolver {
     return this.vendorsService.getFromCompanyNumber(companyNumber);
   }
 
+  /**
+   * Recherche un producteur dans toute la base, avant de créer un catalogue
+   * @param search nom, exploitant, ville, code postal, SIREN ou SIRET
+   */
+  @UseGuards(GqlAuthGuard)
+  @Query(() => [VendorSearchResult])
+  async searchVendors(
+    @CurrentUser() currentUser: UserEntity,
+    @Args({ name: 'groupId', type: () => Int }) groupId: number,
+    @Args({ name: 'search', type: () => String, nullable: true }) search?: string | null,
+    @Args({ name: 'profession', type: () => Int, nullable: true }) profession?: number | null,
+  ): Promise<VendorSearchResult[]> {
+    await this.checkCanCreateCatalogs(currentUser, groupId);
+    const near = await this.groupsService.getMainPlace(groupId);
+    const vendors = await this.vendorsService.search({ search, profession, near });
+    return vendors.map((vendor) => this.toSearchResult(vendor));
+  }
+
   @Query(() => [VendorProfession])
   async getVendorProfessions() {
     return this.vendorsService.getVendorProfessions();
@@ -158,14 +173,27 @@ export class VendorsResolver {
   /**
    * MUTATIONS
    */
+  /** Envoie le lien de revendication à l'email de la fiche : l'email d'un compte n'est jamais vérifié. */
+  @UseGuards(GqlAuthGuard)
+  @Transactional()
+  @Mutation(() => Boolean)
+  async requestVendorClaim(
+    @Args({ name: 'vendorId', type: () => Int }) vendorId: number,
+    @CurrentUser() currentUser: UserEntity,
+  ): Promise<boolean> {
+    await this.vendorsService.requestClaim(currentUser.id, vendorId);
+    return true;
+  }
+
   @UseGuards(GqlAuthGuard)
   @Transactional()
   @Mutation(() => Int)
   async claimVendor(
     @Args({ name: 'vendorId', type: () => Int }) vendorId: number,
+    @Args({ name: 'claimKey', type: () => String }) claimKey: string,
     @CurrentUser() currentUser: UserEntity,
-  ) {
-    return this.vendorsService.claim(currentUser.id, vendorId);
+  ): Promise<number> {
+    return this.vendorsService.claim(currentUser.id, vendorId, claimKey);
   }
 
   @UseGuards(GqlAuthGuard)
@@ -176,6 +204,39 @@ export class VendorsResolver {
     @CurrentUser() currentUser: UserEntity,
   ) {
     return this.vendorsService.consolidateVendors(vendorId, currentUser.id);
+  }
+
+  /**
+   * Crée un producteur, sauf si une fiche existe déjà avec le même email ou le même SIRET :
+   * cette fiche est alors renvoyée pour être utilisée à la place.
+   */
+  @UseGuards(GqlAuthGuard)
+  @Transactional()
+  @Mutation(() => CreateVendorResult)
+  async createVendor(
+    @CurrentUser() currentUser: UserEntity,
+    @Args({ name: 'groupId', type: () => Int }) groupId: number,
+    @Args({ name: 'input', type: () => CreateVendorInput }, new ValidationPipe({ transform: true, whitelist: true }))
+    input: CreateVendorInput,
+  ): Promise<CreateVendorResult> {
+    await this.checkCanCreateCatalogs(currentUser, groupId);
+    const companyNumber = checkVendorCompanyNumber(input.companyNumber, input.country);
+
+    const duplicate = await this.vendorsService.findDuplicate(input.email, companyNumber);
+    if (duplicate) {
+      return {
+        vendorId: null,
+        duplicate: { field: duplicate.field, vendor: this.toSearchResult(duplicate.vendor) },
+      };
+    }
+
+    const vendor = await this.vendorsService.create({
+      ...input,
+      companyNumber,
+      linkUrl: formatVendorLinkUrl(input.linkUrl),
+      cdate: new Date(),
+    });
+    return { vendorId: vendor.id, duplicate: null };
   }
 
   @UseGuards(GqlAuthGuard)
@@ -236,6 +297,7 @@ export class VendorsResolver {
       throw new ForbiddenException(`Current user cannot update vendor ${vendorId}.`);
     }
     assertVendorNotLockedForUser(vendor, currentUser, { allowProfileEdit: true });
+    assertCanEditVendorEmail(vendor, currentUser, email);
 
     // Validate email format
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -244,24 +306,11 @@ export class VendorsResolver {
     }
 
     // Validate SIRET (French vendors only)
-    const normalizedCompanyNumber = normalizeSiret(companyNumber);
-    if (isSiretRequiredForCountry(country) && !isValidSiret(normalizedCompanyNumber)) {
-      throw new BadRequestException(
-        looksLikeSiren(normalizedCompanyNumber)
-          ? 'Invalid SIRET number: a SIREN (9 digits) was given, add the 5-digit establishment number (NIC)'
-          : 'Invalid SIRET number',
-      );
-    }
+    const normalizedCompanyNumber = checkVendorCompanyNumber(companyNumber, country);
 
     // Validate description length
     if (desc && desc.length > 1000) {
       throw new Error('Description must be less than 1000 characters');
-    }
-
-    // Format link URL
-    let formattedLinkUrl = linkUrl;
-    if (linkUrl && !linkUrl.startsWith('http://') && !linkUrl.startsWith('https://')) {
-      formattedLinkUrl = 'http://' + linkUrl;
     }
 
     return this.vendorsService.update({
@@ -277,7 +326,7 @@ export class VendorsResolver {
       showPhone,
       linkText,
       desc,
-      linkUrl: formattedLinkUrl,
+      linkUrl: formatVendorLinkUrl(linkUrl),
       country,
       longDesc,
       companyNumber: normalizedCompanyNumber,
@@ -477,7 +526,7 @@ export class VendorsResolver {
     @Parent() parent: VendorEntity,
     @CurrentUser() currentUser: UserEntity
   ): Promise<string | null> {
-    if (parent.showEmail) return parent.email;
+    if (parent.showEmail || this.hasEmailOfVendor(currentUser, parent)) return parent.email;
     return (await this.canSeeVendorContact(currentUser, parent)) ? parent.email : '';
   }
 
@@ -559,6 +608,23 @@ export class VendorsResolver {
   /**
    * HELPERS
    */
+  /** Chercher ou créer un producteur est la première étape de la création d'un catalogue. */
+  private async checkCanCreateCatalogs(currentUser: UserEntity, groupId: number): Promise<void> {
+    if (await this.userGroupsService.hasUnrestrictedCatalogAdminRight(currentUser, groupId)) return;
+    throw new ForbiddenException('You do not have the authorization to manage all the catalogs of this group');
+  }
+
+  private toSearchResult({ id, name, city, zipCode, imageId, disabled }: VendorEntity): VendorSearchResult {
+    return {
+      id,
+      name,
+      city,
+      zipCode,
+      image: imageId ? this.filesService.getUrl(imageId) : null,
+      disabled,
+    };
+  }
+
   private async userIsAllowedToManageCatalogOfVendor(
     currentUser: UserEntity,
     vendor: VendorEntity,
@@ -579,9 +645,17 @@ export class VendorsResolver {
     return true;
   }
 
+  private hasEmailOfVendor(currentUser: UserEntity | undefined, vendor: VendorEntity): boolean {
+    const vendorEmail = vendor.email?.toLowerCase();
+    return [currentUser?.email, currentUser?.email2].some(
+      (email) => Boolean(email) && email.toLowerCase() === vendorEmail,
+    );
+  }
+
   /**
    * Coordonnées que le producteur n'affiche pas publiquement : visibles par lui-même (fiche
-   * revendiquée ou à revendiquer) et par les gestionnaires d'un de ses catalogues, même terminé.
+   * revendiquée) et par les gestionnaires d'un de ses catalogues, même terminé.
+   * Avoir l'email de la fiche ne suffit pas : l'email d'un compte n'est pas vérifié.
    */
   private async canSeeVendorContact(
     currentUser: UserEntity | undefined,
@@ -589,12 +663,6 @@ export class VendorsResolver {
   ): Promise<boolean> {
     if (!currentUser?.id) return false;
     if (currentUser.isSuperAdmin() || vendor.userId === currentUser.id) return true;
-
-    const vendorEmail = vendor.email?.toLowerCase();
-    const hasVendorEmail = [currentUser.email, currentUser.email2].some(
-      (email) => Boolean(email) && email.toLowerCase() === vendorEmail,
-    );
-    if (hasVendorEmail) return true;
 
     const catalogs = await this.catalogsService.findByVendor(vendor.id, false);
     const rights = await Promise.all(

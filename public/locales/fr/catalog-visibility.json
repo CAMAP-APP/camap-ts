@@ -1,0 +1,10 @@
+{
+  "visible": "Ce catalogue est visible à l'accueil du groupe : les membres peuvent commander.",
+  "hidden": "Ce catalogue n'est pas visible à l'accueil du groupe",
+  "reason_ONLINE_ORDERS_DISABLED": "La commande en ligne n'est pas activée : cochez l'option « Les membres peuvent saisir leur commande en ligne » en modifiant le catalogue si vous souhaitez qu'il le soit.",
+  "reason_NOT_STARTED": "Sa date de début n'est pas atteinte : il ne peut pas être visible avant le {{startDate}}.",
+  "reason_ENDED": "Il est terminé depuis le {{endDate}}.",
+  "reason_ORDERS_NOT_OPEN_YET": "Les commandes ne sont pas encore ouvertes : prochaine ouverture le {{nextOrdersOpening}}.",
+  "reason_ORDERS_CLOSED": "Les commandes des distributions à venir sont fermées.",
+  "reason_NO_UPCOMING_DISTRIBUTION": "Aucune distribution n'est prévue : ajoutez-en depuis l'onglet « Distributions »."
+}
