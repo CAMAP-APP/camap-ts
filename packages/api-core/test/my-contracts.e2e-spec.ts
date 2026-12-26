@@ -1,0 +1,159 @@
+import { getRepositoryToken } from '@nestjs/typeorm';
+import { addMonths, subDays, subMonths } from 'date-fns';
+import { gql } from 'graphql-tag';
+import { Repository } from 'typeorm';
+import { DatasetGenerators } from '../src/dev/dataset-generator';
+import { CsaSubscriptionEntity } from '../src/groups/entities/csa-subscription.entity';
+import { GroupEntity } from '../src/groups/entities/group.entity';
+import { MembershipEntity } from '../src/groups/entities/membership.entity';
+import { OperationType } from '../src/payments/OperationType';
+import { UserEntity } from '../src/users/models/user.entity';
+import { CatalogType } from '../src/vendors/catalog.interface';
+import { CatalogEntity, CatalogFlags } from '../src/vendors/entities/catalog.entity';
+import { closeTestApp, createApolloClient, initTestApp, TestContextHelper } from './utils';
+
+const MY_CONTRACTS = gql`
+  query myContracts($groupId: Int!) {
+    myContracts(groupId: $groupId) {
+      balance
+      membership { isValid periodName }
+      contracts {
+        id catalogId catalogName isConstantOrders contractPdfEnabled isEnded isHolder balance
+        user { lastName }
+        user2 { lastName }
+      }
+    }
+  }
+`;
+
+const now = new Date();
+
+describe('My contracts (e2e)', () => {
+  let testHelper: TestContextHelper;
+  let generators: DatasetGenerators;
+
+  beforeAll(async () => {
+    testHelper = await initTestApp();
+    generators = await testHelper.getGenerators();
+  });
+
+  afterAll(async () => {
+    await closeTestApp(testHelper);
+  });
+
+  const queryMyContracts = (user: UserEntity | undefined, groupId: number) =>
+    createApolloClient(testHelper, user).query({ query: MY_CONTRACTS, variables: { groupId } });
+
+  const genMember = async (group: GroupEntity, lastName: string) => {
+    const user = await generators.genUser({ lastName });
+    await generators.genUserGroup({ userIdOrEntity: user, groupIdOrEntity: group });
+    return user;
+  };
+
+  const subscribe = async (catalog: CatalogEntity, user: UserEntity, user2?: UserEntity) => {
+    const subscription = await generators.genCsaSubscription({ catalogIdOrEntity: catalog, userIdOrEntity: user });
+    await testHelper.app
+      .get<Repository<CsaSubscriptionEntity>>(getRepositoryToken(CsaSubscriptionEntity))
+      .update(subscription.id, {
+        startDate: catalog.startDate,
+        endDate: catalog.endDate,
+        userId2: user2?.id ?? null,
+      });
+    await generators.genUserOrder({
+      quantity: 3,
+      productPrice: 10,
+      productIdOrEntity: await generators.genProduct({ catalogIdOrEntity: catalog, price: 10 }),
+      userIdOrEntity: user,
+      csaSubscriptionIdOrEntity: subscription,
+    });
+    await generators.genOperation({
+      amount: -30,
+      type: OperationType.SubscriptionTotal,
+      csaSubscriptionIdOrEntity: subscription,
+      userIdOrEntity: user,
+      groupIdOrEntity: catalog.groupId,
+    });
+    return subscription;
+  };
+
+  const genData = async (hasMembership = false) => {
+    const group = await generators.genGroup({ hasMembership });
+    const genCatalog = (name: string, endDate: Date, type: CatalogType, flags?: CatalogFlags[]) =>
+      generators.genCatalog({ name, groupIdOrdEntity: group, startDate: subMonths(now, 12), endDate, type, flags });
+    const classic = await genCatalog('A classic', addMonths(now, 1), CatalogType.TYPE_CONSTORDERS, [
+      CatalogFlags.ContractPdfEnabled,
+    ]);
+    const variable = await genCatalog('B variable', addMonths(now, 1), CatalogType.TYPE_VARORDER);
+    const recent = await genCatalog('C recent', subDays(now, 10), CatalogType.TYPE_VARORDER);
+    const old = await genCatalog('D old', subDays(now, 40), CatalogType.TYPE_VARORDER);
+    const zoe = await genMember(group, 'Zola');
+    const adam = await genMember(group, 'Adam');
+    return {
+      group,
+      zoe,
+      adam,
+      classicSubscription: await subscribe(classic, zoe),
+      variableSubscription: await subscribe(variable, adam, zoe),
+      recentSubscription: await subscribe(recent, zoe),
+      oldSubscription: await subscribe(old, zoe),
+    };
+  };
+
+  it('lists the contracts of the member, including as a second member, until 30 days after the end', async () => {
+    const { group, zoe, classicSubscription, variableSubscription, recentSubscription } = await genData();
+
+    const { data, errors } = await queryMyContracts(zoe, group.id);
+
+    expect(errors).toBeUndefined();
+    expect(data.myContracts.contracts).toMatchObject([
+      {
+        id: variableSubscription.id,
+        isConstantOrders: false,
+        isEnded: false,
+        isHolder: false,
+        user: { lastName: 'Adam' },
+        user2: { lastName: 'Zola' },
+        balance: -30,
+      },
+      { id: recentSubscription.id, isEnded: true, isHolder: true, user2: null, balance: -30 },
+      {
+        id: classicSubscription.id,
+        isConstantOrders: true,
+        contractPdfEnabled: true,
+        isEnded: false,
+        isHolder: true,
+        balance: -30,
+      },
+    ]);
+    // les trois souscriptions dont elle est titulaire, y compris la plus ancienne
+    expect(data.myContracts.balance).toBe(-90);
+    expect(data.myContracts.membership).toBeNull();
+  });
+
+  it('gives the membership of the current period', async () => {
+    const { group, zoe, adam } = await genData(true);
+    // renouvellement au 1er janvier : la période est l'année civile
+    await testHelper.app
+      .get<Repository<GroupEntity>>(getRepositoryToken(GroupEntity))
+      .update(group.id, { membershipRenewalDate: '2020-01-01' });
+    const year = now.getFullYear();
+    await testHelper.app
+      .get<Repository<MembershipEntity>>(getRepositoryToken(MembershipEntity))
+      .save({ userId: zoe.id, groupId: group.id, year, amount: 10, date: now });
+
+    expect((await queryMyContracts(zoe, group.id)).data.myContracts.membership).toEqual({
+      isValid: true,
+      periodName: String(year),
+    });
+    expect((await queryMyContracts(adam, group.id)).data.myContracts.membership.isValid).toBe(false);
+  });
+
+  it('is reserved to the members of the group', async () => {
+    const { group } = await genData();
+    const other = await genData();
+
+    for (const user of [other.zoe, undefined]) {
+      expect((await queryMyContracts(user, group.id)).errors).toHaveLength(1);
+    }
+  });
+});

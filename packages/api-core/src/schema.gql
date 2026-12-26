@@ -387,6 +387,34 @@ type MemberBalance {
   balance: Float!
 }
 
+type MyContractsMembership {
+  isValid: Boolean!
+  periodName: String!
+}
+
+type MyContract {
+  id: Int!
+  catalogId: Int!
+  catalogName: String!
+  vendorName: String!
+  isConstantOrders: Boolean!
+  contractPdfEnabled: Boolean!
+  startDate: String!
+  endDate: String!
+  isEnded: Boolean!
+  isHolder: Boolean!
+  user: MassPaymentsMember!
+  user2: MassPaymentsMember
+  balance: Float!
+}
+
+type MyContracts {
+  userId: Int!
+  balance: Float!
+  membership: MyContractsMembership
+  contracts: [MyContract!]!
+}
+
 type Operation {
   id: Int!
   name: String!
@@ -423,6 +451,34 @@ type SubscriptionTotalOperationTypeData {
 
 type MembershipOperationTypeData {
   year: Int!
+}
+
+type UnsettledCatalogSubscription {
+  id: Int!
+  user: MassPaymentsMember!
+  user2: MassPaymentsMember
+  balance: Float!
+}
+
+type UnsettledCatalog {
+  id: Int!
+  name: String!
+  vendorName: String!
+  startDate: String!
+  endDate: String!
+  balance: Float!
+  subscriptions: [UnsettledCatalogSubscription!]!
+}
+
+type MemberUnsettledSubscription {
+  id: Int!
+  catalogName: String!
+  vendorName: String!
+  startDate: String!
+  endDate: String!
+  isEnded: Boolean!
+  balance: Float!
+  canManagePayments: Boolean!
 }
 
 type VendorSearchResult {
@@ -765,6 +821,9 @@ type Query {
   subscriptionContract(subscriptionId: Int!): SubscriptionContractFile!
   massPaymentsForm(catalogId: Int!): MassPaymentsForm!
   memberBalances(groupId: Int!): [MemberBalance!]!
+  unsettledCatalogs(groupId: Int!): [UnsettledCatalog!]!
+  memberUnsettledSubscriptions(groupId: Int!, userId: Int!): [MemberUnsettledSubscription!]!
+  myContracts(groupId: Int!): MyContracts!
   isEmailRegistered(email: String!): Boolean!
   getMessagesForGroup(groupId: Int!): [Message!]!
   getUserMessagesForGroup(groupId: Int!): [Message!]!

@@ -29,6 +29,9 @@ export enum UserRight {
   catalogAdmin = 'ContractAdmin',
 }
 
+/** Catalogues d'un groupe gérés par un utilisateur : tous, ou une liste d'ids */
+export type ManagedCatalogs = 'all' | number[];
+
 @Injectable()
 export class UserGroupsService {
   constructor(
@@ -134,6 +137,17 @@ export class UserGroupsService {
     const userGroup = await this.get(user, groupId);
     if (!userGroup || !userGroup.rights) return false;
     return userGroup.rights.some((r) => r.right === UserRight.catalogAdmin && !r.params);
+  }
+
+  /** Catalogues du groupe dont l'utilisateur a la gestion, comme `User.canManageContract()` de camap-hx. */
+  async getManagedCatalogs(user: UserEntity, groupId: number): Promise<ManagedCatalogs> {
+    if (await this.hasUnrestrictedCatalogAdminRight(user, groupId)) return 'all';
+
+    const userGroup = await this.get(user, groupId);
+    const catalogIds = (userGroup?.rights ?? [])
+      .filter((r) => r.right === UserRight.catalogAdmin)
+      .flatMap((r) => (r.params ?? []).map(Number));
+    return [...new Set(catalogIds)];
   }
 
   async canManageMessages(user: UserEntity, groupId: number): Promise<boolean> {

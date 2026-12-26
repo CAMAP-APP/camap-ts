@@ -1,0 +1,81 @@
+import { Field, Float, Int, ObjectType } from '@nestjs/graphql';
+import { MassPaymentsMember } from './mass-payments-form.type';
+
+@ObjectType()
+export class MyContractsMembership {
+  /** L'adhésion est à jour pour la période en cours */
+  @Field()
+  isValid: boolean;
+
+  /** Période en cours, ex. « 2026-2027 » */
+  @Field()
+  periodName: string;
+}
+
+@ObjectType()
+export class MyContract {
+  /** Id de la souscription */
+  @Field(() => Int)
+  id: number;
+
+  @Field(() => Int)
+  catalogId: number;
+
+  @Field()
+  catalogName: string;
+
+  @Field()
+  vendorName: string;
+
+  /** Contrat classique : les commandes sont les mêmes à chaque distribution */
+  @Field()
+  isConstantOrders: boolean;
+
+  @Field()
+  contractPdfEnabled: boolean;
+
+  /** Jour de début (yyyy-MM-dd) */
+  @Field()
+  startDate: string;
+
+  /** Jour de fin (yyyy-MM-dd) */
+  @Field()
+  endDate: string;
+
+  @Field()
+  isEnded: boolean;
+
+  /** L'utilisateur est le titulaire de la souscription, et non le second membre d'une souscription alternée */
+  @Field()
+  isHolder: boolean;
+
+  @Field(() => MassPaymentsMember)
+  user: MassPaymentsMember;
+
+  /** Membre avec qui la souscription est alternée */
+  @Field(() => MassPaymentsMember, { nullable: true })
+  user2: MassPaymentsMember | null;
+
+  /** Paiements moins commandes : négatif s'il reste une somme à payer */
+  @Field(() => Float)
+  balance: number;
+}
+
+/** Données de la page « Mes contrats » de l'utilisateur connecté */
+@ObjectType()
+export class MyContracts {
+  @Field(() => Int)
+  userId: number;
+
+  /** Solde global dans le groupe : souscriptions commencées à partir de 2023 */
+  @Field(() => Float)
+  balance: number;
+
+  /** null si le groupe ne gère pas les adhésions */
+  @Field(() => MyContractsMembership, { nullable: true })
+  membership: MyContractsMembership | null;
+
+  /** Contrats des catalogues en cours ou terminés depuis moins de 30 jours */
+  @Field(() => [MyContract])
+  contracts: MyContract[];
+}
