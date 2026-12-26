@@ -1,5 +1,6 @@
 import { HttpModule } from '@nestjs/axios';
 import { forwardRef, Module } from '@nestjs/common';
+import { FilesModule } from '../files/files.module';
 import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { GroupsModule } from '../groups/groups.module';
@@ -38,6 +39,7 @@ import { CsaSubscriptionEntity } from '../groups/entities/csa-subscription.entit
     TypeOrmModule.forFeature([OperationEntity, UserOrderEntity, BasketEntity, CsaSubscriptionEntity, CatalogEntity, UserEntity]),
     ConfigModule,
     HttpModule,
+    forwardRef(() => FilesModule),
     forwardRef(() => MailsModule),
     forwardRef(() => GroupsModule),
     forwardRef(() => ShopModule),

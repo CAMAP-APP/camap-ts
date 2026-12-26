@@ -399,6 +399,7 @@ type MyContract {
   catalogId: Int!
   catalogName: String!
   vendorName: String!
+  vendorImage: String
   isConstantOrders: Boolean!
   contractPdfEnabled: Boolean!
   startDate: String!
@@ -505,7 +506,6 @@ type MemberUnsettledSubscription {
   vendorName: String!
   startDate: String!
   endDate: String!
-  isEnded: Boolean!
   balance: Float!
   canManagePayments: Boolean!
 }
@@ -854,6 +854,7 @@ type Query {
   unsettledCatalogs(groupId: Int!): [UnsettledCatalog!]!
   memberUnsettledSubscriptions(groupId: Int!, userId: Int!): [MemberUnsettledSubscription!]!
   myContracts(groupId: Int!): MyContracts!
+  memberContracts(groupId: Int!, userId: Int!): [MyContract!]!
   isEmailRegistered(email: String!): Boolean!
   getMessagesForGroup(groupId: Int!): [Message!]!
   getUserMessagesForGroup(groupId: Int!): [Message!]!

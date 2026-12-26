@@ -11,6 +11,5 @@
   "alternatedWith": "alterné avec {{name}}",
   "massPayments": "Saisir des paiements",
   "back": "Retour",
-  "memberTitle": "Contrats dont le solde est négatif",
-  "ended": "Terminé"
+  "memberTitle": "Contrats terminés dont le solde est négatif"
 }

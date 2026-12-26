@@ -27,6 +27,10 @@ export class MyContract {
   @Field()
   vendorName: string;
 
+  /** Adresse du logo du producteur */
+  @Field(() => String, { nullable: true })
+  vendorImage: string | null;
+
   /** Contrat classique : les commandes sont les mêmes à chaque distribution */
   @Field()
   isConstantOrders: boolean;

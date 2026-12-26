@@ -6,10 +6,13 @@ import { DatasetGenerators } from '../src/dev/dataset-generator';
 import { CsaSubscriptionEntity } from '../src/groups/entities/csa-subscription.entity';
 import { GroupEntity } from '../src/groups/entities/group.entity';
 import { MembershipEntity } from '../src/groups/entities/membership.entity';
+import { UserRight } from '../src/groups/services/user-groups.service';
 import { OperationType } from '../src/payments/OperationType';
+import { FileEntity } from '../src/tools/models/file.entity';
 import { UserEntity } from '../src/users/models/user.entity';
 import { CatalogType } from '../src/vendors/catalog.interface';
 import { CatalogEntity, CatalogFlags } from '../src/vendors/entities/catalog.entity';
+import { VendorEntity } from '../src/vendors/entities/vendor.entity';
 import { closeTestApp, createApolloClient, initTestApp, TestContextHelper } from './utils';
 
 const MY_CONTRACTS = gql`
@@ -18,11 +21,17 @@ const MY_CONTRACTS = gql`
       balance
       membership { isValid periodName }
       contracts {
-        id catalogId catalogName isConstantOrders contractPdfEnabled isEnded isHolder balance
+        id catalogId catalogName vendorImage isConstantOrders contractPdfEnabled isEnded isHolder balance
         user { lastName }
         user2 { lastName }
       }
     }
+  }
+`;
+
+const MEMBER_CONTRACTS = gql`
+  query memberContracts($groupId: Int!, $userId: Int!) {
+    memberContracts(groupId: $groupId, userId: $userId) { id balance }
   }
 `;
 
@@ -130,6 +139,22 @@ describe('My contracts (e2e)', () => {
     expect(data.myContracts.membership).toBeNull();
   });
 
+  it('gives the logo of the vendor, if there is one', async () => {
+    const { group, zoe, classicSubscription, recentSubscription } = await genData();
+    const file = await testHelper.app
+      .get<Repository<FileEntity>>(getRepositoryToken(FileEntity))
+      .save({ name: 'logo.png', cdate: now, data: Buffer.from('') });
+    const catalog = await classicSubscription.catalog;
+    await testHelper.app
+      .get<Repository<VendorEntity>>(getRepositoryToken(VendorEntity))
+      .update(catalog.vendorId, { imageId: file.id });
+
+    const { contracts } = (await queryMyContracts(zoe, group.id)).data.myContracts;
+    const getImage = (id: number) => contracts.find((contract) => contract.id === id).vendorImage;
+    expect(getImage(classicSubscription.id)).toContain(`${file.id}`);
+    expect(getImage(recentSubscription.id)).toBeNull();
+  });
+
   it('gives the membership of the current period', async () => {
     const { group, zoe, adam } = await genData(true);
     // renouvellement au 1er janvier : la période est l'année civile
@@ -146,6 +171,34 @@ describe('My contracts (e2e)', () => {
       periodName: String(year),
     });
     expect((await queryMyContracts(adam, group.id)).data.myContracts.membership.isValid).toBe(false);
+  });
+
+  it('gives the contracts of a member to the managers of the members only', async () => {
+    const { group, zoe, adam, classicSubscription, variableSubscription, recentSubscription } = await genData();
+    const other = await genData();
+    const genManager = async (groupIdOrEntity: GroupEntity) => {
+      const manager = await generators.genUser({ lastName: 'Manager' });
+      await generators.genUserGroup({
+        userIdOrEntity: manager,
+        groupIdOrEntity,
+        rights: [{ right: UserRight.members, params: null }],
+      });
+      return manager;
+    };
+    const queryMember = (user: UserEntity | undefined, userId: number) =>
+      createApolloClient(testHelper, user).query({ query: MEMBER_CONTRACTS, variables: { groupId: group.id, userId } });
+    const manager = await genManager(group);
+
+    const { data, errors } = await queryMember(manager, zoe.id);
+    expect(errors).toBeUndefined();
+    expect(data.memberContracts).toMatchObject(
+      [variableSubscription, recentSubscription, classicSubscription].map(({ id }) => ({ id, balance: -30 })),
+    );
+
+    for (const user of [adam, await genManager(other.group), undefined]) {
+      expect((await queryMember(user, zoe.id)).errors).toHaveLength(1);
+    }
+    expect((await queryMember(manager, other.zoe.id)).errors).toHaveLength(1);
   });
 
   it('is reserved to the members of the group', async () => {

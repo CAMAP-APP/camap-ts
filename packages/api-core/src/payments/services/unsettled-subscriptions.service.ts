@@ -85,7 +85,7 @@ export class UnsettledSubscriptionsService {
   }
 
   /**
-   * Souscriptions d'un membre dans un groupe, terminées ou non, de la plus récente à la plus ancienne.
+   * Souscriptions terminées d'un membre dans un groupe, de la plus récente à la plus ancienne.
    * Une souscription alternée compte pour son titulaire seulement, sauf si les paiements sont partagés.
    */
   async findByMember(
@@ -101,6 +101,7 @@ export class UnsettledSubscriptionsService {
         '(subscription.userId = :userId OR (subscription.userId2 = :userId AND subscription.splitPayments = 1))',
         { userId },
       )
+      .andWhere('subscription.endDate < :now', { now })
       .orderBy('subscription.endDate', 'DESC')
       .addOrderBy('subscription.id', 'DESC')
       .getRawMany<MemberRow>();
@@ -112,7 +113,6 @@ export class UnsettledSubscriptionsService {
       vendorName: row.vendorName,
       startDate: toDay(row.startDate),
       endDate: toDay(row.endDate),
-      isEnded: row.endDate < now,
       balance: row.balance,
       canManagePayments: managedCatalogs === 'all' || managedCatalogs.includes(row.catalogId),
     }));

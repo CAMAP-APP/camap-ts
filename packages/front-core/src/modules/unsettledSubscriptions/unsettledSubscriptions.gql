@@ -29,7 +29,6 @@ query MemberUnsettledSubscriptions($groupId: Int!, $userId: Int!) {
     vendorName
     startDate
     endDate
-    isEnded
     balance
     canManagePayments
   }

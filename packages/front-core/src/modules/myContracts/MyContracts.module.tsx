@@ -8,7 +8,7 @@ import React from 'react';
 import MemberUnsettledSubscriptions from '../unsettledSubscriptions/MemberUnsettledSubscriptions.module';
 import ArchivedContracts from './ArchivedContracts';
 import Balance from './Balance';
-import ContractCard from './ContractCard';
+import ContractCards from './ContractCards';
 
 export interface MyContractsProps {
   groupId: number;
@@ -33,11 +33,7 @@ const MyContracts = ({ groupId }: MyContractsProps) => {
           {t('title')}
         </Typography>
         {currentContracts.length === 0 && <Typography>{t('noContract')}</Typography>}
-        <Stack spacing={2}>
-          {currentContracts.map((contract) => (
-            <ContractCard key={contract.id} contract={contract} />
-          ))}
-        </Stack>
+        <ContractCards contracts={currentContracts} />
         {archivedContracts.length > 0 && (
           <Box mt={4}>
             <ArchivedContracts contracts={archivedContracts} />

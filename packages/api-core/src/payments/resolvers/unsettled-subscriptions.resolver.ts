@@ -28,7 +28,7 @@ export class UnsettledSubscriptionsResolver {
     return this.unsettledSubscriptionsService.findEndedCatalogs(groupId, managedCatalogs, new Date());
   }
 
-  /** Contrats d'un membre dont le solde est négatif, terminés ou en cours : lisibles par lui-même et par les gestionnaires des membres */
+  /** Contrats terminés d'un membre dont le solde est négatif : lisibles par lui-même et par les gestionnaires des membres */
   @Query(() => [MemberUnsettledSubscription])
   async memberUnsettledSubscriptions(
     @Args('groupId', { type: () => Int }) groupId: number,

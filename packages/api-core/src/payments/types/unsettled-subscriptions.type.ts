@@ -51,7 +51,7 @@ export class UnsettledCatalog {
   subscriptions: UnsettledCatalogSubscription[];
 }
 
-/** Souscription d'un membre dont le solde est négatif */
+/** Souscription terminée d'un membre dont le solde est négatif */
 @ObjectType()
 export class MemberUnsettledSubscription {
   @Field(() => Int)
@@ -70,9 +70,6 @@ export class MemberUnsettledSubscription {
   /** Jour de fin (yyyy-MM-dd) */
   @Field()
   endDate: string;
-
-  @Field()
-  isEnded: boolean;
 
   /** Paiements moins commandes, toujours négatif */
   @Field(() => Float)

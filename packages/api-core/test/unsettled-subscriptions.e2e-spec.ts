@@ -29,7 +29,6 @@ const MEMBER = gql`
     memberUnsettledSubscriptions(groupId: $groupId, userId: $userId) {
       id
       catalogName
-      isEnded
       balance
       canManagePayments
     }
@@ -183,9 +182,8 @@ describe('Unsettled subscriptions (e2e)', () => {
 
     expect(errors).toBeUndefined();
     expect(data.memberUnsettledSubscriptions).toEqual([
-      { id: zoeRunning.id, catalogName: 'running', isEnded: false, balance: -30, canManagePayments: false },
-      { id: zoeRecent.id, catalogName: 'recent', isEnded: true, balance: -20, canManagePayments: false },
-      { id: zoeOlder.id, catalogName: 'older', isEnded: true, balance: -0.01, canManagePayments: true },
+      { id: zoeRecent.id, catalogName: 'recent', balance: -20, canManagePayments: false },
+      { id: zoeOlder.id, catalogName: 'older', balance: -0.01, canManagePayments: true },
     ]);
   });
 
@@ -196,7 +194,7 @@ describe('Unsettled subscriptions (e2e)', () => {
     const { data, errors } = await queryMember(zoe, group.id, zoe.id);
 
     expect(errors).toBeUndefined();
-    expect(data.memberUnsettledSubscriptions.map(({ id }) => id)).toEqual([zoeRunning.id, zoeRecent.id, zoeOlder.id]);
+    expect(data.memberUnsettledSubscriptions.map(({ id }) => id)).toEqual([zoeRecent.id, zoeOlder.id]);
     expect(data.memberUnsettledSubscriptions.some(({ canManagePayments }) => canManagePayments)).toBe(false);
     expect((await queryMember(zoe, other.group.id, zoe.id)).errors).toHaveLength(1);
   });

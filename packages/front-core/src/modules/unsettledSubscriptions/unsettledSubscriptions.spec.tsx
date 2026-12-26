@@ -36,13 +36,12 @@ const catalogsMock = (unsettledCatalogs: ReturnType<typeof catalog>[]): MockedRe
   result: { data: { unsettledCatalogs } },
 });
 
-const memberSubscription = (id: number, catalogName: string, isEnded: boolean, canManagePayments: boolean) => ({
+const memberSubscription = (id: number, catalogName: string, canManagePayments: boolean) => ({
   __typename: 'MemberUnsettledSubscription',
   id,
   catalogName,
   vendorName: 'Ferme',
   ...period,
-  isEnded,
   balance: -12.5,
   canManagePayments,
 });
@@ -93,17 +92,16 @@ describe('MemberUnsettledSubscriptions', () => {
 
   it('links to the payments of the managed catalogs only', async () => {
     const view = renderMember(
-      memberMock([memberSubscription(5, 'Pain', true, true), memberSubscription(6, 'Miel', false, false)]),
+      memberMock([memberSubscription(5, 'Pain', true), memberSubscription(6, 'Miel', false)]),
     );
 
     const managed = await view.findByText('Pain - Ferme');
     expect(managed.getAttribute('href')).toBe('/contractAdmin/subscriptions/payments/5');
     expect(view.getByText('Miel - Ferme').getAttribute('href')).toBeNull();
-    expect(view.getAllByText('ended')).toHaveLength(1);
   });
 
   it('links to the own payments of the member on their page', async () => {
-    const view = renderMember(memberMock([memberSubscription(6, 'Miel', false, false)]), true);
+    const view = renderMember(memberMock([memberSubscription(6, 'Miel', false)]), true);
 
     const link = await view.findByText('Miel - Ferme');
     expect(link.getAttribute('href')).toBe('/history/subscriptionPayments/6');

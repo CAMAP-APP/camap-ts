@@ -5,6 +5,7 @@ import { Repository } from 'typeorm';
 import { hasFlag } from '../../common/haxeCompat';
 import { CsaSubscriptionEntity } from '../../groups/entities/csa-subscription.entity';
 import { GroupEntity } from '../../groups/entities/group.entity';
+import { FilesService } from '../../files/file.service';
 import { MembershipsService } from '../../groups/services/memberships.service';
 import { CatalogType } from '../../vendors/catalog.interface';
 import { CatalogFlags } from '../../vendors/entities/catalog.entity';
@@ -27,6 +28,7 @@ interface ContractRow {
   catalogType: CatalogType;
   catalogFlags: number;
   vendorName: string;
+  vendorImageId: number | null;
   firstName: string;
   lastName: string;
   firstName2: string | null;
@@ -42,6 +44,7 @@ export class MyContractsService {
     private readonly membershipsService: MembershipsService,
     private readonly paymentsService: PaymentsService,
     private readonly subscriptionSharesService: SubscriptionSharesService,
+    private readonly filesService: FilesService,
   ) {}
 
   async getMyContracts(userId: number, group: GroupEntity, now: Date): Promise<MyContracts> {
@@ -64,8 +67,8 @@ export class MyContractsService {
     };
   }
 
-  /** Contrats variables, puis classiques, par nom de catalogue */
-  private async getContracts(userId: number, groupId: number, now: Date): Promise<MyContract[]> {
+  /** Contrats d'un membre : variables, puis classiques, par nom de catalogue */
+  async getContracts(userId: number, groupId: number, now: Date): Promise<MyContract[]> {
     const rows = await this.subscriptionsRepo
       .createQueryBuilder('subscription')
       .select('subscription.id', 'id')
@@ -78,6 +81,7 @@ export class MyContractsService {
       .addSelect('catalog.type', 'catalogType')
       .addSelect('catalog.flags', 'catalogFlags')
       .addSelect('vendor.name', 'vendorName')
+      .addSelect('vendor.imageId', 'vendorImageId')
       .addSelect('user.firstName', 'firstName')
       .addSelect('user.lastName', 'lastName')
       .addSelect('user2.firstName', 'firstName2')
@@ -106,6 +110,7 @@ export class MyContractsService {
       catalogId: row.catalogId,
       catalogName: row.catalogName,
       vendorName: row.vendorName,
+      vendorImage: row.vendorImageId === null ? null : this.filesService.getUrl(row.vendorImageId),
       isConstantOrders: row.catalogType === CatalogType.TYPE_CONSTORDERS,
       contractPdfEnabled: hasFlag(CatalogFlags.ContractPdfEnabled, row.catalogFlags),
       startDate: toDay(row.startDate),

@@ -1,6 +1,6 @@
 import ApolloErrorAlert from '@components/utils/errors/ApolloErrorAlert';
 import { MemberUnsettledSubscriptionsQuery, useMemberUnsettledSubscriptionsQuery } from '@gql';
-import { Box, Chip, Link, Table, TableBody, TableCell, TableRow, Typography } from '@mui/material';
+import { Box, Link, Table, TableBody, TableCell, TableRow, Typography } from '@mui/material';
 import { formatDateFr } from '@utils/fomat';
 import { useCamapTranslation } from '@utils/hooks/use-camap-translation';
 import { formatCurrency } from 'camap-common';
@@ -21,7 +21,7 @@ const getPaymentsUrl = ({ id, canManagePayments }: MemberUnsettledSubscription, 
   return canManagePayments ? `/contractAdmin/subscriptions/payments/${id}` : null;
 };
 
-/** Contrats d'un membre dont le solde est négatif ; rien n'est affiché s'il n'y en a pas */
+/** Contrats terminés d'un membre dont le solde est négatif (ceux en cours sont déjà sur la page avec leur solde) ; rien n'est affiché s'il n'y en a pas */
 const MemberUnsettledSubscriptions = ({ groupId, userId, isOwnPage = false }: MemberUnsettledSubscriptionsProps) => {
   const { t } = useCamapTranslation({ t: 'unsettled-subscriptions' });
   const { data, error } = useMemberUnsettledSubscriptionsQuery({
@@ -50,7 +50,6 @@ const MemberUnsettledSubscriptions = ({ groupId, userId, isOwnPage = false }: Me
                       endDate: formatDateFr(parseISO(subscription.endDate)),
                     })}
                   </Typography>
-                  {subscription.isEnded && <Chip size="small" label={t('ended')} />}
                 </TableCell>
                 <TableCell
                   align="right"

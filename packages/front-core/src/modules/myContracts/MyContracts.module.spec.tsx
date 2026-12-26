@@ -17,6 +17,7 @@ const contract = (id: number, catalogName: string, changes = {}) => ({
   catalogId: id * 10,
   catalogName,
   vendorName: 'Ferme',
+  vendorImage: null,
   isConstantOrders: false,
   contractPdfEnabled: false,
   startDate: '2026-01-01',
@@ -67,10 +68,10 @@ describe('MyContracts', () => {
   it('shows the balance and a link to the details of each contract, and the archived ones apart', async () => {
     const view = renderPage([contract(1, 'Pain', { balance: -12.5 }), contract(2, 'Miel', { isEnded: true })]);
 
-    await view.findByText('Pain - Ferme');
+    await view.findByText('Pain');
     expect(view.getByText(/-12,50/)).toBeTruthy();
     expect(view.getByText(/-42,50/)).toBeTruthy();
-    expect(view.getAllByText('details').map((link) => link.getAttribute('href'))).toEqual(['/subscriptions/contract/10']);
+    expect(view.getAllByText('details').map((text) => text.closest('a')?.getAttribute('href'))).toEqual(['/subscriptions/contract/10']);
     expect(view.getByText('payments').getAttribute('href')).toBe('/history/subscriptionPayments/2');
     expect(view.queryByText('membership')).toBeNull();
   });
@@ -78,8 +79,8 @@ describe('MyContracts', () => {
   it('opens the details of the subscription for the second member too', async () => {
     const view = renderPage([contract(1, 'Pain', { isHolder: false, user2: member('Adam') })]);
 
-    await view.findByText('alternated');
-    expect(view.getByText('details').getAttribute('href')).toBe('/subscriptions/contract/10/1');
+    await view.findByText('alternatedWith');
+    expect(view.getByText('details').closest('a')?.getAttribute('href')).toBe('/subscriptions/contract/10/1');
   });
 
   it('says that the balance is the one of the member when the payments are shared', async () => {

@@ -1,3 +1,27 @@
+fragment MyContractFields on MyContract {
+  id
+  catalogId
+  catalogName
+  vendorName
+  vendorImage
+  isConstantOrders
+  contractPdfEnabled
+  startDate
+  endDate
+  isEnded
+  isHolder
+  isSplit
+  user {
+    firstName
+    lastName
+  }
+  user2 {
+    firstName
+    lastName
+  }
+  balance
+}
+
 query MyContracts($groupId: Int!) {
   myContracts(groupId: $groupId) {
     userId
@@ -7,26 +31,13 @@ query MyContracts($groupId: Int!) {
       periodName
     }
     contracts {
-      id
-      catalogId
-      catalogName
-      vendorName
-      isConstantOrders
-      contractPdfEnabled
-      startDate
-      endDate
-      isEnded
-      isHolder
-      isSplit
-      user {
-        firstName
-        lastName
-      }
-      user2 {
-        firstName
-        lastName
-      }
-      balance
+      ...MyContractFields
     }
+  }
+}
+
+query MemberContracts($groupId: Int!, $userId: Int!) {
+  memberContracts(groupId: $groupId, userId: $userId) {
+    ...MyContractFields
   }
 }
