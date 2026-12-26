@@ -1,0 +1,35 @@
+query UnsettledCatalogs($groupId: Int!) {
+  unsettledCatalogs(groupId: $groupId) {
+    id
+    name
+    vendorName
+    startDate
+    endDate
+    balance
+    subscriptions {
+      id
+      user {
+        firstName
+        lastName
+      }
+      user2 {
+        firstName
+        lastName
+      }
+      balance
+    }
+  }
+}
+
+query MemberUnsettledSubscriptions($groupId: Int!, $userId: Int!) {
+  memberUnsettledSubscriptions(groupId: $groupId, userId: $userId) {
+    id
+    catalogName
+    vendorName
+    startDate
+    endDate
+    isEnded
+    balance
+    canManagePayments
+  }
+}

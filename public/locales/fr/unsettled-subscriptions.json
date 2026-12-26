@@ -1,0 +1,16 @@
+{
+  "title": "Catalogues terminés non soldés",
+  "help": "Catalogues terminés dont au moins une souscription a un solde négatif (paiements inférieurs aux commandes). Seules les souscriptions qui ont commencé à partir du 1er janvier 2023 sont prises en compte.",
+  "noCatalog": "Aucun catalogue terminé n'a de solde négatif.",
+  "total": "Total restant à payer : {{amount}}",
+  "period": "du {{startDate}} au {{endDate}}",
+  "subscriptions": "{{count}} solde négatif",
+  "subscriptions_plural": "{{count}} soldes négatifs",
+  "member": "Membre",
+  "balance": "Solde",
+  "alternatedWith": "alterné avec {{name}}",
+  "massPayments": "Saisir des paiements",
+  "back": "Retour",
+  "memberTitle": "Contrats dont le solde est négatif",
+  "ended": "Terminé"
+}

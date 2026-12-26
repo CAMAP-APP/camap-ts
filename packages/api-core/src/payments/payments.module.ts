@@ -17,11 +17,14 @@ import { RelatedPaymentsLoader } from './loaders/operations.loader';
 import { MassPaymentsResolver } from './resolvers/mass-payments.resolver';
 import { MemberBalancesResolver } from './resolvers/member-balances.resolver';
 import { OperationResolver } from './resolvers/operation.resolver';
+import { UnsettledSubscriptionsResolver } from './resolvers/unsettled-subscriptions.resolver';
 import { BalancesCheckService } from './services/balances-check.service';
 import { MassPaymentsService } from './services/mass-payments.service';
 import { OperationsService } from './services/operations.service';
 import { OrdersService } from './services/orders.service';
 import { PaymentsService } from './services/payments.service';
+import { SubscriptionBalancesService } from './services/subscription-balances.service';
+import { UnsettledSubscriptionsService } from './services/unsettled-subscriptions.service';
 import { CsaSubscriptionEntity } from '../groups/entities/csa-subscription.entity';
 
 
@@ -45,6 +48,9 @@ import { CsaSubscriptionEntity } from '../groups/entities/csa-subscription.entit
     MassPaymentsService,
     MassPaymentsResolver,
     MemberBalancesResolver,
+    SubscriptionBalancesService,
+    UnsettledSubscriptionsService,
+    UnsettledSubscriptionsResolver,
     BalancesCheckService,
     BalancesCheckCron,
   ],

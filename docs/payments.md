@@ -48,6 +48,15 @@ La page des soldes des membres (NeoModule `memberBalances`) n'utilise pas la val
 
 Un cron corrige chaque nuit les écarts restants : voir [Vérification des soldes](crons.md#vérification-des-soldes).
 
+## Contrats non soldés
+
+Deux listes montrent les souscriptions dont le solde est négatif (paiements inférieurs aux commandes), commencées à partir de 2023 :
+
+-   NeoModule `unsettledCatalogs` (`/contractAdmin/unsettled`, bouton « Catalogues non soldés » de la page Catalogues) : les catalogues **terminés** du groupe, limités à ceux que l'utilisateur gère. Les trop-perçus ne sont ni affichés ni déduits du total ;
+-   NeoModule `memberUnsettledSubscriptions` (fiche d'un membre) : tous les contrats du membre, terminés ou en cours. Une souscription alternée n'apparaît que chez son titulaire, comme dans le solde global. Le lien vers les paiements n'est affiché que si l'utilisateur gère le catalogue.
+
+Le solde d'une souscription est calculé à partir de ses paiements et de ses commandes (`SubscriptionBalancesService.getBalances()`), et non de l'opération « Total Commandes ». Pour un contrat terminé, cette opération n'est pas corrigée la nuit : la somme des contrats peut donc différer du solde global du membre.
+
 ## Code
 
 L'entité `Operation` est représentée par [Operation.hx](https://github.com/CAMAP-APP/camap-hx/blob/master/src/db/Operation.hx) en Haxe et par [operation.entity.ts](https://github.com/CAMAP-APP/camap-ts/blob/master/packages/api-core/src/payments/entities/operation.entity.ts) en TS.
