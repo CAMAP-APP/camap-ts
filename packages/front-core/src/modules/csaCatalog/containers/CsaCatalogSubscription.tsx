@@ -3,7 +3,7 @@ import { formatCurrency } from 'camap-common';
 import React from 'react';
 import SubBlock from '../../../components/utils/Block/SubBlock';
 import CircularProgressBox from '../../../components/utils/CircularProgressBox';
-import { formatAbsoluteDate } from '../../../utils/fomat';
+import { formatAbsoluteDate, formatUserName } from '../../../utils/fomat';
 import { useCamapTranslation } from '../../../utils/hooks/use-camap-translation';
 import CsaCatalogCoordinatorBlock from '../components/CsaCatalogCoordinatorBlock';
 import CsaCatalogInformationBlock from '../components/CsaCatalogInformationBlock';
@@ -121,13 +121,15 @@ const CsaCatalogSubscription = () => {
                       </Typography>
                     );
                   })}
-                  <Button
-                    variant="outlined"
-                    sx={{ mt: 1 }}
-                    onClick={onAbsencesChangeClick}
-                  >
-                    {tCommon('change')}
-                  </Button>
+                  {subscription.canEdit && (
+                    <Button
+                      variant="outlined"
+                      sx={{ mt: 1 }}
+                      onClick={onAbsencesChangeClick}
+                    >
+                      {tCommon('change')}
+                    </Button>
+                  )}
                 </>
               ) : (
                 <Typography>{t('noAbsencePossible')}</Typography>
@@ -156,6 +158,11 @@ const CsaCatalogSubscription = () => {
               <Typography variant="h5">
                 <b>{formatCurrency(subscription.totalOrdered)}</b>
               </Typography>
+              {subscription.shareOwner && (
+                <Typography variant="body2">
+                  {t('shareOf', { name: formatUserName(subscription.shareOwner) })}
+                </Typography>
+              )}
             </SubBlock>
           </Grid>
           <Grid item xs={12} md={6}>
@@ -195,13 +202,15 @@ const CsaCatalogSubscription = () => {
               <SubscriptionContractButton subscriptionId={subscription.id} />
             </Box>
           )}
-          <Button
-            variant="outlined"
-            startIcon={<CamapIcon id={CamapIconId.delete} />}
-            href={`/subscriptions/delete/${subscription.id}`}
-          >
-            {t('cancelSubscription')}
-          </Button>
+          {subscription.canEdit && (
+            <Button
+              variant="outlined"
+              startIcon={<CamapIcon id={CamapIconId.delete} />}
+              href={`/subscriptions/delete/${subscription.id}`}
+            >
+              {t('cancelSubscription')}
+            </Button>
+          )}
         </Box>
 
         <Modal

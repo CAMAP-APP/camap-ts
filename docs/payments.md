@@ -48,14 +48,27 @@ La page des soldes des membres (NeoModule `memberBalances`) n'utilise pas la val
 
 Un cron corrige chaque nuit les écarts restants : voir [Vérification des soldes](crons.md#vérification-des-soldes).
 
+## Contrats alternés : chaque membre paie sa part
+
+Une souscription alternée a un titulaire (`Subscription.userId`) et un second membre (`userId2`). Depuis l'ajout de `Subscription.splitPayments`, chacun doit et paie **les paniers qui lui reviennent** :
+
+-   `splitPayments` est mis à `true` par camap-hx à la **création** de toute souscription (sans effet tant qu'il n'y a pas de second membre). Les souscriptions plus anciennes gardent `false` : leur titulaire porte tout le montant ;
+-   le panier d'une distribution revient au titulaire ou au second membre selon le rang de la distribution dans le catalogue (`UserOrder.getWhosTurn()` de camap-hx), en tenant compte de l'inversion de chaque produit (`OrderFlags.InvertSharedOrder`). Une absence réduit la part du membre dont c'était le tour ;
+-   il y a une opération « Total Commandes » **par membre**, et les paiements sont au nom du membre qui paie. Le solde global de chacun ne compte donc que sa part ;
+-   ajouter, déplacer ou supprimer une distribution change le tour des suivantes, donc les parts : elles sont recalculées à la prochaine mise à jour des commandes, à l'ouverture de la page des paiements, ou par le cron de nuit.
+
+Les parts sont calculées par `SubscriptionSharesService.getShares()` en TS et par `Subscription.getShares()` en Haxe : **toute modification de la règle doit être faite des deux côtés**. Le calcul reste nécessaire en Haxe, car le total est écrit dans la même transaction que les commandes.
+
+La page des paiements d'une souscription (NeoModule `subscriptionPayments`) montre la part de chaque membre au gestionnaire, et seulement la sienne à un membre. La saisie en masse a une ligne par membre.
+
 ## Contrats non soldés
 
 Deux listes montrent les souscriptions dont le solde est négatif (paiements inférieurs aux commandes), commencées à partir de 2023 :
 
 -   NeoModule `unsettledCatalogs` (`/contractAdmin/unsettled`, bouton « Catalogues non soldés » de la page Catalogues) : les catalogues **terminés** du groupe, limités à ceux que l'utilisateur gère. Les trop-perçus ne sont ni affichés ni déduits du total ;
--   NeoModule `memberUnsettledSubscriptions` (fiche d'un membre, et page « Mes contrats » du membre lui-même, NeoModule `myContracts`) : tous les contrats du membre, terminés ou en cours. Une souscription alternée n'apparaît que chez son titulaire, comme dans le solde global. Le lien vers les paiements n'est affiché que si l'utilisateur gère le catalogue ; sur « Mes contrats » (`isOwnPage`), il mène à la page de paiements du membre.
+-   NeoModule `memberUnsettledSubscriptions` (fiche d'un membre, et page « Mes contrats » du membre lui-même, NeoModule `myContracts`) : tous les contrats du membre, terminés ou en cours. Une souscription alternée n'apparaît que chez son titulaire, sauf si les membres se partagent le paiement : chacun voit alors sa part. Le lien vers les paiements n'est affiché que si l'utilisateur gère le catalogue ; sur « Mes contrats » (`isOwnPage`), il mène à la page de paiements du membre.
 
-Le solde d'une souscription est calculé à partir de ses paiements et de ses commandes (`SubscriptionBalancesService.getBalances()`), et non de l'opération « Total Commandes ». Pour un contrat terminé, cette opération n'est pas corrigée la nuit : la somme des contrats peut donc différer du solde global du membre.
+Le solde d'une souscription est calculé à partir de ses paiements et de ses commandes (`SubscriptionSharesService.getShares()`), et non de l'opération « Total Commandes ». Pour un contrat terminé, cette opération n'est pas corrigée la nuit : la somme des contrats peut donc différer du solde global du membre.
 
 ## Code
 

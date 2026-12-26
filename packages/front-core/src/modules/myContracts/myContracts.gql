@@ -17,6 +17,7 @@ query MyContracts($groupId: Int!) {
       endDate
       isEnded
       isHolder
+      isSplit
       user {
         firstName
         lastName

@@ -11,7 +11,7 @@ import { CatalogFlags } from '../../vendors/entities/catalog.entity';
 import { MyContract, MyContracts, MyContractsMembership } from '../types/my-contracts.type';
 import { toDay } from '../utils/to-day';
 import { PaymentsService } from './payments.service';
-import { SubscriptionBalancesService } from './subscription-balances.service';
+import { SubscriptionSharesService } from './subscription-shares.service';
 
 /** Les contrats restent sur la page 30 jours après la fin de leur catalogue, comme dans camap-hx */
 const ENDED_CATALOGS_DAYS = 30;
@@ -19,6 +19,7 @@ const ENDED_CATALOGS_DAYS = 30;
 interface ContractRow {
   id: number;
   userId: number;
+  splitPayments: number;
   startDate: Date;
   endDate: Date;
   catalogId: number;
@@ -40,7 +41,7 @@ export class MyContractsService {
     private readonly subscriptionsRepo: Repository<CsaSubscriptionEntity>,
     private readonly membershipsService: MembershipsService,
     private readonly paymentsService: PaymentsService,
-    private readonly subscriptionBalancesService: SubscriptionBalancesService,
+    private readonly subscriptionSharesService: SubscriptionSharesService,
   ) {}
 
   async getMyContracts(userId: number, group: GroupEntity, now: Date): Promise<MyContracts> {
@@ -69,6 +70,7 @@ export class MyContractsService {
       .createQueryBuilder('subscription')
       .select('subscription.id', 'id')
       .addSelect('subscription.userId', 'userId')
+      .addSelect('subscription.splitPayments', 'splitPayments')
       .addSelect('subscription.startDate', 'startDate')
       .addSelect('subscription.endDate', 'endDate')
       .addSelect('catalog.id', 'catalogId')
@@ -93,7 +95,11 @@ export class MyContractsService {
       .addOrderBy('catalog.name', 'ASC')
       .addOrderBy('subscription.startDate', 'ASC')
       .getRawMany<ContractRow>();
-    const balances = await this.subscriptionBalancesService.getBalances(rows.map(({ id }) => id));
+    const shares = await this.subscriptionSharesService.getShares(rows.map(({ id }) => id));
+    const getBalance = (row: ContractRow): number => {
+      const payerId = row.splitPayments ? userId : row.userId;
+      return shares.get(row.id)?.find((share) => share.userId === payerId)?.balance ?? 0;
+    };
 
     return rows.map((row) => ({
       id: row.id,
@@ -108,7 +114,8 @@ export class MyContractsService {
       isHolder: row.userId === userId,
       user: { firstName: row.firstName, lastName: row.lastName },
       user2: row.lastName2 === null ? null : { firstName: row.firstName2 ?? '', lastName: row.lastName2 },
-      balance: balances.get(row.id) ?? 0,
+      isSplit: Boolean(row.splitPayments) && row.lastName2 !== null,
+      balance: getBalance(row),
     }));
   }
 }

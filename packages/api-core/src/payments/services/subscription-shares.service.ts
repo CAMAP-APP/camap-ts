@@ -1,0 +1,110 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { roundPrice } from 'camap-common';
+import { Repository } from 'typeorm';
+import { CsaSubscriptionEntity } from '../../groups/entities/csa-subscription.entity';
+import { OperationType } from '../OperationType';
+
+/** Part d'un membre dans une souscription */
+export interface SubscriptionShare {
+  userId: number;
+  ordersTotal: number;
+  paymentsTotal: number;
+  /** Paiements moins commandes : négatif s'il reste une somme à payer */
+  balance: number;
+}
+
+const newShare = (userId: number): SubscriptionShare => ({ userId, ordersTotal: 0, paymentsTotal: 0, balance: 0 });
+
+interface MemberTotal {
+  subscriptionId: number;
+  /** Une chaîne : le pilote rend ainsi les entiers calculés par la base (BIGINT) */
+  payerId: string;
+  total: number;
+}
+
+/** Même arrondi que roundPrice() : le ROUND() de MySQL traite autrement les demi-centimes des nombres flottants */
+const sqlRoundPrice = (expression: string): string => `(FLOOR((${expression}) * 100 + 0.5) / 100)`;
+
+/** Même calcul que computeUserOrderAmount() */
+const ORDER_AMOUNT = sqlRoundPrice(
+  `${sqlRoundPrice('uo.quantity * uo.productPrice')} * (1 + IFNULL(uo.feesRate, 0) / 100)`,
+);
+
+/**
+ * Le panier revient au second membre : même règle que UserOrder.getWhosTurn() de camap-hx.
+ * Une distribution sur deux du catalogue, sauf si l'alternance est inversée (OrderFlags.InvertSharedOrder, bit 0).
+ */
+const IS_SECOND_MEMBER_TURN = `(
+  d.id IS NOT NULL AND
+  ((SELECT COUNT(*) FROM Distribution d2
+    WHERE d2.catalogId = c.id AND d2.date >= c.startDate AND d2.date <= d.date) % 2 = 0) <> ((uo.flags & 1) = 1)
+)`;
+
+/**
+ * Ce que chaque membre doit et a payé pour une souscription.
+ * - Souscription partagée (`splitPayments`) : chacun doit les paniers qui lui reviennent, ses paiements sont à son nom.
+ * - Autres souscriptions : le titulaire porte tout, même si elle est alternée.
+ */
+@Injectable()
+export class SubscriptionSharesService {
+  constructor(
+    @InjectRepository(CsaSubscriptionEntity)
+    private readonly subscriptionsRepo: Repository<CsaSubscriptionEntity>,
+  ) {}
+
+  /**
+   * Parts par souscription : le titulaire en premier, puis les autres membres si elle est partagée. Les montants sont additionnés par la base :
+   * un groupe peut avoir des centaines de milliers de commandes.
+   */
+  async getShares(subscriptionIds: number[]): Promise<Map<number, SubscriptionShare[]>> {
+    if (subscriptionIds.length === 0) return new Map();
+
+    const subscriptions: { id: number; userId: number; userId2: number | null; splitPayments: number }[] = await this.subscriptionsRepo.query(
+      'SELECT id, userId, userId2, splitPayments FROM Subscription WHERE id IN (?)',
+      [subscriptionIds],
+    );
+    const orders: MemberTotal[] = await this.subscriptionsRepo.query(
+      `SELECT uo.subscriptionId,
+        IF(s.splitPayments = 1 AND uo.userId2 IS NOT NULL AND ${IS_SECOND_MEMBER_TURN}, uo.userId2, s.userId) AS payerId,
+        SUM(${ORDER_AMOUNT}) AS total
+      FROM UserOrder uo
+      INNER JOIN Subscription s ON s.id = uo.subscriptionId
+      INNER JOIN Catalog c ON c.id = s.catalogId
+      LEFT JOIN Distribution d ON d.id = uo.distributionId
+      WHERE uo.subscriptionId IN (?) AND uo.quantity > 0
+      GROUP BY uo.subscriptionId, payerId`,
+      [subscriptionIds],
+    );
+    const payments: MemberTotal[] = await this.subscriptionsRepo.query(
+      `SELECT o.subscriptionId, IF(s.splitPayments = 1, o.userId, s.userId) AS payerId, SUM(o.amount) AS total
+      FROM Operation o
+      INNER JOIN Subscription s ON s.id = o.subscriptionId
+      WHERE o.subscriptionId IN (?) AND o.type = ?
+      GROUP BY o.subscriptionId, payerId`,
+      [subscriptionIds, OperationType.Payment],
+    );
+
+    const shares = new Map<number, SubscriptionShare[]>(
+      subscriptions.map(({ id, userId, userId2, splitPayments }) => [
+        id,
+        [userId, ...(splitPayments && userId2 !== null ? [userId2] : [])].map(newShare),
+      ]),
+    );
+    const getShare = ({ subscriptionId, payerId }: MemberTotal): SubscriptionShare => {
+      const memberId = Number(payerId);
+      const subscriptionShares = shares.get(subscriptionId) ?? [];
+      const existing = subscriptionShares.find(({ userId }) => userId === memberId);
+      if (existing) return existing;
+      const share = newShare(memberId);
+      shares.set(subscriptionId, [...subscriptionShares, share]);
+      return share;
+    };
+    orders.forEach((row) => (getShare(row).ordersTotal = roundPrice(row.total)));
+    payments.forEach((row) => (getShare(row).paymentsTotal = roundPrice(row.total)));
+    shares.forEach((subscriptionShares) =>
+      subscriptionShares.forEach((share) => (share.balance = roundPrice(share.paymentsTotal - share.ordersTotal))),
+    );
+    return shares;
+  }
+}

@@ -357,7 +357,9 @@ type MassPaymentsMember {
 }
 
 type MassPaymentsSubscription {
-  id: Int!
+  subscriptionId: Int!
+  userId: Int!
+  isSplit: Boolean!
   user: MassPaymentsMember!
   user2: MassPaymentsMember
   startDate: String!
@@ -405,6 +407,7 @@ type MyContract {
   isHolder: Boolean!
   user: MassPaymentsMember!
   user2: MassPaymentsMember
+  isSplit: Boolean!
   balance: Float!
 }
 
@@ -453,8 +456,34 @@ type MembershipOperationTypeData {
   year: Int!
 }
 
-type UnsettledCatalogSubscription {
+type SubscriptionPayment {
   id: Int!
+  date: String!
+  label: String!
+  type: String
+  amount: Float!
+}
+
+type SubscriptionPaymentsShare {
+  userId: Int!
+  user: MassPaymentsMember!
+  ordersTotal: Float!
+  balance: Float!
+  payments: [SubscriptionPayment!]!
+}
+
+type SubscriptionPayments {
+  subscriptionId: Int!
+  catalogId: Int!
+  catalogName: String!
+  vendorName: String!
+  isSplit: Boolean!
+  shares: [SubscriptionPaymentsShare!]!
+}
+
+type UnsettledCatalogSubscription {
+  subscriptionId: Int!
+  userId: Int!
   user: MassPaymentsMember!
   user2: MassPaymentsMember
   balance: Float!
@@ -821,6 +850,7 @@ type Query {
   subscriptionContract(subscriptionId: Int!): SubscriptionContractFile!
   massPaymentsForm(catalogId: Int!): MassPaymentsForm!
   memberBalances(groupId: Int!): [MemberBalance!]!
+  subscriptionPayments(subscriptionId: Int!): SubscriptionPayments!
   unsettledCatalogs(groupId: Int!): [UnsettledCatalog!]!
   memberUnsettledSubscriptions(groupId: Int!, userId: Int!): [MemberUnsettledSubscription!]!
   myContracts(groupId: Int!): MyContracts!
@@ -1048,6 +1078,7 @@ input MassPaymentsInput {
 
 input MassPaymentInput {
   subscriptionId: Int!
+  userId: Int!
   amount: Float!
   type: PaymentTypeId!
   label: String!

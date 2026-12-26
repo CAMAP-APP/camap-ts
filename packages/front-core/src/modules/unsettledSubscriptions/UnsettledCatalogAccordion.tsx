@@ -59,9 +59,9 @@ const UnsettledCatalogAccordion = ({ catalog }: Props) => {
           </TableHead>
           <TableBody>
             {subscriptions.map((subscription) => (
-              <TableRow key={subscription.id}>
+              <TableRow key={`${subscription.subscriptionId}-${subscription.userId}`}>
                 <TableCell>
-                  <Link href={`/contractAdmin/subscriptions/payments/${subscription.id}`}>
+                  <Link href={`/contractAdmin/subscriptions/payments/${subscription.subscriptionId}`}>
                     {formatUserName(subscription.user)}
                   </Link>
                   {subscription.user2 && (

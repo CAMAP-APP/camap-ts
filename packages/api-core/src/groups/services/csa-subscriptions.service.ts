@@ -7,6 +7,7 @@ import { OperationEntity } from '../../payments/entities/operation.entity';
 import { OperationType } from '../../payments/OperationType';
 import { OperationsService } from '../../payments/services/operations.service';
 import { PaymentsService } from '../../payments/services/payments.service';
+import { SubscriptionSharesService } from '../../payments/services/subscription-shares.service';
 import { UserOrderEntity } from '../../shop/entities/user-order.entity';
 import { CsaSubscriptionEntity } from '../entities/csa-subscription.entity';
 import { UserGroupEntity } from '../entities/user-group.entity';
@@ -22,6 +23,7 @@ export class CsaSubscriptionsService {
     @InjectRepository(UserOrderEntity)
     private readonly ordersRepo: Repository<UserOrderEntity>,
     private readonly paymentService: PaymentsService,
+    private readonly subscriptionSharesService: SubscriptionSharesService,
   ) { }
 
   async findOneById(id: number) {
@@ -145,39 +147,60 @@ export class CsaSubscriptionsService {
   }
 
   /**
-   * Creates or updates the operation holding the total of the subscription orders (debit),
-   * then updates the member balance when it changed (camap-hx SubscriptionService.createOrUpdateTotalOperation).
+   * Creates or updates the operations holding the total of the subscription orders (debit), then updates the balance
+   * of the members when it changed (camap-hx SubscriptionService.createOrUpdateTotalOperation).
+   * There is one operation, for the holder, unless the members of the subscription share the payments.
+   * Returns the operation of the holder.
    */
   @Transactional()
   async createOrUpdateTotalOperation(
     subscription: CsaSubscriptionEntity,
   ): Promise<OperationEntity> {
-    const totalOperation = await this.operationRepo.findOne(
-      { userId: subscription.userId, subscriptionId: subscription.id, type: OperationType.SubscriptionTotal },
-      { lock: { mode: 'pessimistic_write' } },
-    );
-    const amount = -(await this.getTotalPrice(subscription));
-    if (totalOperation && totalOperation.amount === amount) return totalOperation;
+    const { groupId } = await subscription.catalog;
+    const operations = await this.operationRepo.find({
+      where: { subscriptionId: subscription.id, type: OperationType.SubscriptionTotal },
+      lock: { mode: 'pessimistic_write' },
+    });
+    const shares = (await this.subscriptionSharesService.getShares([subscription.id])).get(subscription.id) ?? [];
 
-    if (totalOperation) {
-      totalOperation.amount = amount;
-      totalOperation.date = new Date();
-    }
-    const savedOperation = totalOperation
-      ? await this.operationRepo.save(totalOperation)
-      : await this.operationRepo.save(
+    let holderOperation: OperationEntity | undefined;
+    for (const { userId, ordersTotal } of shares) {
+      const isHolder = userId === subscription.userId;
+      // a member without any order owes nothing, their former operation is removed below
+      if (!isHolder && ordersTotal === 0) continue;
+      const operation = await this.saveTotalOperation(
+        operations.find((o) => o.userId === userId) ??
           this.operationRepo.create({
-            userId: subscription.userId,
-            groupId: (await subscription.catalog).groupId,
+            userId,
+            groupId,
             name: 'Total Commandes',
-            amount,
-            date: new Date(),
             pending: false,
             type: OperationType.SubscriptionTotal,
             subscriptionId: subscription.id,
           }),
-        );
+        -ordersTotal,
+      );
+      if (isHolder) holderOperation = operation;
+    }
 
+    if (subscription.splitPayments) {
+      const debtorIds = shares.filter(({ ordersTotal }) => ordersTotal > 0).map(({ userId }) => userId);
+      const outdated = operations.filter((o) => o.userId !== subscription.userId && !debtorIds.includes(o.userId));
+      for (const operation of outdated) {
+        const { userId } = operation;
+        await this.operationRepo.delete(operation.id);
+        await this.paymentService.updateUserBalance(userId, groupId);
+      }
+    }
+    return holderOperation;
+  }
+
+  private async saveTotalOperation(operation: OperationEntity, amount: number): Promise<OperationEntity> {
+    if (operation.id && operation.amount === amount) return operation;
+
+    operation.amount = amount;
+    operation.date = new Date();
+    const savedOperation = await this.operationRepo.save(operation);
     await this.paymentService.updateUserBalance(savedOperation.userId, savedOperation.groupId);
     return savedOperation;
   }

@@ -18,7 +18,7 @@ import {
 import { useCamapTranslation } from '@utils/hooks/use-camap-translation';
 import { Form, Formik, FormikHelpers } from 'formik';
 import React from 'react';
-import { MassPaymentsValues, prefillAmounts, toFormValues, toPayments } from './massPayments.utils';
+import { getRowKey, MassPaymentsValues, prefillAmounts, toFormValues, toPayments } from './massPayments.utils';
 import PaymentTableRow from './PaymentTableRow';
 
 export interface MassPaymentsProps {
@@ -95,7 +95,7 @@ const MassPayments = ({ catalogId }: MassPaymentsProps) => {
                   <TableBody>
                     {subscriptions.map((subscription, index) => (
                       <PaymentTableRow
-                        key={subscription.id}
+                        key={getRowKey(subscription)}
                         index={index}
                         subscription={subscription}
                         paymentTypes={data.massPaymentsForm.paymentTypes}

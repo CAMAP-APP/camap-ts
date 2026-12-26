@@ -8,7 +8,7 @@ import { GroupEntity } from '../src/groups/entities/group.entity';
 import { CsaSubscriptionsService } from '../src/groups/services/csa-subscriptions.service';
 import { UserRight } from '../src/groups/services/user-groups.service';
 import { OperationType } from '../src/payments/OperationType';
-import { SubscriptionBalancesService } from '../src/payments/services/subscription-balances.service';
+import { SubscriptionSharesService } from '../src/payments/services/subscription-shares.service';
 import { UserEntity } from '../src/users/models/user.entity';
 import { CatalogEntity } from '../src/vendors/entities/catalog.entity';
 import { closeTestApp, createApolloClient, initTestApp, TestContextHelper } from './utils';
@@ -19,7 +19,7 @@ const CATALOGS = gql`
       id
       name
       balance
-      subscriptions { id user { lastName } user2 { lastName } balance }
+      subscriptions { subscriptionId userId user { lastName } user2 { lastName } balance }
     }
   }
 `;
@@ -145,15 +145,15 @@ describe('Unsettled subscriptions (e2e)', () => {
         name: 'recent',
         balance: -50,
         subscriptions: [
-          { id: adamRecent.id, user: { lastName: 'adam' }, user2: { lastName: 'Zola' }, balance: -30 },
-          { id: zoeRecent.id, user: { lastName: 'Zola' }, user2: null, balance: -20 },
+          { subscriptionId: adamRecent.id, userId: adamRecent.userId, user: { lastName: 'adam' }, user2: { lastName: 'Zola' }, balance: -30 },
+          { subscriptionId: zoeRecent.id, userId: zoeRecent.userId, user: { lastName: 'Zola' }, user2: null, balance: -20 },
         ],
       },
       {
         id: older.id,
         name: 'older',
         balance: -0.01,
-        subscriptions: [{ id: zoeOlder.id, user: { lastName: 'Zola' }, user2: null, balance: -0.01 }],
+        subscriptions: [{ subscriptionId: zoeOlder.id, userId: zoeOlder.userId, user: { lastName: 'Zola' }, user2: null, balance: -0.01 }],
       },
     ]);
   });
@@ -217,10 +217,10 @@ describe('Unsettled subscriptions (e2e)', () => {
     const orders = [[0.25, 2.5], [0.25, 4.5], [1, 1.005], [0.333, 7.77], [1.1, 2.35]];
     const subscription = await subscribe(recent, zoe, { orders, paid: 1.1 });
 
-    const balances = await testHelper.app.get(SubscriptionBalancesService).getBalances([subscription.id]);
+    const shares = await testHelper.app.get(SubscriptionSharesService).getShares([subscription.id]);
 
     const expected = await testHelper.app.get(CsaSubscriptionsService).getBalance(subscription);
-    expect(balances.get(subscription.id)).toBeCloseTo(expected, 5);
+    expect(shares.get(subscription.id)[0].balance).toBeCloseTo(expected, 5);
     expect(expected).toBeLessThan(0);
   });
 });

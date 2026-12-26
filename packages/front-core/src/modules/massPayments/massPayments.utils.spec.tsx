@@ -9,7 +9,9 @@ import {
 } from './massPayments.utils';
 
 const subscription = (id: number, balance: number): MassPaymentsSubscription => ({
-  id,
+  subscriptionId: id,
+  userId: id + 100,
+  isSplit: false,
   balance,
   user: { firstName: 'Zoé', lastName: 'Zola' },
   user2: null,
@@ -31,14 +33,20 @@ describe('massPayments.utils', () => {
     expect(prefillAmounts(values, subscriptions).rows.map(({ amount }) => amount)).toEqual([30, 5, '']);
   });
 
+  it('prefillAmounts keeps apart the members who share a subscription', () => {
+    const subscriptions = [subscription(1, -30), { ...subscription(1, -12), userId: 102, isSplit: true }];
+    const { rows } = prefillAmounts(toFormValues(subscriptions, 'Paiement'), subscriptions);
+    expect(rows.map(({ userId, amount }) => [userId, amount])).toEqual([[101, 30], [102, 12]]);
+  });
+
   it('toPayments leaves out the empty and zero amounts, and keeps the refunds', () => {
     const values = toFormValues([1, 2, 3, 4].map((id) => subscription(id, 0)), ' Chèque ');
     values.rows[1].amount = 0;
     values.rows[2].amount = -4.2;
     values.rows[3].amount = 12;
     expect(toPayments(values)).toEqual([
-      { subscriptionId: 3, type: PaymentTypeId.check, label: 'Chèque', amount: -4.2 },
-      { subscriptionId: 4, type: PaymentTypeId.check, label: 'Chèque', amount: 12 },
+      { subscriptionId: 3, userId: 103, type: PaymentTypeId.check, label: 'Chèque', amount: -4.2 },
+      { subscriptionId: 4, userId: 104, type: PaymentTypeId.check, label: 'Chèque', amount: 12 },
     ]);
   });
 

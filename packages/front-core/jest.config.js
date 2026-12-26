@@ -79,6 +79,7 @@ module.exports = {
     '^@gql$': '<rootDir>/src/gql/index.tsx',
     '^@components/(.*)$': '<rootDir>/src/components/$1',
     '^@utils/(.*)$': '<rootDir>/src/utils/$1',
+    '^lib/(.*)$': '<rootDir>/src/lib/$1',
   },
 
   // An array of regexp pattern strings, matched against all module paths before considered 'visible' to the module loader

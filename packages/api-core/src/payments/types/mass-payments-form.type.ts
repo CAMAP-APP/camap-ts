@@ -10,10 +10,18 @@ export class MassPaymentsMember {
   lastName: string;
 }
 
+/** Une ligne par membre qui paie : deux pour une souscription partagée (pas de champ `id`, il ne serait pas unique) */
 @ObjectType()
 export class MassPaymentsSubscription {
   @Field(() => Int)
-  id: number;
+  subscriptionId: number;
+
+  @Field(() => Int)
+  userId: number;
+
+  /** Chaque membre de l'alternance paie ses paniers */
+  @Field()
+  isSplit: boolean;
 
   @Field(() => MassPaymentsMember)
   user: MassPaymentsMember;

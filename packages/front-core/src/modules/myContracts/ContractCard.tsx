@@ -5,7 +5,6 @@ import { Box, Button, Stack, Typography } from '@mui/material';
 import { formatUserName } from '@utils/fomat';
 import { useCamapTranslation } from '@utils/hooks/use-camap-translation';
 import React from 'react';
-import SubscriptionContractButton from '../subscriptionContractButton/SubscriptionContractButton.module';
 import Balance from './Balance';
 
 export type MyContract = MyContractsQuery['myContracts']['contracts'][number];
@@ -16,7 +15,7 @@ interface Props {
 
 const ContractCard = ({ contract }: Props) => {
   const { t } = useCamapTranslation({ t: 'my-contracts' });
-  const { id, catalogId, catalogName, vendorName, isConstantOrders, user, user2, isHolder, balance } = contract;
+  const { id, catalogId, catalogName, vendorName, isConstantOrders, user, user2, isHolder, isSplit, balance } = contract;
 
   return (
     <Block
@@ -30,24 +29,12 @@ const ContractCard = ({ contract }: Props) => {
       )}
       <Stack direction="row" flexWrap="wrap" gap={1} alignItems="center" justifyContent="space-between">
         <Box>
-          {t('balance')} : <Balance amount={balance} variant="h5" />
+          {t(isSplit ? 'shareBalance' : 'balance')} : <Balance amount={balance} variant="h5" />
         </Box>
-        {isHolder ? (
-          <Button variant="outlined" href={`/subscriptions/contract/${catalogId}`}>
-            {t('details')}
-          </Button>
-        ) : (
-          // la page de détail n'affiche que les souscriptions dont le membre est titulaire
-          <Stack direction="row" flexWrap="wrap" gap={1}>
-            <Button variant="outlined" href={`/history/subscriptionOrders/${id}`}>
-              {t('orders')}
-            </Button>
-            <Button variant="outlined" href={`/history/subscriptionPayments/${id}`}>
-              {t('payments')}
-            </Button>
-            {contract.contractPdfEnabled && <SubscriptionContractButton subscriptionId={id} />}
-          </Stack>
-        )}
+        {/* le second membre peut aussi avoir sa propre souscription au même catalogue : la sienne serait affichée */}
+        <Button variant="outlined" href={`/subscriptions/contract/${catalogId}${isHolder ? '' : `/${id}`}`}>
+          {t('details')}
+        </Button>
       </Stack>
     </Block>
   );

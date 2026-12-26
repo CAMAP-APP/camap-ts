@@ -23,6 +23,7 @@ const contract = (id: number, catalogName: string, changes = {}) => ({
   endDate: '2026-12-31',
   isEnded: false,
   isHolder: true,
+  isSplit: false,
   user: member('Zola'),
   user2: null,
   balance: 0,
@@ -74,13 +75,18 @@ describe('MyContracts', () => {
     expect(view.queryByText('membership')).toBeNull();
   });
 
-  it('gives direct links to the second member, who has no details page', async () => {
+  it('opens the details of the subscription for the second member too', async () => {
     const view = renderPage([contract(1, 'Pain', { isHolder: false, user2: member('Adam') })]);
 
     await view.findByText('alternated');
-    expect(view.queryByText('details')).toBeNull();
-    expect(view.getByText('orders').getAttribute('href')).toBe('/history/subscriptionOrders/1');
-    expect(view.getByText('payments').getAttribute('href')).toBe('/history/subscriptionPayments/1');
+    expect(view.getByText('details').getAttribute('href')).toBe('/subscriptions/contract/10/1');
+  });
+
+  it('says that the balance is the one of the member when the payments are shared', async () => {
+    const view = renderPage([contract(1, 'Pain', { isSplit: true, user2: member('Adam') }), contract(2, 'Miel')]);
+
+    await view.findByText(/shareBalance/);
+    expect(view.getAllByText(/shareBalance/)).toHaveLength(1);
   });
 
   it('shows the membership, and says when there is no contract', async () => {

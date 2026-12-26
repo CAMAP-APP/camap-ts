@@ -56,7 +56,11 @@ export class MyContract {
   @Field(() => MassPaymentsMember, { nullable: true })
   user2: MassPaymentsMember | null;
 
-  /** Paiements moins commandes : négatif s'il reste une somme à payer */
+  /** Chaque membre de l'alternance paie ses paniers */
+  @Field()
+  isSplit: boolean;
+
+  /** Paiements moins commandes : part de l'utilisateur si la souscription est partagée, sinon solde du contrat */
   @Field(() => Float)
   balance: number;
 }

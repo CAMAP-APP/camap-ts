@@ -22,7 +22,8 @@ const catalog = (id: number, name: string, balance: number) => ({
   subscriptions: [
     {
       __typename: 'UnsettledCatalogSubscription',
-      id: id * 10,
+      subscriptionId: id * 10,
+      userId: id,
       user: { __typename: 'MassPaymentsMember', firstName: 'Zoé', lastName: `Zola${id}` },
       user2: null,
       balance,

@@ -60,6 +60,7 @@ const buildData = (overrides: Partial<SubscriptionContractData> = {}): Subscript
     contractTotal: 8.8,
     paidTotal: 4.4,
     remaining: 4.4,
+    shares: [],
     payments: [{ date: '28/08/2026', type: PaymentTypeId.check, amount: 4.4 }],
     checkOrder: 'GAEC de la Chèvrerie',
   },
@@ -115,6 +116,15 @@ describe('SubscriptionContractPdfRenderer', () => {
     expect(texts).not.toContain('AMAPIEN(NE)');
     expect(texts).not.toContain('Lu et approuvé');
     expect(texts.some((text) => text.startsWith('Moyens de paiement'))).toBe(false);
+  });
+
+  it('gives the share of each member when they share the payments', () => {
+    const data = buildData();
+    data.settlement.shares = [{ name: 'ZOLA Zoé', total: 5, remaining: 0.6 }];
+
+    const texts = collectTexts(buildContractDocDefinition(data).content);
+
+    expect(texts).toEqual(expect.arrayContaining(['Part de ZOLA Zoé', `${formatPrice(5)} (reste ${formatPrice(0.6)})`]));
   });
 
   it('puts the coordinator between the subscriber and the vendor', () => {

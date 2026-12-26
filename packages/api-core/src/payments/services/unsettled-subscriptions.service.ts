@@ -10,7 +10,7 @@ import {
   UnsettledCatalogSubscription,
 } from '../types/unsettled-subscriptions.type';
 import { toDay } from '../utils/to-day';
-import { SubscriptionBalancesService } from './subscription-balances.service';
+import { SubscriptionSharesService } from './subscription-shares.service';
 
 /** Même limite que le solde global des membres (cf. PaymentsService) */
 const FIRST_START_DATE = '2023-01-01';
@@ -22,6 +22,8 @@ interface EndedCatalogRow {
   vendorName: string;
   startDate: Date;
   endDate: Date;
+  holderId: number;
+  userId2: number | null;
   firstName: string;
   lastName: string;
   firstName2: string | null;
@@ -39,7 +41,7 @@ export class UnsettledSubscriptionsService {
   constructor(
     @InjectRepository(CsaSubscriptionEntity)
     private readonly subscriptionsRepo: Repository<CsaSubscriptionEntity>,
-    private readonly subscriptionBalancesService: SubscriptionBalancesService,
+    private readonly subscriptionSharesService: SubscriptionSharesService,
   ) {}
 
   /** Catalogues terminés du groupe, du plus récent au plus ancien, limités à ceux que l'utilisateur gère */
@@ -49,6 +51,8 @@ export class UnsettledSubscriptionsService {
     const query = this.createQuery(groupId)
       .addSelect('catalog.startDate', 'startDate')
       .addSelect('catalog.endDate', 'endDate')
+      .addSelect('subscription.userId', 'holderId')
+      .addSelect('subscription.userId2', 'userId2')
       .addSelect('user.firstName', 'firstName')
       .addSelect('user.lastName', 'lastName')
       .addSelect('user2.firstName', 'firstName2')
@@ -59,7 +63,7 @@ export class UnsettledSubscriptionsService {
       .orderBy('catalog.endDate', 'DESC')
       .addOrderBy('catalog.id', 'DESC');
     if (managedCatalogs !== 'all') query.andWhere('catalog.id IN (:...managedCatalogs)', { managedCatalogs });
-    const rows = await this.keepUnsettled(await query.getRawMany<EndedCatalogRow>());
+    const rows = await this.getUnsettledShares(await query.getRawMany<EndedCatalogRow>());
 
     const catalogs = new Map<number, UnsettledCatalog>();
     rows.forEach((row) => {
@@ -82,7 +86,7 @@ export class UnsettledSubscriptionsService {
 
   /**
    * Souscriptions d'un membre dans un groupe, terminées ou non, de la plus récente à la plus ancienne.
-   * Une souscription alternée est comptée pour son titulaire seulement, comme dans le solde global.
+   * Une souscription alternée compte pour son titulaire seulement, sauf si les paiements sont partagés.
    */
   async findByMember(
     groupId: number,
@@ -93,12 +97,16 @@ export class UnsettledSubscriptionsService {
     const rows = await this.createQuery(groupId)
       .addSelect('subscription.startDate', 'startDate')
       .addSelect('subscription.endDate', 'endDate')
-      .andWhere('subscription.userId = :userId', { userId })
+      .andWhere(
+        '(subscription.userId = :userId OR (subscription.userId2 = :userId AND subscription.splitPayments = 1))',
+        { userId },
+      )
       .orderBy('subscription.endDate', 'DESC')
       .addOrderBy('subscription.id', 'DESC')
       .getRawMany<MemberRow>();
 
-    return (await this.keepUnsettled(rows)).map((row) => ({
+    const unsettledRows = (await this.getUnsettledShares(rows)).filter((row) => row.payerId === userId);
+    return unsettledRows.map((row) => ({
       id: row.id,
       catalogName: row.catalogName,
       vendorName: row.vendorName,
@@ -125,18 +133,30 @@ export class UnsettledSubscriptionsService {
       });
   }
 
-  private async keepUnsettled<T extends { id: number }>(rows: T[]): Promise<(T & { balance: number })[]> {
-    const balances = await this.subscriptionBalancesService.getBalances(rows.map(({ id }) => id));
-    return rows.map((row) => ({ ...row, balance: balances.get(row.id) ?? 0 })).filter(({ balance }) => balance < 0);
+  /** Une ligne par membre dont la part a un solde négatif */
+  private async getUnsettledShares<T extends { id: number }>(
+    rows: T[],
+  ): Promise<(T & { payerId: number; balance: number })[]> {
+    const shares = await this.subscriptionSharesService.getShares(rows.map(({ id }) => id));
+    return rows.flatMap((row) =>
+      (shares.get(row.id) ?? [])
+        .filter(({ balance }) => balance < 0)
+        .map(({ userId, balance }) => ({ ...row, payerId: userId, balance })),
+    );
   }
 
-  private toCatalogSubscription(row: EndedCatalogRow & { balance: number }): UnsettledCatalogSubscription {
-    const { id, firstName, lastName, firstName2, lastName2, balance } = row;
+  private toCatalogSubscription(
+    row: EndedCatalogRow & { payerId: number; balance: number },
+  ): UnsettledCatalogSubscription {
+    const holder = { firstName: row.firstName, lastName: row.lastName };
+    const secondMember = row.userId2 === null ? null : { firstName: row.firstName2, lastName: row.lastName2 };
+    const isSecondMember = row.payerId === row.userId2;
     return {
-      id,
-      user: { firstName, lastName },
-      user2: lastName2 === null ? null : { firstName: firstName2 ?? '', lastName: lastName2 },
-      balance,
+      subscriptionId: row.id,
+      userId: row.payerId,
+      user: isSecondMember ? secondMember : holder,
+      user2: isSecondMember ? holder : secondMember,
+      balance: row.balance,
     };
   }
 }

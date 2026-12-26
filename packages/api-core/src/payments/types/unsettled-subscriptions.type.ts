@@ -1,10 +1,14 @@
 import { Field, Float, Int, ObjectType } from '@nestjs/graphql';
 import { MassPaymentsMember } from './mass-payments-form.type';
 
+/** Une ligne par membre débiteur : jusqu'à deux pour une souscription partagée (pas de champ `id`, non unique) */
 @ObjectType()
 export class UnsettledCatalogSubscription {
   @Field(() => Int)
-  id: number;
+  subscriptionId: number;
+
+  @Field(() => Int)
+  userId: number;
 
   @Field(() => MassPaymentsMember)
   user: MassPaymentsMember;

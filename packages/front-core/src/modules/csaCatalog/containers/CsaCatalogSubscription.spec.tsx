@@ -1,0 +1,67 @@
+import { cleanup, render } from '@testing-library/react';
+import React from 'react';
+import { CsaCatalogContext } from '../CsaCatalog.context';
+import { RestCsaSubscription } from '../interfaces';
+import CsaCatalogSubscription from './CsaCatalogSubscription';
+
+jest.mock('@utils/hooks/use-camap-translation', () => {
+  const t = (key: string) => key;
+  return { useCamapTranslation: () => ({ t, tCommon: t }) };
+});
+
+jest.mock('../requests', () => ({
+  useRestUpdateSubscriptionAbsencesPost: () => [jest.fn(), {}],
+  useRestCatalogAbsencesLazyGet: () => [jest.fn(), {}],
+}));
+
+const subscription: RestCsaSubscription = {
+  id: 5,
+  catalogId: 7,
+  startDate: '2026-01-01',
+  endDate: '2026-12-31',
+  distributions: [],
+  absentDistribIds: [3],
+  constraints: '',
+  totalOrdered: 30,
+  balance: -30,
+  shareOwner: { firstName: 'Zoé', lastName: 'Zola' },
+  defaultOrder: [],
+  minSubscriptionOrder: 0,
+  canEdit: true,
+  canMemberEditConstOrders: false,
+};
+
+const ContextDefaults = ({ canEdit }: { canEdit: boolean }) => {
+  const context = React.useContext(CsaCatalogContext);
+  const subscriptionAbsences = {
+    startDate: '2026-01-01',
+    endDate: '2026-12-31',
+    absentDistribsNb: 1,
+    absentDistribIds: [3],
+    closedDistribIds: [],
+    possibleAbsentDistribs: [],
+  } as unknown as typeof context.subscriptionAbsences;
+  return (
+    <CsaCatalogContext.Provider value={{ ...context, subscription: { ...subscription, canEdit }, subscriptionAbsences }}>
+      <CsaCatalogSubscription />
+    </CsaCatalogContext.Provider>
+  );
+};
+
+describe('CsaCatalogSubscription', () => {
+  afterEach(cleanup);
+
+  it('lets the holder change the absences and cancel the subscription', () => {
+    const view = render(<ContextDefaults canEdit />);
+    expect(view.getByText('change')).toBeTruthy();
+    expect(view.getByText('cancelSubscription')).toBeTruthy();
+  });
+
+  it('is read-only for the second member', () => {
+    const view = render(<ContextDefaults canEdit={false} />);
+    expect(view.getByText('shareOf')).toBeTruthy();
+    expect(view.getByText('payments')).toBeTruthy();
+    expect(view.queryByText('change')).toBeNull();
+    expect(view.queryByText('cancelSubscription')).toBeNull();
+  });
+});
