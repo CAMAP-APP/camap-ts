@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { subDays } from 'date-fns';
-import { Repository } from 'typeorm';
+import { Repository, SelectQueryBuilder } from 'typeorm';
 import { hasFlag } from '../../common/haxeCompat';
 import { CsaSubscriptionEntity } from '../../groups/entities/csa-subscription.entity';
 import { GroupEntity } from '../../groups/entities/group.entity';
@@ -9,13 +8,13 @@ import { FilesService } from '../../files/file.service';
 import { MembershipsService } from '../../groups/services/memberships.service';
 import { CatalogType } from '../../vendors/catalog.interface';
 import { CatalogFlags } from '../../vendors/entities/catalog.entity';
-import { MyContract, MyContracts, MyContractsMembership } from '../types/my-contracts.type';
+import { EndedContracts, MyContract, MyContracts, MyContractsMembership } from '../types/my-contracts.type';
 import { toDay } from '../utils/to-day';
 import { PaymentsService } from './payments.service';
 import { SubscriptionSharesService } from './subscription-shares.service';
+import { FIRST_START_DATE } from './unsettled-subscriptions.service';
 
-/** Les contrats restent sur la page 30 jours après la fin de leur catalogue, comme dans camap-hx */
-const ENDED_CATALOGS_DAYS = 30;
+const ENDED_CONTRACTS_PAGE_SIZE = 10;
 
 interface ContractRow {
   id: number;
@@ -67,9 +66,34 @@ export class MyContractsService {
     };
   }
 
-  /** Contrats d'un membre : variables, puis classiques, par nom de catalogue */
+  /** Contrats en cours ou à venir d'un membre : variables, puis classiques, par nom de catalogue */
   async getContracts(userId: number, groupId: number, now: Date): Promise<MyContract[]> {
-    const rows = await this.subscriptionsRepo
+    const rows = await this.createQuery(userId, groupId)
+      .andWhere('subscription.endDate >= :now', { now })
+      .orderBy('catalog.type', 'DESC')
+      .addOrderBy('catalog.name', 'ASC')
+      .addOrderBy('subscription.startDate', 'ASC')
+      .getRawMany<ContractRow>();
+    return this.toContracts(rows, userId);
+  }
+
+  /** Contrats terminés d'un membre, commencés à partir de 2023, du plus récent au plus ancien ; la première page est 0 */
+  async getEndedContracts(userId: number, groupId: number, page: number, now: Date): Promise<EndedContracts> {
+    const query = this.createQuery(userId, groupId)
+      .andWhere('subscription.endDate < :now', { now })
+      .andWhere('subscription.startDate >= :firstStartDate', { firstStartDate: FIRST_START_DATE });
+    const total = await query.getCount();
+    const rows = await query
+      .orderBy('subscription.endDate', 'DESC')
+      .addOrderBy('subscription.id', 'DESC')
+      .offset(Math.max(page, 0) * ENDED_CONTRACTS_PAGE_SIZE)
+      .limit(ENDED_CONTRACTS_PAGE_SIZE)
+      .getRawMany<ContractRow>();
+    return { total, pageSize: ENDED_CONTRACTS_PAGE_SIZE, contracts: await this.toContracts(rows, userId) };
+  }
+
+  private createQuery(userId: number, groupId: number): SelectQueryBuilder<CsaSubscriptionEntity> {
+    return this.subscriptionsRepo
       .createQueryBuilder('subscription')
       .select('subscription.id', 'id')
       .addSelect('subscription.userId', 'userId')
@@ -90,15 +114,11 @@ export class MyContractsService {
       .innerJoin('catalog.vendor', 'vendor')
       .innerJoin('subscription.user', 'user')
       .leftJoin('subscription.user2', 'user2')
-      .where('catalog.groupId = :groupId AND catalog.endDate > :minEndDate', {
-        groupId,
-        minEndDate: subDays(now, ENDED_CATALOGS_DAYS),
-      })
-      .andWhere('(subscription.userId = :userId OR subscription.userId2 = :userId)', { userId })
-      .orderBy('catalog.type', 'DESC')
-      .addOrderBy('catalog.name', 'ASC')
-      .addOrderBy('subscription.startDate', 'ASC')
-      .getRawMany<ContractRow>();
+      .where('catalog.groupId = :groupId', { groupId })
+      .andWhere('(subscription.userId = :userId OR subscription.userId2 = :userId)', { userId });
+  }
+
+  private async toContracts(rows: ContractRow[], userId: number): Promise<MyContract[]> {
     const shares = await this.subscriptionSharesService.getShares(rows.map(({ id }) => id));
     const getBalance = (row: ContractRow): number => {
       const payerId = row.splitPayments ? userId : row.userId;
@@ -115,7 +135,6 @@ export class MyContractsService {
       contractPdfEnabled: hasFlag(CatalogFlags.ContractPdfEnabled, row.catalogFlags),
       startDate: toDay(row.startDate),
       endDate: toDay(row.endDate),
-      isEnded: row.endDate < now,
       isHolder: row.userId === userId,
       user: { firstName: row.firstName, lastName: row.lastName },
       user2: row.lastName2 === null ? null : { firstName: row.firstName2 ?? '', lastName: row.lastName2 },

@@ -31,6 +31,12 @@ const MY_CONTRACTS = gql`
   }
 `;
 
+const ENDED_CONTRACTS = gql`
+  query endedContracts($groupId: Int!, $userId: Int!) {
+    endedContracts(groupId: $groupId, userId: $userId, page: 0) { contracts { id isSplit balance } }
+  }
+`;
+
 const UNSETTLED = gql`
   query unsettled($groupId: Int!, $userId: Int!) {
     memberUnsettledSubscriptions(groupId: $groupId, userId: $userId) { id balance }
@@ -252,8 +258,8 @@ describe('Subscription shares (e2e)', () => {
     const { group, zoe, adam, coordinator, subscription } = await genData({ endDate: subDays(now, 5) });
 
     for (const [user, balance] of [[zoe, -26], [adam, -30]] as [UserEntity, number][]) {
-      const { data } = await query(user, MY_CONTRACTS, { groupId: group.id });
-      expect(data.myContracts.contracts).toEqual([{ id: subscription.id, isSplit: true, balance }]);
+      const { data } = await query(user, ENDED_CONTRACTS, { groupId: group.id, userId: user.id });
+      expect(data.endedContracts.contracts).toEqual([{ id: subscription.id, isSplit: true, balance }]);
       expect((await query(user, UNSETTLED, { groupId: group.id, userId: user.id })).data).toEqual({
         memberUnsettledSubscriptions: [{ id: subscription.id, balance }],
       });

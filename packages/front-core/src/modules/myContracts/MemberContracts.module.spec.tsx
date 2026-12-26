@@ -14,7 +14,7 @@ jest.mock('../csaCatalog/CsaCatalogSubscription.module', () => ({
   default: ({ subscriptionId }: { subscriptionId: number }) => <p>subscription {subscriptionId}</p>,
 }));
 
-const contract = (id: number, catalogName: string, isEnded: boolean, isSplit = false) => ({
+const contract = (id: number, catalogName: string, isSplit = false) => ({
   __typename: 'MyContract',
   id,
   catalogId: id * 10,
@@ -25,7 +25,6 @@ const contract = (id: number, catalogName: string, isEnded: boolean, isSplit = f
   contractPdfEnabled: false,
   startDate: '2026-01-01',
   endDate: '2026-12-31',
-  isEnded,
   isHolder: true,
   isSplit,
   user: { __typename: 'MassPaymentsMember', firstName: 'Zoé', lastName: 'Zola' },
@@ -49,22 +48,20 @@ describe('MemberContracts', () => {
   afterEach(cleanup);
 
   it('opens the details of the clicked contract in a dialog', async () => {
-    const view = renderContracts([contract(1, 'Pain', false), contract(2, 'Miel', true)]);
+    const view = renderContracts([contract(1, 'Pain'), contract(2, 'Miel')]);
 
     fireEvent.click(await view.findByText('Miel'));
     await view.findByText('subscription 2');
-    expect(view.getByText('recentlyEnded')).toBeTruthy();
     expect(view.queryByText('subscription 1')).toBeNull();
   });
 
   it('gives the share of the member when the payments are shared', async () => {
-    const view = renderContracts([contract(1, 'Pain', false, true)]);
+    const view = renderContracts([contract(1, 'Pain', true)]);
     await view.findByText('memberShareBalance');
   });
 
   it('says when there is no contract', async () => {
     const view = renderContracts([]);
     await view.findByText('noContract');
-    expect(view.queryByText('recentlyEnded')).toBeNull();
   });
 });

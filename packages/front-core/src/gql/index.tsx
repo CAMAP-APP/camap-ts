@@ -309,6 +309,13 @@ export type EmbeddedImageAttachment = {
   filename?: Maybe<Scalars['String']>;
 };
 
+export type EndedContracts = {
+  __typename?: 'EndedContracts';
+  contracts: Array<MyContract>;
+  pageSize: Scalars['Int'];
+  total: Scalars['Int'];
+};
+
 export type EntityFile = {
   __typename?: 'EntityFile';
   documentType: Scalars['String'];
@@ -895,7 +902,6 @@ export type MyContract = {
   endDate: Scalars['String'];
   id: Scalars['Int'];
   isConstantOrders: Scalars['Boolean'];
-  isEnded: Scalars['Boolean'];
   isHolder: Scalars['Boolean'];
   isSplit: Scalars['Boolean'];
   startDate: Scalars['String'];
@@ -1054,6 +1060,7 @@ export type Query = {
   distributedMultiDistribs: Array<MultiDistrib>;
   distribution: Distribution;
   distributionCycles: Array<DistributionCycle>;
+  endedContracts: EndedContracts;
   getActiveCatalogs: Array<Catalog>;
   getActiveVendorsFromGroup: Array<Vendor>;
   getClaimableVendors: Array<Vendor>;
@@ -1158,6 +1165,13 @@ export type QueryDistributionArgs = {
 
 export type QueryDistributionCyclesArgs = {
   groupId: Scalars['Int'];
+};
+
+
+export type QueryEndedContractsArgs = {
+  groupId: Scalars['Int'];
+  page: Scalars['Int'];
+  userId: Scalars['Int'];
 };
 
 
@@ -2298,14 +2312,14 @@ export type GetActiveVendorsFromGroupQueryVariables = Exact<{
 
 export type GetActiveVendorsFromGroupQuery = { __typename?: 'Query', getActiveVendorsFromGroup: Array<{ __typename?: 'Vendor', id: number, name: string, email?: string | null }> };
 
-export type MyContractFieldsFragment = { __typename?: 'MyContract', id: number, catalogId: number, catalogName: string, vendorName: string, vendorImage?: string | null, isConstantOrders: boolean, contractPdfEnabled: boolean, startDate: string, endDate: string, isEnded: boolean, isHolder: boolean, isSplit: boolean, balance: number, user: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string }, user2?: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string } | null };
+export type MyContractFieldsFragment = { __typename?: 'MyContract', id: number, catalogId: number, catalogName: string, vendorName: string, vendorImage?: string | null, isConstantOrders: boolean, contractPdfEnabled: boolean, startDate: string, endDate: string, isHolder: boolean, isSplit: boolean, balance: number, user: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string }, user2?: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string } | null };
 
 export type MyContractsQueryVariables = Exact<{
   groupId: Scalars['Int'];
 }>;
 
 
-export type MyContractsQuery = { __typename?: 'Query', myContracts: { __typename?: 'MyContracts', userId: number, balance: number, membership?: { __typename?: 'MyContractsMembership', isValid: boolean, periodName: string } | null, contracts: Array<{ __typename?: 'MyContract', id: number, catalogId: number, catalogName: string, vendorName: string, vendorImage?: string | null, isConstantOrders: boolean, contractPdfEnabled: boolean, startDate: string, endDate: string, isEnded: boolean, isHolder: boolean, isSplit: boolean, balance: number, user: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string }, user2?: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string } | null }> } };
+export type MyContractsQuery = { __typename?: 'Query', myContracts: { __typename?: 'MyContracts', userId: number, balance: number, membership?: { __typename?: 'MyContractsMembership', isValid: boolean, periodName: string } | null, contracts: Array<{ __typename?: 'MyContract', id: number, catalogId: number, catalogName: string, vendorName: string, vendorImage?: string | null, isConstantOrders: boolean, contractPdfEnabled: boolean, startDate: string, endDate: string, isHolder: boolean, isSplit: boolean, balance: number, user: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string }, user2?: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string } | null }> } };
 
 export type MemberContractsQueryVariables = Exact<{
   groupId: Scalars['Int'];
@@ -2313,7 +2327,16 @@ export type MemberContractsQueryVariables = Exact<{
 }>;
 
 
-export type MemberContractsQuery = { __typename?: 'Query', memberContracts: Array<{ __typename?: 'MyContract', id: number, catalogId: number, catalogName: string, vendorName: string, vendorImage?: string | null, isConstantOrders: boolean, contractPdfEnabled: boolean, startDate: string, endDate: string, isEnded: boolean, isHolder: boolean, isSplit: boolean, balance: number, user: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string }, user2?: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string } | null }> };
+export type MemberContractsQuery = { __typename?: 'Query', memberContracts: Array<{ __typename?: 'MyContract', id: number, catalogId: number, catalogName: string, vendorName: string, vendorImage?: string | null, isConstantOrders: boolean, contractPdfEnabled: boolean, startDate: string, endDate: string, isHolder: boolean, isSplit: boolean, balance: number, user: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string }, user2?: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string } | null }> };
+
+export type EndedContractsQueryVariables = Exact<{
+  groupId: Scalars['Int'];
+  userId: Scalars['Int'];
+  page: Scalars['Int'];
+}>;
+
+
+export type EndedContractsQuery = { __typename?: 'Query', endedContracts: { __typename?: 'EndedContracts', total: number, pageSize: number, contracts: Array<{ __typename?: 'MyContract', id: number, catalogId: number, catalogName: string, vendorName: string, vendorImage?: string | null, isConstantOrders: boolean, contractPdfEnabled: boolean, startDate: string, endDate: string, isHolder: boolean, isSplit: boolean, balance: number, user: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string }, user2?: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string } | null }> } };
 
 export type SubscriptionContractQueryVariables = Exact<{
   subscriptionId: Scalars['Int'];
@@ -2613,7 +2636,6 @@ export const MyContractFieldsFragmentDoc = gql`
   contractPdfEnabled
   startDate
   endDate
-  isEnded
   isHolder
   isSplit
   user {
@@ -5644,6 +5666,47 @@ export function useMemberContractsLazyQuery(baseOptions?: ApolloReactHooks.LazyQ
 export type MemberContractsQueryHookResult = ReturnType<typeof useMemberContractsQuery>;
 export type MemberContractsLazyQueryHookResult = ReturnType<typeof useMemberContractsLazyQuery>;
 export type MemberContractsQueryResult = Apollo.QueryResult<MemberContractsQuery, MemberContractsQueryVariables>;
+export const EndedContractsDocument = gql`
+    query EndedContracts($groupId: Int!, $userId: Int!, $page: Int!) {
+  endedContracts(groupId: $groupId, userId: $userId, page: $page) {
+    total
+    pageSize
+    contracts {
+      ...MyContractFields
+    }
+  }
+}
+    ${MyContractFieldsFragmentDoc}`;
+
+/**
+ * __useEndedContractsQuery__
+ *
+ * To run a query within a React component, call `useEndedContractsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useEndedContractsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useEndedContractsQuery({
+ *   variables: {
+ *      groupId: // value for 'groupId'
+ *      userId: // value for 'userId'
+ *      page: // value for 'page'
+ *   },
+ * });
+ */
+export function useEndedContractsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<EndedContractsQuery, EndedContractsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<EndedContractsQuery, EndedContractsQueryVariables>(EndedContractsDocument, options);
+      }
+export function useEndedContractsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<EndedContractsQuery, EndedContractsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<EndedContractsQuery, EndedContractsQueryVariables>(EndedContractsDocument, options);
+        }
+export type EndedContractsQueryHookResult = ReturnType<typeof useEndedContractsQuery>;
+export type EndedContractsLazyQueryHookResult = ReturnType<typeof useEndedContractsLazyQuery>;
+export type EndedContractsQueryResult = Apollo.QueryResult<EndedContractsQuery, EndedContractsQueryVariables>;
 export const SubscriptionContractDocument = gql`
     query SubscriptionContract($subscriptionId: Int!) {
   subscriptionContract(subscriptionId: $subscriptionId) {

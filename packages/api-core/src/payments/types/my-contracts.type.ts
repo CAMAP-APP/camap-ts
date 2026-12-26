@@ -46,9 +46,6 @@ export class MyContract {
   @Field()
   endDate: string;
 
-  @Field()
-  isEnded: boolean;
-
   /** L'utilisateur est le titulaire de la souscription, et non le second membre d'une souscription alternée */
   @Field()
   isHolder: boolean;
@@ -69,6 +66,20 @@ export class MyContract {
   balance: number;
 }
 
+/** Une page des contrats terminés d'un membre */
+@ObjectType()
+export class EndedContracts {
+  /** Nombre de contrats terminés, toutes pages confondues */
+  @Field(() => Int)
+  total: number;
+
+  @Field(() => Int)
+  pageSize: number;
+
+  @Field(() => [MyContract])
+  contracts: MyContract[];
+}
+
 /** Données de la page « Mes contrats » de l'utilisateur connecté */
 @ObjectType()
 export class MyContracts {
@@ -83,7 +94,7 @@ export class MyContracts {
   @Field(() => MyContractsMembership, { nullable: true })
   membership: MyContractsMembership | null;
 
-  /** Contrats des catalogues en cours ou terminés depuis moins de 30 jours */
+  /** Contrats en cours ou à venir */
   @Field(() => [MyContract])
   contracts: MyContract[];
 }

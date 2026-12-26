@@ -1,12 +1,13 @@
 import CircularProgressBox from '@components/utils/CircularProgressBox';
 import ApolloErrorAlert from '@components/utils/errors/ApolloErrorAlert';
 import { useMemberContractsQuery } from '@gql';
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from '@mui/material';
+import { Box, Typography } from '@mui/material';
 import { useCamapTranslation } from '@utils/hooks/use-camap-translation';
 import React from 'react';
-import CsaCatalogSubscription from '../csaCatalog/CsaCatalogSubscription.module';
 import { MyContract } from './ContractCard';
 import ContractCards from './ContractCards';
+import ContractDetailsDialog from './ContractDetailsDialog';
+import EndedContracts from './EndedContracts';
 
 export interface MemberContractsProps {
   groupId: number;
@@ -25,9 +26,6 @@ const MemberContracts = ({ groupId, userId }: MemberContractsProps) => {
   if (error) return <ApolloErrorAlert error={error} />;
   if (!data) return <CircularProgressBox />;
 
-  const currentContracts = data.memberContracts.filter(({ isEnded }) => !isEnded);
-  const endedContracts = data.memberContracts.filter(({ isEnded }) => isEnded);
-
   const onClose = () => {
     setOpenedContract(null);
     // les absences modifiées dans la fenêtre peuvent changer le solde
@@ -36,33 +34,12 @@ const MemberContracts = ({ groupId, userId }: MemberContractsProps) => {
 
   return (
     <>
-      {currentContracts.length === 0 && <Typography>{t('noContract')}</Typography>}
-      <ContractCards contracts={currentContracts} onOpen={setOpenedContract} />
-      {endedContracts.length > 0 && (
-        <>
-          <Typography variant="h4" mt={3} mb={1.5}>
-            {t('recentlyEnded')}
-          </Typography>
-          <ContractCards contracts={endedContracts} onOpen={setOpenedContract} />
-        </>
-      )}
-      {openedContract && (
-        <Dialog open onClose={onClose} fullWidth maxWidth="md">
-          <DialogTitle>
-            {openedContract.catalogName} - {openedContract.vendorName}
-          </DialogTitle>
-          <DialogContent dividers>
-            <CsaCatalogSubscription
-              catalogId={openedContract.catalogId}
-              userId={userId}
-              subscriptionId={openedContract.id}
-            />
-          </DialogContent>
-          <DialogActions>
-            <Button onClick={onClose}>{t('close')}</Button>
-          </DialogActions>
-        </Dialog>
-      )}
+      {data.memberContracts.length === 0 && <Typography>{t('noContract')}</Typography>}
+      <ContractCards contracts={data.memberContracts} onOpen={setOpenedContract} />
+      <Box mt={3}>
+        <EndedContracts groupId={groupId} userId={userId} />
+      </Box>
+      {openedContract && <ContractDetailsDialog contract={openedContract} userId={userId} onClose={onClose} />}
     </>
   );
 };

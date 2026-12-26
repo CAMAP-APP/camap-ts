@@ -8,7 +8,6 @@ fragment MyContractFields on MyContract {
   contractPdfEnabled
   startDate
   endDate
-  isEnded
   isHolder
   isSplit
   user {
@@ -39,5 +38,15 @@ query MyContracts($groupId: Int!) {
 query MemberContracts($groupId: Int!, $userId: Int!) {
   memberContracts(groupId: $groupId, userId: $userId) {
     ...MyContractFields
+  }
+}
+
+query EndedContracts($groupId: Int!, $userId: Int!, $page: Int!) {
+  endedContracts(groupId: $groupId, userId: $userId, page: $page) {
+    total
+    pageSize
+    contracts {
+      ...MyContractFields
+    }
   }
 }

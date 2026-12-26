@@ -22,7 +22,6 @@ const contract = (id: number, catalogName: string, changes = {}) => ({
   contractPdfEnabled: false,
   startDate: '2026-01-01',
   endDate: '2026-12-31',
-  isEnded: false,
   isHolder: true,
   isSplit: false,
   user: member('Zola'),
@@ -65,14 +64,13 @@ const renderPage = (
 describe('MyContracts', () => {
   afterEach(cleanup);
 
-  it('shows the balance and a link to the details of each contract, and the archived ones apart', async () => {
-    const view = renderPage([contract(1, 'Pain', { balance: -12.5 }), contract(2, 'Miel', { isEnded: true })]);
+  it('shows the balance and a link to the details of each contract', async () => {
+    const view = renderPage([contract(1, 'Pain', { balance: -12.5 })]);
 
     await view.findByText('Pain');
     expect(view.getByText(/-12,50/)).toBeTruthy();
     expect(view.getByText(/-42,50/)).toBeTruthy();
     expect(view.getAllByText('details').map((text) => text.closest('a')?.getAttribute('href'))).toEqual(['/subscriptions/contract/10']);
-    expect(view.getByText('payments').getAttribute('href')).toBe('/history/subscriptionPayments/2');
     expect(view.queryByText('membership')).toBeNull();
   });
 
@@ -95,6 +93,5 @@ describe('MyContracts', () => {
 
     await view.findByText('noContract');
     expect(view.getByText('membershipToRenew')).toBeTruthy();
-    expect(view.queryByText('archivedTitle')).toBeNull();
   });
 });

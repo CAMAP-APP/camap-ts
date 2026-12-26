@@ -13,7 +13,7 @@ import { toDay } from '../utils/to-day';
 import { SubscriptionSharesService } from './subscription-shares.service';
 
 /** Même limite que le solde global des membres (cf. PaymentsService) */
-const FIRST_START_DATE = '2023-01-01';
+export const FIRST_START_DATE = '2023-01-01';
 
 interface EndedCatalogRow {
   id: number;

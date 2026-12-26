@@ -6,9 +6,9 @@ import { Alert, Box, Grid, Stack, Typography } from '@mui/material';
 import { useCamapTranslation } from '@utils/hooks/use-camap-translation';
 import React from 'react';
 import MemberUnsettledSubscriptions from '../unsettledSubscriptions/MemberUnsettledSubscriptions.module';
-import ArchivedContracts from './ArchivedContracts';
 import Balance from './Balance';
 import ContractCards from './ContractCards';
+import EndedContracts from './EndedContracts';
 
 export interface MyContractsProps {
   groupId: number;
@@ -23,8 +23,6 @@ const MyContracts = ({ groupId }: MyContractsProps) => {
   if (!data) return <CircularProgressBox />;
 
   const { userId, balance, membership, contracts } = data.myContracts;
-  const currentContracts = contracts.filter(({ isEnded }) => !isEnded);
-  const archivedContracts = contracts.filter(({ isEnded }) => isEnded);
 
   return (
     <Grid container spacing={3} mb={4}>
@@ -32,13 +30,11 @@ const MyContracts = ({ groupId }: MyContractsProps) => {
         <Typography variant="h2" component="h1" gutterBottom>
           {t('title')}
         </Typography>
-        {currentContracts.length === 0 && <Typography>{t('noContract')}</Typography>}
-        <ContractCards contracts={currentContracts} />
-        {archivedContracts.length > 0 && (
-          <Box mt={4}>
-            <ArchivedContracts contracts={archivedContracts} />
-          </Box>
-        )}
+        {contracts.length === 0 && <Typography>{t('noContract')}</Typography>}
+        <ContractCards contracts={contracts} />
+        <Box mt={4}>
+          <EndedContracts groupId={groupId} userId={userId} isOwnPage />
+        </Box>
       </Grid>
       <Grid item xs={12} md={4}>
         <Stack spacing={2}>

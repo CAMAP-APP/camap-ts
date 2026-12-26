@@ -18,7 +18,7 @@ const subscription: RestCsaSubscription = {
   id: 5,
   catalogId: 7,
   startDate: '2026-01-01',
-  endDate: '2026-12-31',
+  endDate: '2099-12-31',
   distributions: [],
   absentDistribIds: [3],
   constraints: '',
@@ -31,18 +31,18 @@ const subscription: RestCsaSubscription = {
   canMemberEditConstOrders: false,
 };
 
-const ContextDefaults = ({ canEdit }: { canEdit: boolean }) => {
+const ContextDefaults = ({ canEdit, endDate = '2099-12-31' }: { canEdit: boolean; endDate?: string }) => {
   const context = React.useContext(CsaCatalogContext);
   const subscriptionAbsences = {
     startDate: '2026-01-01',
-    endDate: '2026-12-31',
+    endDate: '2099-12-31',
     absentDistribsNb: 1,
     absentDistribIds: [3],
     closedDistribIds: [],
     possibleAbsentDistribs: [],
   } as unknown as typeof context.subscriptionAbsences;
   return (
-    <CsaCatalogContext.Provider value={{ ...context, subscription: { ...subscription, canEdit }, subscriptionAbsences }}>
+    <CsaCatalogContext.Provider value={{ ...context, subscription: { ...subscription, canEdit, endDate }, subscriptionAbsences }}>
       <CsaCatalogSubscription />
     </CsaCatalogContext.Provider>
   );
@@ -61,6 +61,12 @@ describe('CsaCatalogSubscription', () => {
     const view = render(<ContextDefaults canEdit={false} />);
     expect(view.getByText('shareOf')).toBeTruthy();
     expect(view.getByText('payments')).toBeTruthy();
+    expect(view.queryByText('change')).toBeNull();
+    expect(view.queryByText('cancelSubscription')).toBeNull();
+  });
+
+  it('is read-only once the contract is ended', () => {
+    const view = render(<ContextDefaults canEdit endDate="2024-12-31" />);
     expect(view.queryByText('change')).toBeNull();
     expect(view.queryByText('cancelSubscription')).toBeNull();
   });

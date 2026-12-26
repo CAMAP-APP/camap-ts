@@ -404,12 +404,17 @@ type MyContract {
   contractPdfEnabled: Boolean!
   startDate: String!
   endDate: String!
-  isEnded: Boolean!
   isHolder: Boolean!
   user: MassPaymentsMember!
   user2: MassPaymentsMember
   isSplit: Boolean!
   balance: Float!
+}
+
+type EndedContracts {
+  total: Int!
+  pageSize: Int!
+  contracts: [MyContract!]!
 }
 
 type MyContracts {
@@ -855,6 +860,13 @@ type Query {
   memberUnsettledSubscriptions(groupId: Int!, userId: Int!): [MemberUnsettledSubscription!]!
   myContracts(groupId: Int!): MyContracts!
   memberContracts(groupId: Int!, userId: Int!): [MyContract!]!
+  endedContracts(
+    groupId: Int!
+    userId: Int!
+
+    """La première page est 0"""
+    page: Int!
+  ): EndedContracts!
   isEmailRegistered(email: String!): Boolean!
   getMessagesForGroup(groupId: Int!): [Message!]!
   getUserMessagesForGroup(groupId: Int!): [Message!]!

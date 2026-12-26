@@ -21,7 +21,7 @@ const MY_CONTRACTS = gql`
       balance
       membership { isValid periodName }
       contracts {
-        id catalogId catalogName vendorImage isConstantOrders contractPdfEnabled isEnded isHolder balance
+        id catalogId catalogName vendorImage isConstantOrders contractPdfEnabled isHolder balance
         user { lastName }
         user2 { lastName }
       }
@@ -32,6 +32,12 @@ const MY_CONTRACTS = gql`
 const MEMBER_CONTRACTS = gql`
   query memberContracts($groupId: Int!, $userId: Int!) {
     memberContracts(groupId: $groupId, userId: $userId) { id balance }
+  }
+`;
+
+const ENDED_CONTRACTS = gql`
+  query endedContracts($groupId: Int!, $userId: Int!, $page: Int!) {
+    endedContracts(groupId: $groupId, userId: $userId, page: $page) { total pageSize contracts { id balance } }
   }
 `;
 
@@ -57,6 +63,16 @@ describe('My contracts (e2e)', () => {
     const user = await generators.genUser({ lastName });
     await generators.genUserGroup({ userIdOrEntity: user, groupIdOrEntity: group });
     return user;
+  };
+
+  const genManager = async (groupIdOrEntity: GroupEntity) => {
+    const manager = await generators.genUser({ lastName: 'Manager' });
+    await generators.genUserGroup({
+      userIdOrEntity: manager,
+      groupIdOrEntity,
+      rights: [{ right: UserRight.members, params: null }],
+    });
+    return manager;
   };
 
   const subscribe = async (catalog: CatalogEntity, user: UserEntity, user2?: UserEntity) => {
@@ -108,8 +124,8 @@ describe('My contracts (e2e)', () => {
     };
   };
 
-  it('lists the contracts of the member, including as a second member, until 30 days after the end', async () => {
-    const { group, zoe, classicSubscription, variableSubscription, recentSubscription } = await genData();
+  it('lists the current contracts of the member, including as a second member', async () => {
+    const { group, zoe, classicSubscription, variableSubscription } = await genData();
 
     const { data, errors } = await queryMyContracts(zoe, group.id);
 
@@ -118,18 +134,15 @@ describe('My contracts (e2e)', () => {
       {
         id: variableSubscription.id,
         isConstantOrders: false,
-        isEnded: false,
         isHolder: false,
         user: { lastName: 'Adam' },
         user2: { lastName: 'Zola' },
         balance: -30,
       },
-      { id: recentSubscription.id, isEnded: true, isHolder: true, user2: null, balance: -30 },
       {
         id: classicSubscription.id,
         isConstantOrders: true,
         contractPdfEnabled: true,
-        isEnded: false,
         isHolder: true,
         balance: -30,
       },
@@ -140,7 +153,7 @@ describe('My contracts (e2e)', () => {
   });
 
   it('gives the logo of the vendor, if there is one', async () => {
-    const { group, zoe, classicSubscription, recentSubscription } = await genData();
+    const { group, zoe, classicSubscription, variableSubscription } = await genData();
     const file = await testHelper.app
       .get<Repository<FileEntity>>(getRepositoryToken(FileEntity))
       .save({ name: 'logo.png', cdate: now, data: Buffer.from('') });
@@ -152,7 +165,7 @@ describe('My contracts (e2e)', () => {
     const { contracts } = (await queryMyContracts(zoe, group.id)).data.myContracts;
     const getImage = (id: number) => contracts.find((contract) => contract.id === id).vendorImage;
     expect(getImage(classicSubscription.id)).toContain(`${file.id}`);
-    expect(getImage(recentSubscription.id)).toBeNull();
+    expect(getImage(variableSubscription.id)).toBeNull();
   });
 
   it('gives the membership of the current period', async () => {
@@ -174,17 +187,8 @@ describe('My contracts (e2e)', () => {
   });
 
   it('gives the contracts of a member to the managers of the members only', async () => {
-    const { group, zoe, adam, classicSubscription, variableSubscription, recentSubscription } = await genData();
+    const { group, zoe, adam, classicSubscription, variableSubscription } = await genData();
     const other = await genData();
-    const genManager = async (groupIdOrEntity: GroupEntity) => {
-      const manager = await generators.genUser({ lastName: 'Manager' });
-      await generators.genUserGroup({
-        userIdOrEntity: manager,
-        groupIdOrEntity,
-        rights: [{ right: UserRight.members, params: null }],
-      });
-      return manager;
-    };
     const queryMember = (user: UserEntity | undefined, userId: number) =>
       createApolloClient(testHelper, user).query({ query: MEMBER_CONTRACTS, variables: { groupId: group.id, userId } });
     const manager = await genManager(group);
@@ -192,13 +196,50 @@ describe('My contracts (e2e)', () => {
     const { data, errors } = await queryMember(manager, zoe.id);
     expect(errors).toBeUndefined();
     expect(data.memberContracts).toMatchObject(
-      [variableSubscription, recentSubscription, classicSubscription].map(({ id }) => ({ id, balance: -30 })),
+      [variableSubscription, classicSubscription].map(({ id }) => ({ id, balance: -30 })),
     );
 
     for (const user of [adam, await genManager(other.group), undefined]) {
       expect((await queryMember(user, zoe.id)).errors).toHaveLength(1);
     }
     expect((await queryMember(manager, other.zoe.id)).errors).toHaveLength(1);
+  });
+
+  const queryEnded = (user: UserEntity | undefined, groupId: number, userId: number, page = 0) =>
+    createApolloClient(testHelper, user).query({ query: ENDED_CONTRACTS, variables: { groupId, userId, page } });
+
+  it('gives the ended contracts page by page, the most recent first', async () => {
+    const { group, zoe, recentSubscription, oldSubscription } = await genData();
+    const catalog = await recentSubscription.catalog;
+    for (let i = 0; i < 10; i++) await subscribe(catalog, zoe);
+    // commencé avant 2023 : jamais listé
+    const veryOld = await subscribe(catalog, zoe);
+    await testHelper.app
+      .get<Repository<CsaSubscriptionEntity>>(getRepositoryToken(CsaSubscriptionEntity))
+      .update(veryOld.id, { startDate: new Date('2022-01-01') });
+
+    const first = (await queryEnded(zoe, group.id, zoe.id)).data.endedContracts;
+    const second = (await queryEnded(zoe, group.id, zoe.id, 1)).data.endedContracts;
+
+    expect(first).toMatchObject({ total: 12, pageSize: 10 });
+    expect(first.contracts).toHaveLength(10);
+    expect(second.total).toBe(12);
+    expect(second.contracts).toMatchObject([
+      { id: recentSubscription.id, balance: -30 },
+      { id: oldSubscription.id, balance: -30 },
+    ]);
+  });
+
+  it('gives the ended contracts of a member to them and to the managers of the members only', async () => {
+    const { group, zoe, adam } = await genData();
+    const other = await genData();
+    const manager = await genManager(group);
+
+    expect((await queryEnded(manager, group.id, zoe.id)).data.endedContracts.total).toBe(2);
+    for (const user of [adam, await genManager(other.group), undefined]) {
+      expect((await queryEnded(user, group.id, zoe.id)).errors).toHaveLength(1);
+    }
+    expect((await queryEnded(manager, group.id, other.zoe.id)).errors).toHaveLength(1);
   });
 
   it('is reserved to the members of the group', async () => {

@@ -65,6 +65,8 @@ const CsaCatalogSubscription = () => {
   )
     return <CircularProgressBox />;
 
+  const canEdit = subscription.canEdit && new Date(subscription.endDate) >= new Date();
+
   return (
       <Box>
         <Grid container spacing={2}>
@@ -121,7 +123,7 @@ const CsaCatalogSubscription = () => {
                       </Typography>
                     );
                   })}
-                  {subscription.canEdit && (
+                  {canEdit && (
                     <Button
                       variant="outlined"
                       sx={{ mt: 1 }}
@@ -202,7 +204,7 @@ const CsaCatalogSubscription = () => {
               <SubscriptionContractButton subscriptionId={subscription.id} />
             </Box>
           )}
-          {subscription.canEdit && (
+          {canEdit && (
             <Button
               variant="outlined"
               startIcon={<CamapIcon id={CamapIconId.delete} />}
