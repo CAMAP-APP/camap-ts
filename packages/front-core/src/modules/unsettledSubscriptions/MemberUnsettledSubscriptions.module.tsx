@@ -1,5 +1,5 @@
 import ApolloErrorAlert from '@components/utils/errors/ApolloErrorAlert';
-import { useMemberUnsettledSubscriptionsQuery } from '@gql';
+import { MemberUnsettledSubscriptionsQuery, useMemberUnsettledSubscriptionsQuery } from '@gql';
 import { Box, Chip, Link, Table, TableBody, TableCell, TableRow, Typography } from '@mui/material';
 import { formatDateFr } from '@utils/fomat';
 import { useCamapTranslation } from '@utils/hooks/use-camap-translation';
@@ -10,10 +10,19 @@ import React from 'react';
 export interface MemberUnsettledSubscriptionsProps {
   groupId: number;
   userId: number;
+  /** Page personnelle du membre : les liens mènent à ses paiements, et non aux pages d'administration */
+  isOwnPage?: boolean;
 }
 
+type MemberUnsettledSubscription = MemberUnsettledSubscriptionsQuery['memberUnsettledSubscriptions'][number];
+
+const getPaymentsUrl = ({ id, canManagePayments }: MemberUnsettledSubscription, isOwnPage: boolean): string | null => {
+  if (isOwnPage) return `/history/subscriptionPayments/${id}`;
+  return canManagePayments ? `/contractAdmin/subscriptions/payments/${id}` : null;
+};
+
 /** Contrats d'un membre dont le solde est négatif ; rien n'est affiché s'il n'y en a pas */
-const MemberUnsettledSubscriptions = ({ groupId, userId }: MemberUnsettledSubscriptionsProps) => {
+const MemberUnsettledSubscriptions = ({ groupId, userId, isOwnPage = false }: MemberUnsettledSubscriptionsProps) => {
   const { t } = useCamapTranslation({ t: 'unsettled-subscriptions' });
   const { data, error } = useMemberUnsettledSubscriptionsQuery({
     variables: { groupId, userId },
@@ -30,14 +39,11 @@ const MemberUnsettledSubscriptions = ({ groupId, userId }: MemberUnsettledSubscr
         <TableBody>
           {data.memberUnsettledSubscriptions.map((subscription) => {
             const label = `${subscription.catalogName} - ${subscription.vendorName}`;
+            const paymentsUrl = getPaymentsUrl(subscription, isOwnPage);
             return (
               <TableRow key={subscription.id}>
                 <TableCell sx={{ pl: 0 }}>
-                  {subscription.canManagePayments ? (
-                    <Link href={`/contractAdmin/subscriptions/payments/${subscription.id}`}>{label}</Link>
-                  ) : (
-                    label
-                  )}
+                  {paymentsUrl ? <Link href={paymentsUrl}>{label}</Link> : label}
                   <Typography variant="body2" color="text.secondary">
                     {t('period', {
                       startDate: formatDateFr(parseISO(subscription.startDate)),

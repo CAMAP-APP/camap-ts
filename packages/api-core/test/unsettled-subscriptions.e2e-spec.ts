@@ -189,11 +189,23 @@ describe('Unsettled subscriptions (e2e)', () => {
     ]);
   });
 
-  it('refuses the subscriptions of a member to the other users, and of a user out of the group', async () => {
-    const { group, zoe, allCatalogsManager, membersManager } = await genData();
+  it('lets the members read their own subscriptions', async () => {
+    const { group, zoe, zoeRecent, zoeOlder, zoeRunning } = await genData();
     const other = await genData();
 
-    for (const user of [zoe, allCatalogsManager, other.membersManager, undefined]) {
+    const { data, errors } = await queryMember(zoe, group.id, zoe.id);
+
+    expect(errors).toBeUndefined();
+    expect(data.memberUnsettledSubscriptions.map(({ id }) => id)).toEqual([zoeRunning.id, zoeRecent.id, zoeOlder.id]);
+    expect(data.memberUnsettledSubscriptions.some(({ canManagePayments }) => canManagePayments)).toBe(false);
+    expect((await queryMember(zoe, other.group.id, zoe.id)).errors).toHaveLength(1);
+  });
+
+  it('refuses the subscriptions of a member to the other users, and of a user out of the group', async () => {
+    const { group, zoe, adam, allCatalogsManager, membersManager } = await genData();
+    const other = await genData();
+
+    for (const user of [adam, allCatalogsManager, other.membersManager, undefined]) {
       expect((await queryMember(user, group.id, zoe.id)).errors).toHaveLength(1);
     }
     expect((await queryMember(membersManager, group.id, other.zoe.id)).errors).toHaveLength(1);

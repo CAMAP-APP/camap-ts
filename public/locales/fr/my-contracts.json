@@ -1,0 +1,18 @@
+{
+  "title": "Mes contrats",
+  "noContract": "Il n'y a pas de souscription.",
+  "alternated": "{{name}}, alterné avec {{name2}}",
+  "balance": "Solde",
+  "details": "Détail",
+  "orders": "Commandes",
+  "payments": "Paiements",
+  "archivedTitle": "Mes contrats archivés",
+  "contract": "Contrat",
+  "start": "Début",
+  "end": "Fin",
+  "globalBalance": "Solde global",
+  "since2023": "Le solde ne prend en compte que les souscriptions commencées à partir du 1er janvier 2023.",
+  "membership": "Adhésion",
+  "membershipValid": "Adhésion à jour pour la période {{period}}",
+  "membershipToRenew": "Adhésion à renouveler pour la période {{period}}"
+}

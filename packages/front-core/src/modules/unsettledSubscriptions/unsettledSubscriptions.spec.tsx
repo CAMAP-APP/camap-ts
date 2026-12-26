@@ -83,10 +83,10 @@ describe('UnsettledCatalogs', () => {
 describe('MemberUnsettledSubscriptions', () => {
   afterEach(cleanup);
 
-  const renderMember = (mock: MockedResponse) =>
+  const renderMember = (mock: MockedResponse, isOwnPage?: boolean) =>
     render(
       <MockedProvider mocks={[mock]}>
-        <MemberUnsettledSubscriptions groupId={1} userId={2} />
+        <MemberUnsettledSubscriptions groupId={1} userId={2} isOwnPage={isOwnPage} />
       </MockedProvider>,
     );
 
@@ -99,6 +99,13 @@ describe('MemberUnsettledSubscriptions', () => {
     expect(managed.getAttribute('href')).toBe('/contractAdmin/subscriptions/payments/5');
     expect(view.getByText('Miel - Ferme').getAttribute('href')).toBeNull();
     expect(view.getAllByText('ended')).toHaveLength(1);
+  });
+
+  it('links to the own payments of the member on their page', async () => {
+    const view = renderMember(memberMock([memberSubscription(6, 'Miel', false, false)]), true);
+
+    const link = await view.findByText('Miel - Ferme');
+    expect(link.getAttribute('href')).toBe('/history/subscriptionPayments/6');
   });
 
   it('shows nothing when everything is settled', async () => {

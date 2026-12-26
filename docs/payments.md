@@ -53,7 +53,7 @@ Un cron corrige chaque nuit les écarts restants : voir [Vérification des solde
 Deux listes montrent les souscriptions dont le solde est négatif (paiements inférieurs aux commandes), commencées à partir de 2023 :
 
 -   NeoModule `unsettledCatalogs` (`/contractAdmin/unsettled`, bouton « Catalogues non soldés » de la page Catalogues) : les catalogues **terminés** du groupe, limités à ceux que l'utilisateur gère. Les trop-perçus ne sont ni affichés ni déduits du total ;
--   NeoModule `memberUnsettledSubscriptions` (fiche d'un membre) : tous les contrats du membre, terminés ou en cours. Une souscription alternée n'apparaît que chez son titulaire, comme dans le solde global. Le lien vers les paiements n'est affiché que si l'utilisateur gère le catalogue.
+-   NeoModule `memberUnsettledSubscriptions` (fiche d'un membre, et page « Mes contrats » du membre lui-même, NeoModule `myContracts`) : tous les contrats du membre, terminés ou en cours. Une souscription alternée n'apparaît que chez son titulaire, comme dans le solde global. Le lien vers les paiements n'est affiché que si l'utilisateur gère le catalogue ; sur « Mes contrats » (`isOwnPage`), il mène à la page de paiements du membre.
 
 Le solde d'une souscription est calculé à partir de ses paiements et de ses commandes (`SubscriptionBalancesService.getBalances()`), et non de l'opération « Total Commandes ». Pour un contrat terminé, cette opération n'est pas corrigée la nuit : la somme des contrats peut donc différer du solde global du membre.
 

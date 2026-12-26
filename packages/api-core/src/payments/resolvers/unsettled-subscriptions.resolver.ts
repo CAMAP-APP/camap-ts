@@ -28,14 +28,15 @@ export class UnsettledSubscriptionsResolver {
     return this.unsettledSubscriptionsService.findEndedCatalogs(groupId, managedCatalogs, new Date());
   }
 
-  /** Contrats d'un membre dont le solde est négatif, terminés ou en cours */
+  /** Contrats d'un membre dont le solde est négatif, terminés ou en cours : lisibles par lui-même et par les gestionnaires des membres */
   @Query(() => [MemberUnsettledSubscription])
   async memberUnsettledSubscriptions(
     @Args('groupId', { type: () => Int }) groupId: number,
     @Args('userId', { type: () => Int }) userId: number,
     @CurrentUser() currentUser: UserEntity,
   ): Promise<MemberUnsettledSubscription[]> {
-    if (!(await this.userGroupsService.canManageMembers(currentUser, groupId))) {
+    const isOwnAccount = currentUser.id === userId;
+    if (!isOwnAccount && !(await this.userGroupsService.canManageMembers(currentUser, groupId))) {
       throw new ForbiddenException('You do not have the authorization to manage the members of this group');
     }
     if (!(await this.userGroupsService.get(userId, groupId))) throw new NotFoundException();

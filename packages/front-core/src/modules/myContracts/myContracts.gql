@@ -1,0 +1,31 @@
+query MyContracts($groupId: Int!) {
+  myContracts(groupId: $groupId) {
+    userId
+    balance
+    membership {
+      isValid
+      periodName
+    }
+    contracts {
+      id
+      catalogId
+      catalogName
+      vendorName
+      isConstantOrders
+      contractPdfEnabled
+      startDate
+      endDate
+      isEnded
+      isHolder
+      user {
+        firstName
+        lastName
+      }
+      user2 {
+        firstName
+        lastName
+      }
+      balance
+    }
+  }
+}
