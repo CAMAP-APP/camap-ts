@@ -1,0 +1,25 @@
+query SubscriptionPayments($subscriptionId: Int!) {
+  subscriptionPayments(subscriptionId: $subscriptionId) {
+    subscriptionId
+    catalogId
+    catalogName
+    vendorName
+    isSplit
+    shares {
+      userId
+      user {
+        firstName
+        lastName
+      }
+      ordersTotal
+      balance
+      payments {
+        id
+        date
+        label
+        type
+        amount
+      }
+    }
+  }
+}

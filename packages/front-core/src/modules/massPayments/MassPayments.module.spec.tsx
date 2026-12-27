@@ -14,7 +14,9 @@ const CATALOG_ID = 7;
 
 const subscription = (id: number, lastName: string, balance: number) => ({
   __typename: 'MassPaymentsSubscription',
-  id,
+  subscriptionId: id,
+  userId: id + 100,
+  isSplit: false,
   user: { __typename: 'MassPaymentsMember', firstName: 'Zoé', lastName },
   user2: null,
   startDate: '2026-01-01',
@@ -40,7 +42,7 @@ const recordRequest = {
   query: RecordMassPaymentsDocument,
   variables: {
     catalogId: CATALOG_ID,
-    input: { payments: [{ subscriptionId: 1, type: PaymentTypeId.cash, label: 'defaultLabel', amount: 30.5 }] },
+    input: { payments: [{ subscriptionId: 1, userId: 101, type: PaymentTypeId.cash, label: 'defaultLabel', amount: 30.5 }] },
   },
 };
 

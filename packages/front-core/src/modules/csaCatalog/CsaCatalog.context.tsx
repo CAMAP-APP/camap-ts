@@ -121,7 +121,8 @@ const CsaCatalogContextProvider = ({
   ] = useRestSubscriptionAbsencesLazyGet();
 
   React.useEffect(() => {
-    if (!catalog?.absentDistribsMaxNb || !subscription) return;
+    // réservé à la modification : en lecture seule, les absences de la souscription suffisent
+    if (!catalog?.absentDistribsMaxNb || !subscription?.canEdit) return;
 
     getSubscriptionAbsences(`${subscription.id}`);
   }, [catalog?.absentDistribsMaxNb, getSubscriptionAbsences, subscription]);
@@ -153,11 +154,13 @@ const CsaCatalogContextProvider = ({
     getStocksPerProductDistribution();
   }, [getStocksPerProductDistribution, subscription]);
 
+  const absentDistribIds = subscriptionAbsences?.absentDistribIds ?? subscription?.absentDistribIds;
+
   const distributions = React.useMemo(() => {
     if (!catalog) return [];
 
     const enrichedDistributions = catalog.distributions.map((d) =>
-      getEnrichedDistribution(d, subscriptionAbsences?.absentDistribIds),
+      getEnrichedDistribution(d, absentDistribIds),
     );
 
     if (!subscription) return enrichedDistributions;
@@ -165,7 +168,7 @@ const CsaCatalogContextProvider = ({
     return enrichedDistributions.filter(
       (d) => subscription.distributions.findIndex((d2) => d2.id === d.id) > -1,
     );
-  }, [catalog, subscription, subscriptionAbsences?.absentDistribIds]);
+  }, [catalog, subscription, absentDistribIds]);
 
   const nextDistributionIndex = React.useMemo(() => {
     if (!distributions.length) return 0;

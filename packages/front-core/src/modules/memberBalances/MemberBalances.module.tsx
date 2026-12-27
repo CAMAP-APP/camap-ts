@@ -30,7 +30,7 @@ const BalancesCard = ({ title, color, members }: BalancesCardProps) => (
           {members.map((member) => (
             <TableRow key={member.userId}>
               <TableCell>
-                <Link href={`/member/payments/${member.userId}`}>{formatUserName(member)}</Link>
+                <Link href={`/member/view/${member.userId}`}>{formatUserName(member)}</Link>
               </TableCell>
               <TableCell align="right" sx={{ color, fontWeight: 'bold', whiteSpace: 'nowrap' }}>
                 {formatCurrency(member.balance)}

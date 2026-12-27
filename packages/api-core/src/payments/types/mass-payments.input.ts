@@ -11,6 +11,11 @@ export class MassPaymentInput {
   @IsInt()
   readonly subscriptionId: number;
 
+  /** Membre qui paie */
+  @Field(() => Int)
+  @IsInt()
+  readonly userId: number;
+
   /** Négatif pour un remboursement */
   @Field(() => Float)
   @IsNumber({ allowNaN: false, allowInfinity: false, maxDecimalPlaces: 2 })

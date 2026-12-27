@@ -3,7 +3,7 @@ import { formatCurrency } from 'camap-common';
 import React from 'react';
 import SubBlock from '../../../components/utils/Block/SubBlock';
 import CircularProgressBox from '../../../components/utils/CircularProgressBox';
-import { formatAbsoluteDate } from '../../../utils/fomat';
+import { formatAbsoluteDate, formatUserName } from '../../../utils/fomat';
 import { useCamapTranslation } from '../../../utils/hooks/use-camap-translation';
 import CsaCatalogCoordinatorBlock from '../components/CsaCatalogCoordinatorBlock';
 import CsaCatalogInformationBlock from '../components/CsaCatalogInformationBlock';
@@ -58,12 +58,11 @@ const CsaCatalogSubscription = () => {
     onCloseAbsencesModal();
   };
 
-  if (
-    !subscription ||
-    !distributions ||
-    (subscription.absentDistribIds.length > 0 && !subscriptionAbsences)
-  )
-    return <CircularProgressBox />;
+  if (!subscription || !distributions) return <CircularProgressBox />;
+
+  const absentDistribIds = subscriptionAbsences?.absentDistribIds ?? subscription.absentDistribIds;
+
+  const canEdit = subscription.canEdit && new Date(subscription.endDate) >= new Date();
 
   return (
       <Box>
@@ -107,7 +106,7 @@ const CsaCatalogSubscription = () => {
                   {postAbsencesError && (
                     <Alert severity="error">{postAbsencesError}</Alert>
                   )}
-                  {subscriptionAbsences?.absentDistribIds.map((id) => {
+                  {absentDistribIds.map((id) => {
                     const distribution = distributions.find((d) => d.id === id);
                     if (!distribution) return null;
                     return (
@@ -121,13 +120,15 @@ const CsaCatalogSubscription = () => {
                       </Typography>
                     );
                   })}
-                  <Button
-                    variant="outlined"
-                    sx={{ mt: 1 }}
-                    onClick={onAbsencesChangeClick}
-                  >
-                    {tCommon('change')}
-                  </Button>
+                  {canEdit && (
+                    <Button
+                      variant="outlined"
+                      sx={{ mt: 1 }}
+                      onClick={onAbsencesChangeClick}
+                    >
+                      {tCommon('change')}
+                    </Button>
+                  )}
                 </>
               ) : (
                 <Typography>{t('noAbsencePossible')}</Typography>
@@ -143,10 +144,10 @@ const CsaCatalogSubscription = () => {
                     })} ${t('onYourEngagementPeriod')}`
                   : t('numberOfDistributionsWithAbsences', {
                       distributions: subscription.distributions.length,
-                      absences: subscriptionAbsences!.absentDistribIds.length,
+                      absences: absentDistribIds.length,
                       effectiveDistributions:
                         subscription.distributions.length -
-                        subscriptionAbsences!.absentDistribIds.length,
+                        absentDistribIds.length,
                     })}
               </Typography>
             </SubBlock>
@@ -156,6 +157,11 @@ const CsaCatalogSubscription = () => {
               <Typography variant="h5">
                 <b>{formatCurrency(subscription.totalOrdered)}</b>
               </Typography>
+              {subscription.shareOwner && (
+                <Typography variant="body2">
+                  {t('shareOf', { name: formatUserName(subscription.shareOwner) })}
+                </Typography>
+              )}
             </SubBlock>
           </Grid>
           <Grid item xs={12} md={6}>
@@ -195,13 +201,15 @@ const CsaCatalogSubscription = () => {
               <SubscriptionContractButton subscriptionId={subscription.id} />
             </Box>
           )}
-          <Button
-            variant="outlined"
-            startIcon={<CamapIcon id={CamapIconId.delete} />}
-            href={`/subscriptions/delete/${subscription.id}`}
-          >
-            {t('cancelSubscription')}
-          </Button>
+          {canEdit && (
+            <Button
+              variant="outlined"
+              startIcon={<CamapIcon id={CamapIconId.delete} />}
+              href={`/subscriptions/delete/${subscription.id}`}
+            >
+              {t('cancelSubscription')}
+            </Button>
+          )}
         </Box>
 
         <Modal

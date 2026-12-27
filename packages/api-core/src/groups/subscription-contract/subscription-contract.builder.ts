@@ -13,6 +13,7 @@ import {
   ContractKind,
   ContractParty,
   ContractPayment,
+  ContractShare,
   ContractProductLine,
   ContractProductsSource,
   ContractTotals,
@@ -119,6 +120,8 @@ export interface SubscriptionContractInput {
   orders: ContractOrderInput[];
   realOrdersTotal: number;
   payments: ContractPaymentInput[];
+  /** only for a subscription whose members share the payments */
+  shares?: ContractShare[];
   groupLogo: string | null;
   vendorLogo: string | null;
 }
@@ -445,6 +448,7 @@ export const buildSubscriptionContractData = (input: SubscriptionContractInput):
       contractTotal: totals.contractTotal,
       paidTotal,
       remaining: roundPrice(Math.max(totals.contractTotal - paidTotal, 0)),
+      shares: input.shares ?? [],
       payments,
       checkOrder: input.vendor.name,
     },

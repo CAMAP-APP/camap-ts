@@ -134,10 +134,14 @@ export type RestCsaSubscription = {
   distributions: RestCsaCatalogSubscriptionDistribution[];
   absentDistribIds: number[];
   constraints: string;
+  /** Part de `shareOwner` si les membres partagent les paiements, sinon toute la souscription */
   totalOrdered: number;
   balance: number;
+  shareOwner?: { firstName: string; lastName: string } | null;
   defaultOrder: RestCsaDefaultOrder[];
   minSubscriptionOrder: number;
+  /** Faux pour le second membre d'une souscription alternée, qui ne peut que la consulter */
+  canEdit: boolean;
   canMemberEditConstOrders: boolean;
 };
 

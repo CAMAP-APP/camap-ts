@@ -1,0 +1,23 @@
+query UnsettledCatalogs($groupId: Int!) {
+  unsettledCatalogs(groupId: $groupId) {
+    id
+    name
+    vendorName
+    startDate
+    endDate
+    balance
+    subscriptions {
+      subscriptionId
+      userId
+      user {
+        firstName
+        lastName
+      }
+      user2 {
+        firstName
+        lastName
+      }
+      balance
+    }
+  }
+}

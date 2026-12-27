@@ -357,7 +357,9 @@ type MassPaymentsMember {
 }
 
 type MassPaymentsSubscription {
-  id: Int!
+  subscriptionId: Int!
+  userId: Int!
+  isSplit: Boolean!
   user: MassPaymentsMember!
   user2: MassPaymentsMember
   startDate: String!
@@ -385,6 +387,49 @@ type MemberBalance {
   firstName: String!
   lastName: String!
   balance: Float!
+}
+
+type MyContractsMembership {
+  isValid: Boolean!
+  periodName: String!
+}
+
+type MyContractsRight {
+  right: String!
+  catalogId: Int
+  catalogName: String
+}
+
+type MyContract {
+  id: Int!
+  catalogId: Int!
+  catalogName: String!
+  vendorName: String!
+  vendorImage: String
+  isConstantOrders: Boolean!
+  contractPdfEnabled: Boolean!
+  canManagePayments: Boolean!
+  startDate: String!
+  endDate: String!
+  isHolder: Boolean!
+  user: MassPaymentsMember!
+  user2: MassPaymentsMember
+  isSplit: Boolean!
+  balance: Float!
+}
+
+type EndedContracts {
+  total: Int!
+  pageSize: Int!
+  contracts: [MyContract!]!
+}
+
+type MyContracts {
+  userId: Int!
+  balance: Float!
+  membership: MyContractsMembership
+  rights: [MyContractsRight!]!
+  contracts: [MyContract!]!
 }
 
 type Operation {
@@ -423,6 +468,49 @@ type SubscriptionTotalOperationTypeData {
 
 type MembershipOperationTypeData {
   year: Int!
+}
+
+type SubscriptionPayment {
+  id: Int!
+  date: String!
+  label: String!
+  type: String
+  amount: Float!
+}
+
+type SubscriptionPaymentsShare {
+  userId: Int!
+  user: MassPaymentsMember!
+  ordersTotal: Float!
+  balance: Float!
+  payments: [SubscriptionPayment!]!
+}
+
+type SubscriptionPayments {
+  subscriptionId: Int!
+  catalogId: Int!
+  catalogName: String!
+  vendorName: String!
+  isSplit: Boolean!
+  shares: [SubscriptionPaymentsShare!]!
+}
+
+type UnsettledCatalogSubscription {
+  subscriptionId: Int!
+  userId: Int!
+  user: MassPaymentsMember!
+  user2: MassPaymentsMember
+  balance: Float!
+}
+
+type UnsettledCatalog {
+  id: Int!
+  name: String!
+  vendorName: String!
+  startDate: String!
+  endDate: String!
+  balance: Float!
+  subscriptions: [UnsettledCatalogSubscription!]!
 }
 
 type VendorSearchResult {
@@ -765,6 +853,20 @@ type Query {
   subscriptionContract(subscriptionId: Int!): SubscriptionContractFile!
   massPaymentsForm(catalogId: Int!): MassPaymentsForm!
   memberBalances(groupId: Int!): [MemberBalance!]!
+  subscriptionPayments(subscriptionId: Int!): SubscriptionPayments!
+  unsettledCatalogs(groupId: Int!): [UnsettledCatalog!]!
+  myContracts(groupId: Int!): MyContracts!
+  memberContracts(groupId: Int!, userId: Int!): [MyContract!]!
+  endedContracts(
+    groupId: Int!
+    userId: Int!
+
+    """La première page est 0"""
+    page: Int!
+
+    """Seulement les soldes non nuls"""
+    onlyUnbalanced: Boolean! = false
+  ): EndedContracts!
   isEmailRegistered(email: String!): Boolean!
   getMessagesForGroup(groupId: Int!): [Message!]!
   getUserMessagesForGroup(groupId: Int!): [Message!]!
@@ -989,6 +1091,7 @@ input MassPaymentsInput {
 
 input MassPaymentInput {
   subscriptionId: Int!
+  userId: Int!
   amount: Float!
   type: PaymentTypeId!
   label: String!

@@ -3,7 +3,9 @@ query MassPaymentsForm($catalogId: Int!) {
     catalogId
     paymentTypes
     subscriptions {
-      id
+      subscriptionId
+      userId
+      isSplit
       user {
         firstName
         lastName

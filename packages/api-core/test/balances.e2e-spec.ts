@@ -16,7 +16,7 @@ const FORM = gql`
   query massPaymentsForm($catalogId: Int!) {
     massPaymentsForm(catalogId: $catalogId) {
       paymentTypes
-      subscriptions { id user { lastName } user2 { lastName } startDate endDate balance }
+      subscriptions { subscriptionId userId isSplit user { lastName } user2 { lastName } startDate endDate balance }
     }
   }
 `;
@@ -128,8 +128,8 @@ describe('Balances (e2e)', () => {
       expect(errors).toBeUndefined();
       expect(data.massPaymentsForm.paymentTypes).toEqual(['cash', 'check', 'transfer', 'cardTerminal']);
       expect(data.massPaymentsForm.subscriptions).toMatchObject([
-        { id: adamSubscription.id, user: { lastName: 'adam' }, user2: null, balance: -30 },
-        { id: zoeSubscription.id, user: { lastName: 'Zola' }, user2: null, balance: -30 },
+        { subscriptionId: adamSubscription.id, userId: adamSubscription.userId, isSplit: false, user: { lastName: 'adam' }, user2: null, balance: -30 },
+        { subscriptionId: zoeSubscription.id, userId: zoeSubscription.userId, isSplit: false, user: { lastName: 'Zola' }, user2: null, balance: -30 },
       ]);
     });
 
@@ -137,8 +137,8 @@ describe('Balances (e2e)', () => {
       const { group, catalog, coordinator, zoe, adam, zoeSubscription, adamSubscription } = await genData();
 
       const { data, errors } = await record(coordinator, catalog.id, [
-        { subscriptionId: zoeSubscription.id, amount: 30, type: 'check', label: 'Chèque 123' },
-        { subscriptionId: adamSubscription.id, amount: 12.35, type: 'cardTerminal', label: '' },
+        { subscriptionId: zoeSubscription.id, userId: zoeSubscription.userId, amount: 30, type: 'check', label: 'Chèque 123' },
+        { subscriptionId: adamSubscription.id, userId: adamSubscription.userId, amount: 12.35, type: 'cardTerminal', label: '' },
       ]);
 
       expect(errors).toBeUndefined();
@@ -158,8 +158,19 @@ describe('Balances (e2e)', () => {
       const other = await genData();
 
       const { errors } = await record(coordinator, catalog.id, [
-        { subscriptionId: zoeSubscription.id, amount: 30, type: 'check', label: '' },
-        { subscriptionId: other.zoeSubscription.id, amount: 30, type: 'check', label: '' },
+        { subscriptionId: zoeSubscription.id, userId: zoeSubscription.userId, amount: 30, type: 'check', label: '' },
+        { subscriptionId: other.zoeSubscription.id, userId: other.zoeSubscription.userId, amount: 30, type: 'check', label: '' },
+      ]);
+
+      expect(errors).toHaveLength(1);
+      expect(await operationsRepo.count({ groupId: group.id, type: OperationType.Payment })).toBe(0);
+    });
+
+    it('records nothing for a member who does not pay the subscription', async () => {
+      const { group, catalog, coordinator, adam, zoeSubscription } = await genData();
+
+      const { errors } = await record(coordinator, catalog.id, [
+        { subscriptionId: zoeSubscription.id, userId: adam.id, amount: 30, type: 'check', label: '' },
       ]);
 
       expect(errors).toHaveLength(1);
@@ -175,7 +186,7 @@ describe('Balances (e2e)', () => {
       const { group, catalog, coordinator, zoeSubscription } = await genData();
 
       const { errors } = await record(coordinator, catalog.id, [
-        { subscriptionId: zoeSubscription.id, amount: 30, type: 'check', label: '', ...change },
+        { subscriptionId: zoeSubscription.id, userId: zoeSubscription.userId, amount: 30, type: 'check', label: '', ...change },
       ]);
 
       expect(errors).toHaveLength(1);
@@ -188,7 +199,7 @@ describe('Balances (e2e)', () => {
 
       for (const user of [zoe, membersManager, other.coordinator, undefined]) {
         const { errors } = await record(user, catalog.id, [
-          { subscriptionId: zoeSubscription.id, amount: 30, type: 'check', label: '' },
+          { subscriptionId: zoeSubscription.id, userId: zoeSubscription.userId, amount: 30, type: 'check', label: '' },
         ]);
         expect(errors).toHaveLength(1);
         const { query } = createApolloClient(testHelper, user);
