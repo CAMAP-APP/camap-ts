@@ -31,3 +31,5 @@ export const goTo = (
     }
   }
 };
+
+export const reloadPage = (): void => window.location.reload();

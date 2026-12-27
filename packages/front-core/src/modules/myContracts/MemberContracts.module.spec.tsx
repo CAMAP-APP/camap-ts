@@ -1,6 +1,7 @@
 import { MockedProvider } from '@apollo/client/testing';
 import { MemberContractsDocument } from '@gql';
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { reloadPage } from '@utils/url';
 import React from 'react';
 import MemberContracts from './MemberContracts.module';
 
@@ -8,6 +9,8 @@ jest.mock('@utils/hooks/use-camap-translation', () => {
   const t = (key: string) => key;
   return { useCamapTranslation: () => ({ t }) };
 });
+
+jest.mock('@utils/url', () => ({ reloadPage: jest.fn() }));
 
 jest.mock('../csaCatalog/CsaCatalogSubscription.module', () => ({
   __esModule: true,
@@ -34,20 +37,27 @@ const contract = (id: number, catalogName: string, isSplit = false) => ({
   paymentsClosed: false,
 });
 
-const renderContracts = (memberContracts: ReturnType<typeof contract>[]) => {
-  const mock = {
+type Contracts = ReturnType<typeof contract>[];
+
+const renderContracts = (memberContracts: Contracts, refetchedContracts = memberContracts) => {
+  const getMock = (contracts: Contracts) => ({
     request: { query: MemberContractsDocument, variables: { groupId: 1, userId: 2 } },
-    result: { data: { memberContracts } },
-  };
-  return render(
-    <MockedProvider mocks={[mock, mock]}>
+    result: jest.fn(() => ({ data: { memberContracts: contracts } })),
+  });
+  const mocks = [getMock(memberContracts), getMock(refetchedContracts)];
+  const view = render(
+    <MockedProvider mocks={mocks}>
       <MemberContracts groupId={1} userId={2} />
     </MockedProvider>,
   );
+  return { ...view, refetched: mocks[1].result };
 };
 
 describe('MemberContracts', () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    jest.clearAllMocks();
+  });
 
   it('opens the details of the clicked contract in a dialog', async () => {
     const view = renderContracts([contract(1, 'Pain'), contract(2, 'Miel')]);
@@ -55,6 +65,22 @@ describe('MemberContracts', () => {
     fireEvent.click(await view.findByText('Miel'));
     await view.findByText('subscription 2');
     expect(view.queryByText('subscription 1')).toBeNull();
+  });
+
+  it('reloads the page when a balance has changed in the dialog, to update the global balance', async () => {
+    const view = renderContracts([contract(1, 'Pain')], [{ ...contract(1, 'Pain'), balance: 12 }]);
+    fireEvent.click(await view.findByText('Pain'));
+    fireEvent.click(await view.findByText('close'));
+    await waitFor(() => expect(reloadPage).toHaveBeenCalledTimes(1));
+  });
+
+  it('does not reload the page when nothing has changed', async () => {
+    const view = renderContracts([contract(1, 'Pain')]);
+    fireEvent.click(await view.findByText('Pain'));
+    fireEvent.click(await view.findByText('close'));
+    await waitFor(() => expect(view.refetched).toHaveBeenCalled());
+    await waitFor(() => expect(view.queryByText('subscription 1')).toBeNull());
+    expect(reloadPage).not.toHaveBeenCalled();
   });
 
   it('gives the share of the member when the payments are shared', async () => {

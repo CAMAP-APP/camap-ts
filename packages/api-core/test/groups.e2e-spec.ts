@@ -3,6 +3,7 @@ import { gql } from 'graphql-tag';
 import { Repository } from 'typeorm';
 import { DatasetGenerators } from '../src/dev/dataset-generator';
 import { GroupEntity } from '../src/groups/entities/group.entity';
+import { UserGroupEntity } from '../src/groups/entities/user-group.entity';
 import { SendInvitesToNewMembersResponse } from '../src/groups/inputs/send-invites-to-new-members-response.type';
 import { UserGroup } from '../src/groups/types/user-group.type';
 import { MailsService } from '../src/mails/mails.service';
@@ -93,6 +94,24 @@ describe('Groups (e2e)', () => {
 
     expect(data).toEqual({ quitGroup: { userId: user.id, groupId: group.id } });
     expect(errors).toBeUndefined();
+  });
+
+  it('QUIT GROUP - If the balance is negative, Should refuse and give the values of the translated message', async () => {
+    const user = await generators.genUser({});
+    const group = await generators.genGroup({});
+    await generators.genUserGroup({ userIdOrEntity: user, groupIdOrEntity: group });
+    await testHelper.moduleFixture
+      .get<Repository<UserGroupEntity>>(getRepositoryToken(UserGroupEntity))
+      .update({ userId: user.id, groupId: group.id }, { balance: -43 });
+    const { query } = createApolloClient(testHelper, user);
+
+    const { errors } = await query({ query: QUIT_GROUP, variables: { groupId: group.id } });
+
+    expect(errors).toHaveLength(1);
+    expect(errors[0].message).toBe('unableToQuitGroupNegativeBalance');
+    expect(errors[0].extensions.originalError).toMatchObject({
+      options: { groupName: group.name, balance: expect.stringMatching(/^-43,00/) },
+    });
   });
 
   it('QUIT GROUP - If the group does not exist, Should return an error', async () => {

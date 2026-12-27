@@ -1,4 +1,4 @@
-import {ForbiddenException, NotFoundException, UnauthorizedException, UseGuards} from '@nestjs/common';
+import {ForbiddenException, HttpStatus, NotFoundException, UnauthorizedException, UseGuards} from '@nestjs/common';
 import {
   Args,
   Int,
@@ -8,6 +8,7 @@ import {
   ResolveField,
   Resolver,
 } from '@nestjs/graphql';
+import { formatCurrency } from 'camap-common';
 import { Transactional } from 'typeorm-transactional-cls-hooked';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { GqlAuthGuard } from '../../common/guards/gql-auth.guard';
@@ -138,9 +139,12 @@ export class GroupsResolver {
     if (!userGroup) throw new NotFoundException();
     if (userGroup.balance < 0) {
       throw new ForbiddenException({
-        message: 'unableToQuitGroupNegativeBalance', options: {
+        // sans statusCode, @nestjs/apollo n'envoie pas les options au front
+        statusCode: HttpStatus.FORBIDDEN,
+        message: 'unableToQuitGroupNegativeBalance',
+        options: {
           groupName: group.name,
-          balance: userGroup.balance,
+          balance: formatCurrency(userGroup.balance),
         },
       });
     }
