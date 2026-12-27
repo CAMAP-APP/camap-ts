@@ -174,7 +174,12 @@ const toVendor = (vendor: ContractVendorInput): ContractVendor => ({
  * Port of Catalog.hasAbsencesManagement() (camap-hx): absences only exist for classic contracts
  * and variable contracts with a minimum per distribution, when an absence period is configured.
  */
-export const hasAbsencesManagement = (catalog: SubscriptionContractInput['catalog']): boolean => {
+export const hasAbsencesManagement = (
+  catalog: Pick<
+    SubscriptionContractInput['catalog'],
+    'type' | 'distribMinOrdersTotal' | 'absentDistribsMaxNb' | 'absencesStartDate' | 'absencesEndDate'
+  >,
+): boolean => {
   if (catalog.type !== CatalogType.TYPE_CONSTORDERS && !(catalog.distribMinOrdersTotal > 0)) return false;
   return catalog.absentDistribsMaxNb > 0 && !!catalog.absencesStartDate && !!catalog.absencesEndDate;
 };

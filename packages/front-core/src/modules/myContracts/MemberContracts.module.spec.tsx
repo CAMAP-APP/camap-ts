@@ -35,6 +35,7 @@ const contract = (id: number, catalogName: string, isSplit = false) => ({
   user2: null,
   balance: 0,
   paymentsClosed: false,
+  canMoveAbsences: false,
 });
 
 type Contracts = ReturnType<typeof contract>[];
@@ -81,6 +82,12 @@ describe('MemberContracts', () => {
     await waitFor(() => expect(view.refetched).toHaveBeenCalled());
     await waitFor(() => expect(view.queryByText('subscription 1')).toBeNull());
     expect(reloadPage).not.toHaveBeenCalled();
+  });
+
+  it('keeps the details label for the managers, even with absences to move', async () => {
+    const view = renderContracts([{ ...contract(1, 'Pain'), canMoveAbsences: true }]);
+    await view.findByText('details');
+    expect(view.queryByText('absences')).toBeNull();
   });
 
   it('gives the share of the member when the payments are shared', async () => {

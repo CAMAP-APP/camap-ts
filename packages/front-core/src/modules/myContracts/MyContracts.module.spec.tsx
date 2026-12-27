@@ -29,6 +29,7 @@ const contract = (id: number, catalogName: string, changes = {}) => ({
   user2: null,
   balance: 0,
   paymentsClosed: false,
+  canMoveAbsences: false,
   ...changes,
 });
 
@@ -87,15 +88,23 @@ describe('MyContracts', () => {
     await view.findByText('Pain');
     expect(view.getByText(/-12,50/)).toBeTruthy();
     expect(view.getByText(/-42,50/)).toBeTruthy();
-    expect(view.getAllByText('details').map((text) => text.closest('a')?.getAttribute('href'))).toEqual(['/subscriptions/contract/10']);
+    expect(view.getByText('Pain').closest('a')?.getAttribute('href')).toBe('/subscriptions/contract/10');
     expect(view.queryByText('membership')).toBeNull();
+  });
+
+  it('announces the absences only when the member can move one', async () => {
+    const view = renderPage([contract(1, 'Pain', { canMoveAbsences: true }), contract(2, 'Miel')]);
+
+    await view.findByText('Miel');
+    expect(view.getAllByText('absences').map((text) => text.closest('a')?.getAttribute('href'))).toEqual(['/subscriptions/contract/10']);
+    expect(view.queryByText('details')).toBeNull();
   });
 
   it('opens the details of the subscription for the second member too', async () => {
     const view = renderPage([contract(1, 'Pain', { isHolder: false, user2: member('Adam') })]);
 
     await view.findByText('alternatedWith');
-    expect(view.getByText('details').closest('a')?.getAttribute('href')).toBe('/subscriptions/contract/10/1');
+    expect(view.getByText('Pain').closest('a')?.getAttribute('href')).toBe('/subscriptions/contract/10/1');
   });
 
   it('says that the balance is the one of the member when the payments are shared', async () => {

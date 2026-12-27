@@ -21,6 +21,7 @@ fragment MyContractFields on MyContract {
   }
   balance
   paymentsClosed
+  canMoveAbsences
 }
 
 query MyContracts($groupId: Int!) {

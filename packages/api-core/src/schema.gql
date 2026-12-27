@@ -417,6 +417,7 @@ type MyContract {
   isSplit: Boolean!
   balance: Float!
   paymentsClosed: Boolean!
+  canMoveAbsences: Boolean!
 }
 
 type EndedContracts {

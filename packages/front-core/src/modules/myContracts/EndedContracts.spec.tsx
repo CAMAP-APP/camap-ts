@@ -32,6 +32,7 @@ const contract = (id: number, catalogName: string, canManagePayments = false) =>
   user2: null,
   balance: 0,
   paymentsClosed: false,
+  canMoveAbsences: false,
 });
 
 const pageMock = (page: number, total: number, contracts: ReturnType<typeof contract>[], onlyUnbalanced = false) => ({

@@ -888,6 +888,7 @@ export type MyContract = {
   __typename?: 'MyContract';
   balance: Scalars['Float'];
   canManagePayments: Scalars['Boolean'];
+  canMoveAbsences: Scalars['Boolean'];
   catalogId: Scalars['Int'];
   catalogName: Scalars['String'];
   contractPdfEnabled: Scalars['Boolean'];
@@ -2308,14 +2309,14 @@ export type GetActiveVendorsFromGroupQueryVariables = Exact<{
 
 export type GetActiveVendorsFromGroupQuery = { __typename?: 'Query', getActiveVendorsFromGroup: Array<{ __typename?: 'Vendor', id: number, name: string, email?: string | null }> };
 
-export type MyContractFieldsFragment = { __typename?: 'MyContract', id: number, catalogId: number, catalogName: string, vendorName: string, vendorImage?: string | null, isConstantOrders: boolean, contractPdfEnabled: boolean, canManagePayments: boolean, startDate: string, endDate: string, isHolder: boolean, isSplit: boolean, balance: number, paymentsClosed: boolean, user: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string }, user2?: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string } | null };
+export type MyContractFieldsFragment = { __typename?: 'MyContract', id: number, catalogId: number, catalogName: string, vendorName: string, vendorImage?: string | null, isConstantOrders: boolean, contractPdfEnabled: boolean, canManagePayments: boolean, startDate: string, endDate: string, isHolder: boolean, isSplit: boolean, balance: number, paymentsClosed: boolean, canMoveAbsences: boolean, user: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string }, user2?: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string } | null };
 
 export type MyContractsQueryVariables = Exact<{
   groupId: Scalars['Int'];
 }>;
 
 
-export type MyContractsQuery = { __typename?: 'Query', me: { __typename?: 'User', id: number, notifications: { __typename?: 'UserNotifications', hasEmailNotif4h: boolean, hasEmailNotif24h: boolean, hasEmailNotifOuverture: boolean } }, myContracts: { __typename?: 'MyContracts', userId: number, balance: number, membership?: { __typename?: 'MyContractsMembership', isValid: boolean, periodName: string } | null, rights: Array<{ __typename?: 'MyContractsRight', right: string, catalogId?: number | null, catalogName?: string | null }>, contracts: Array<{ __typename?: 'MyContract', id: number, catalogId: number, catalogName: string, vendorName: string, vendorImage?: string | null, isConstantOrders: boolean, contractPdfEnabled: boolean, canManagePayments: boolean, startDate: string, endDate: string, isHolder: boolean, isSplit: boolean, balance: number, paymentsClosed: boolean, user: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string }, user2?: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string } | null }> } };
+export type MyContractsQuery = { __typename?: 'Query', me: { __typename?: 'User', id: number, notifications: { __typename?: 'UserNotifications', hasEmailNotif4h: boolean, hasEmailNotif24h: boolean, hasEmailNotifOuverture: boolean } }, myContracts: { __typename?: 'MyContracts', userId: number, balance: number, membership?: { __typename?: 'MyContractsMembership', isValid: boolean, periodName: string } | null, rights: Array<{ __typename?: 'MyContractsRight', right: string, catalogId?: number | null, catalogName?: string | null }>, contracts: Array<{ __typename?: 'MyContract', id: number, catalogId: number, catalogName: string, vendorName: string, vendorImage?: string | null, isConstantOrders: boolean, contractPdfEnabled: boolean, canManagePayments: boolean, startDate: string, endDate: string, isHolder: boolean, isSplit: boolean, balance: number, paymentsClosed: boolean, canMoveAbsences: boolean, user: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string }, user2?: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string } | null }> } };
 
 export type MemberContractsQueryVariables = Exact<{
   groupId: Scalars['Int'];
@@ -2323,7 +2324,7 @@ export type MemberContractsQueryVariables = Exact<{
 }>;
 
 
-export type MemberContractsQuery = { __typename?: 'Query', memberContracts: Array<{ __typename?: 'MyContract', id: number, catalogId: number, catalogName: string, vendorName: string, vendorImage?: string | null, isConstantOrders: boolean, contractPdfEnabled: boolean, canManagePayments: boolean, startDate: string, endDate: string, isHolder: boolean, isSplit: boolean, balance: number, paymentsClosed: boolean, user: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string }, user2?: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string } | null }> };
+export type MemberContractsQuery = { __typename?: 'Query', memberContracts: Array<{ __typename?: 'MyContract', id: number, catalogId: number, catalogName: string, vendorName: string, vendorImage?: string | null, isConstantOrders: boolean, contractPdfEnabled: boolean, canManagePayments: boolean, startDate: string, endDate: string, isHolder: boolean, isSplit: boolean, balance: number, paymentsClosed: boolean, canMoveAbsences: boolean, user: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string }, user2?: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string } | null }> };
 
 export type EndedContractsQueryVariables = Exact<{
   groupId: Scalars['Int'];
@@ -2333,7 +2334,7 @@ export type EndedContractsQueryVariables = Exact<{
 }>;
 
 
-export type EndedContractsQuery = { __typename?: 'Query', endedContracts: { __typename?: 'EndedContracts', total: number, pageSize: number, contracts: Array<{ __typename?: 'MyContract', id: number, catalogId: number, catalogName: string, vendorName: string, vendorImage?: string | null, isConstantOrders: boolean, contractPdfEnabled: boolean, canManagePayments: boolean, startDate: string, endDate: string, isHolder: boolean, isSplit: boolean, balance: number, paymentsClosed: boolean, user: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string }, user2?: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string } | null }> } };
+export type EndedContractsQuery = { __typename?: 'Query', endedContracts: { __typename?: 'EndedContracts', total: number, pageSize: number, contracts: Array<{ __typename?: 'MyContract', id: number, catalogId: number, catalogName: string, vendorName: string, vendorImage?: string | null, isConstantOrders: boolean, contractPdfEnabled: boolean, canManagePayments: boolean, startDate: string, endDate: string, isHolder: boolean, isSplit: boolean, balance: number, paymentsClosed: boolean, canMoveAbsences: boolean, user: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string }, user2?: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string } | null }> } };
 
 export type SubscriptionContractQueryVariables = Exact<{
   subscriptionId: Scalars['Int'];
@@ -2639,6 +2640,7 @@ export const MyContractFieldsFragmentDoc = gql`
   }
   balance
   paymentsClosed
+  canMoveAbsences
 }
     `;
 export const ControlKeyUserInfosFragmentDoc = gql`

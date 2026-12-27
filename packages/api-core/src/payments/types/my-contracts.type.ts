@@ -88,6 +88,10 @@ export class MyContract {
   /** Comptes clos : le solde n'est plus compté dans le solde global */
   @Field()
   paymentsClosed: boolean;
+
+  /** L'utilisateur est le titulaire et a au moins une absence qu'il peut encore déplacer */
+  @Field()
+  canMoveAbsences: boolean;
 }
 
 /** Une page des contrats terminés d'un membre */

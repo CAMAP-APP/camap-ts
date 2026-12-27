@@ -1,5 +1,6 @@
 import CamapIcon, { CamapIconId } from '@components/utils/CamapIcon';
 import { MyContractFieldsFragment } from '@gql';
+import { ChevronRight } from '@mui/icons-material';
 import { Avatar, Box, Card, CardActionArea, Typography } from '@mui/material';
 import { formatUserName } from '@utils/fomat';
 import { useCamapTranslation } from '@utils/hooks/use-camap-translation';
@@ -19,7 +20,7 @@ const LOGO_SIZE = 56;
 /** Petite boîte cliquable, comme celles des contrats ouverts de la page d'accueil */
 const ContractCard = ({ contract, onOpen }: Props) => {
   const { t } = useCamapTranslation({ t: 'my-contracts' });
-  const { id, catalogId, catalogName, vendorName, vendorImage, isConstantOrders, isHolder, isSplit } = contract;
+  const { id, catalogId, catalogName, vendorName, vendorImage, isConstantOrders, isHolder, isSplit, canMoveAbsences } = contract;
   const otherMember = isHolder ? contract.user2 : contract.user;
   const shareLabel = onOpen ? 'memberShareBalance' : 'shareBalance';
   const balanceLabel = isSplit ? shareLabel : 'balance';
@@ -56,10 +57,13 @@ const ContractCard = ({ contract, onOpen }: Props) => {
             {t(balanceLabel)}
           </Typography>
           <ContractBalance contract={contract} />
-          <Typography variant="body2" color="primary">
-            {t('details')}
-          </Typography>
+          {(onOpen || canMoveAbsences) && (
+            <Typography variant="body2" color="primary">
+              {t(onOpen ? 'details' : 'absences')}
+            </Typography>
+          )}
         </Box>
+        <ChevronRight color="action" />
       </CardActionArea>
     </Card>
   );

@@ -6,6 +6,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { GroupsModule } from '../groups/groups.module';
 import { MailsModule } from '../mails/mails.module';
 import { BasketEntity } from '../shop/entities/basket.entity';
+import { DistributionEntity } from '../shop/entities/distribution.entity';
 import { UserOrderEntity } from '../shop/entities/user-order.entity';
 import { ShopModule } from '../shop/shop.module';
 import { ToolsModule } from '../tools/tools.module';
@@ -36,7 +37,7 @@ import { CsaSubscriptionEntity } from '../groups/entities/csa-subscription.entit
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([OperationEntity, UserOrderEntity, BasketEntity, CsaSubscriptionEntity, CatalogEntity, UserEntity]),
+    TypeOrmModule.forFeature([OperationEntity, UserOrderEntity, BasketEntity, CsaSubscriptionEntity, CatalogEntity, UserEntity, DistributionEntity]),
     ConfigModule,
     HttpModule,
     forwardRef(() => FilesModule),

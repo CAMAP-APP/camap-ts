@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { arePaymentsClosed } from 'camap-common';
-import { Repository, SelectQueryBuilder } from 'typeorm';
+import { In, Repository, SelectQueryBuilder } from 'typeorm';
 import { hasFlag } from '../../common/haxeCompat';
 import { CsaSubscriptionEntity } from '../../groups/entities/csa-subscription.entity';
 import { GroupEntity } from '../../groups/entities/group.entity';
@@ -9,6 +9,8 @@ import { UserGroupEntity } from '../../groups/entities/user-group.entity';
 import { FilesService } from '../../files/file.service';
 import { MembershipsService } from '../../groups/services/memberships.service';
 import { ManagedCatalogs, UserRight } from '../../groups/services/user-groups.service';
+import { hasAbsencesManagement, parseAbsentDistribIds } from '../../groups/subscription-contract/subscription-contract.builder';
+import { DistributionEntity } from '../../shop/entities/distribution.entity';
 import { CatalogType } from '../../vendors/catalog.interface';
 import { CatalogEntity, CatalogFlags } from '../../vendors/entities/catalog.entity';
 import { EndedContracts, MyContract, MyContracts, MyContractsMembership, MyContractsRight } from '../types/my-contracts.type';
@@ -23,6 +25,7 @@ interface ContractRow {
   id: number;
   userId: number;
   splitPayments: number;
+  absentDistribIds: string | null;
   startDate: Date;
   endDate: Date;
   catalogId: number;
@@ -32,6 +35,10 @@ interface ContractRow {
   catalogEndDate: Date;
   /** tinyint, null pour la clôture automatique */
   paymentsClosed: number | null;
+  absencesStartDate: Date | null;
+  absencesEndDate: Date | null;
+  absentDistribsMaxNb: number;
+  distribMinOrdersTotal: number;
   vendorName: string;
   vendorImageId: number | null;
   firstName: string;
@@ -48,6 +55,8 @@ export class MyContractsService {
     private readonly subscriptionsRepo: Repository<CsaSubscriptionEntity>,
     @InjectRepository(CatalogEntity)
     private readonly catalogsRepo: Repository<CatalogEntity>,
+    @InjectRepository(DistributionEntity)
+    private readonly distributionsRepo: Repository<DistributionEntity>,
     private readonly membershipsService: MembershipsService,
     private readonly paymentsService: PaymentsService,
     private readonly subscriptionSharesService: SubscriptionSharesService,
@@ -146,6 +155,7 @@ export class MyContractsService {
       .select('subscription.id', 'id')
       .addSelect('subscription.userId', 'userId')
       .addSelect('subscription.splitPayments', 'splitPayments')
+      .addSelect('subscription.absentDistribIds', 'absentDistribIds')
       .addSelect('subscription.startDate', 'startDate')
       .addSelect('subscription.endDate', 'endDate')
       .addSelect('catalog.id', 'catalogId')
@@ -154,6 +164,10 @@ export class MyContractsService {
       .addSelect('catalog.flags', 'catalogFlags')
       .addSelect('catalog.endDate', 'catalogEndDate')
       .addSelect('catalog.paymentsClosed', 'paymentsClosed')
+      .addSelect('catalog.absencesStartDate', 'absencesStartDate')
+      .addSelect('catalog.absencesEndDate', 'absencesEndDate')
+      .addSelect('catalog.absentDistribsMaxNb', 'absentDistribsMaxNb')
+      .addSelect('catalog.distribMinOrdersTotal', 'distribMinOrdersTotal')
       .addSelect('vendor.name', 'vendorName')
       .addSelect('vendor.imageId', 'vendorImageId')
       .addSelect('user.firstName', 'firstName')
@@ -168,13 +182,29 @@ export class MyContractsService {
       .andWhere('(subscription.userId = :userId OR subscription.userId2 = :userId)', { userId });
   }
 
+  /** Souscriptions du membre avec une absence à déplacer : comme sur la page de détail, jusqu'à la clôture des commandes */
+  private async getMovableAbsences(rows: ContractRow[], userId: number, now: Date): Promise<Set<number>> {
+    const absences = rows
+      .filter((row) => row.userId === userId && hasAbsencesManagement({ ...row, type: row.catalogType }))
+      .map((row) => ({ id: row.id, distribIds: parseAbsentDistribIds(row.absentDistribIds, row.absentDistribsMaxNb) }));
+    const ids = absences.flatMap(({ distribIds }) => distribIds);
+    if (ids.length === 0) return new Set();
+
+    const distributions = await this.distributionsRepo.find({ id: In(ids) });
+    const openIds = new Set(distributions.filter(({ orderEndDate }) => orderEndDate > now).map(({ id }) => id));
+    return new Set(absences.filter(({ distribIds }) => distribIds.some((id) => openIds.has(id))).map(({ id }) => id));
+  }
+
   private async toContracts(
     rows: ContractRow[],
     userId: number,
     managedCatalogs: ManagedCatalogs,
     now: Date,
   ): Promise<MyContract[]> {
-    const shares = await this.subscriptionSharesService.getShares(rows.map(({ id }) => id));
+    const [shares, movableAbsences] = await Promise.all([
+      this.subscriptionSharesService.getShares(rows.map(({ id }) => id)),
+      this.getMovableAbsences(rows, userId, now),
+    ]);
     const getBalance = (row: ContractRow): number => {
       const payerId = row.splitPayments ? userId : row.userId;
       return shares.get(row.id)?.find((share) => share.userId === payerId)?.balance ?? 0;
@@ -200,6 +230,7 @@ export class MyContractsService {
         { paymentsClosed: row.paymentsClosed === null ? null : Boolean(row.paymentsClosed), endDate: row.catalogEndDate },
         now,
       ),
+      canMoveAbsences: movableAbsences.has(row.id),
     }));
   }
 }
