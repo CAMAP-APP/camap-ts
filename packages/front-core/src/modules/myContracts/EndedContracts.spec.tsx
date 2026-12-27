@@ -14,7 +14,7 @@ jest.mock('../csaCatalog/CsaCatalogSubscription.module', () => ({
   default: ({ subscriptionId }: { subscriptionId: number }) => <p>subscription {subscriptionId}</p>,
 }));
 
-const contract = (id: number, catalogName: string) => ({
+const contract = (id: number, catalogName: string, canManagePayments = false) => ({
   __typename: 'MyContract',
   id,
   catalogId: id * 10,
@@ -25,6 +25,7 @@ const contract = (id: number, catalogName: string) => ({
   contractPdfEnabled: false,
   startDate: '2024-01-01',
   endDate: '2024-12-31',
+  canManagePayments,
   isHolder: true,
   isSplit: false,
   user: { __typename: 'MassPaymentsMember', firstName: 'Zoé', lastName: 'Zola' },
@@ -32,8 +33,8 @@ const contract = (id: number, catalogName: string) => ({
   balance: 0,
 });
 
-const pageMock = (page: number, total: number, contracts: ReturnType<typeof contract>[]) => ({
-  request: { query: EndedContractsDocument, variables: { groupId: 1, userId: 2, page } },
+const pageMock = (page: number, total: number, contracts: ReturnType<typeof contract>[], onlyUnbalanced = false) => ({
+  request: { query: EndedContractsDocument, variables: { groupId: 1, userId: 2, page, onlyUnbalanced } },
   result: jest.fn(() => ({
     data: { endedContracts: { __typename: 'EndedContracts', total, pageSize: 1, contracts } },
   })),
@@ -65,12 +66,28 @@ describe('EndedContracts', () => {
     await view.findByText('subscription 2');
   });
 
-  it('has no pagination for a single page, nor link to the payments for the managers', async () => {
-    const view = renderEnded([pageMock(0, 1, [contract(1, 'Pain')])]);
+  it('has no pagination for a single page, and links only to the payments the manager has access to', async () => {
+    const view = renderEnded([pageMock(0, 1, [contract(1, 'Pain'), contract(2, 'Miel', true)])]);
     fireEvent.click(view.getByText('endedTitle'));
     await view.findByText('Pain - Ferme');
     expect(view.queryByLabelText('nextPage')).toBeNull();
-    expect(view.queryByText('payments')).toBeNull();
+    const links = view.getAllByText('payments').map((link) => link.getAttribute('href'));
+    expect(links).toEqual(['/contractAdmin/subscriptions/payments/2']);
+  });
+
+  it('goes back to the first page when it is filtered on the balances', async () => {
+    const view = renderEnded([
+      pageMock(0, 2, [contract(1, 'Pain')]),
+      pageMock(1, 2, [contract(2, 'Miel')]),
+      pageMock(0, 0, [], true),
+    ]);
+    fireEvent.click(view.getByText('endedTitle'));
+    fireEvent.click(await view.findByLabelText('nextPage'));
+    await view.findByText('Miel - Ferme');
+
+    fireEvent.click(view.getByLabelText('onlyUnbalanced'));
+    await view.findByText('noUnbalancedContract');
+    expect(view.queryByRole('table')).toBeNull();
   });
 
   it('says when there is no ended contract', async () => {

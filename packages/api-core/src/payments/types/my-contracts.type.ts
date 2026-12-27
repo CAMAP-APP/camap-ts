@@ -12,6 +12,22 @@ export class MyContractsMembership {
   periodName: string;
 }
 
+/** Droit de gestion de l'utilisateur dans le groupe */
+@ObjectType()
+export class MyContractsRight {
+  /** Valeur de l'enum UserRight */
+  @Field()
+  right: string;
+
+  /** Pour la gestion des catalogues : null si le droit porte sur tous les catalogues */
+  @Field(() => Int, { nullable: true })
+  catalogId: number | null;
+
+  /** null si le droit porte sur tous les catalogues, ou si le catalogue a été supprimé */
+  @Field(() => String, { nullable: true })
+  catalogName: string | null;
+}
+
 @ObjectType()
 export class MyContract {
   /** Id de la souscription */
@@ -37,6 +53,10 @@ export class MyContract {
 
   @Field()
   contractPdfEnabled: boolean;
+
+  /** L'utilisateur connecté gère le catalogue : il a accès aux paiements de la souscription */
+  @Field()
+  canManagePayments: boolean;
 
   /** Jour de début (yyyy-MM-dd) */
   @Field()
@@ -69,7 +89,7 @@ export class MyContract {
 /** Une page des contrats terminés d'un membre */
 @ObjectType()
 export class EndedContracts {
-  /** Nombre de contrats terminés, toutes pages confondues */
+  /** Nombre de contrats correspondant au filtre, toutes pages confondues */
   @Field(() => Int)
   total: number;
 
@@ -93,6 +113,10 @@ export class MyContracts {
   /** null si le groupe ne gère pas les adhésions */
   @Field(() => MyContractsMembership, { nullable: true })
   membership: MyContractsMembership | null;
+
+  /** Vide pour un membre sans droit de gestion */
+  @Field(() => [MyContractsRight])
+  rights: MyContractsRight[];
 
   /** Contrats en cours ou à venir */
   @Field(() => [MyContract])

@@ -2,7 +2,9 @@ import CircularProgressBox from '@components/utils/CircularProgressBox';
 import ApolloErrorAlert from '@components/utils/errors/ApolloErrorAlert';
 import { useEndedContractsQuery } from '@gql';
 import {
+  FormControlLabel,
   Link,
+  Switch,
   Table,
   TableBody,
   TableCell,
@@ -23,15 +25,21 @@ import ContractDetailsDialog from './ContractDetailsDialog';
 export interface EndedContractsTableProps {
   groupId: number;
   userId: number;
-  /** Page personnelle du membre : lien vers ses paiements */
+  /** Page personnelle du membre : les liens mènent à ses paiements, et non aux pages d'administration */
   isOwnPage?: boolean;
 }
+
+const getPaymentsUrl = ({ id, canManagePayments }: MyContract, isOwnPage: boolean): string | null => {
+  if (isOwnPage) return `/history/subscriptionPayments/${id}`;
+  return canManagePayments ? `/contractAdmin/subscriptions/payments/${id}` : null;
+};
 
 const EndedContractsTable = ({ groupId, userId, isOwnPage = false }: EndedContractsTableProps) => {
   const { t } = useCamapTranslation({ t: 'my-contracts' });
   const [page, setPage] = React.useState(0);
+  const [onlyUnbalanced, setOnlyUnbalanced] = React.useState(false);
   const [openedContract, setOpenedContract] = React.useState<MyContract | null>(null);
-  const { data, previousData, error } = useEndedContractsQuery({ variables: { groupId, userId, page } });
+  const { data, previousData, error } = useEndedContractsQuery({ variables: { groupId, userId, page, onlyUnbalanced } });
 
   if (error) return <ApolloErrorAlert error={error} />;
   // la page précédente reste affichée pendant le chargement de la suivante
@@ -39,47 +47,55 @@ const EndedContractsTable = ({ groupId, userId, isOwnPage = false }: EndedContra
   if (!endedContracts) return <CircularProgressBox />;
 
   const { total, pageSize, contracts } = endedContracts;
-  if (total === 0) return <Typography>{t('noEndedContract')}</Typography>;
+  const rows = contracts.map((contract) => ({ contract, paymentsUrl: getPaymentsUrl(contract, isOwnPage) }));
+
+  const onOnlyUnbalancedChange = (_: React.ChangeEvent<HTMLInputElement>, checked: boolean) => {
+    setOnlyUnbalanced(checked);
+    setPage(0);
+  };
 
   return (
     <>
-      <TableContainer>
-        <Table size="small" aria-label={t('endedTitle')}>
-          <TableHead>
-            <TableRow>
-              <TableCell>{t('contract')}</TableCell>
-              <TableCell>{t('periodTitle')}</TableCell>
-              <TableCell align="right">{t('balance')}</TableCell>
-              {isOwnPage && <TableCell />}
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {contracts.map((contract) => (
-              <TableRow key={contract.id}>
-                <TableCell>
-                  <Link component="button" textAlign="left" onClick={() => setOpenedContract(contract)}>
-                    {contract.catalogName} - {contract.vendorName}
-                  </Link>
-                </TableCell>
-                <TableCell>
-                  {t('period', {
-                    startDate: formatDateFr(parseISO(contract.startDate)),
-                    endDate: formatDateFr(parseISO(contract.endDate)),
-                  })}
-                </TableCell>
-                <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                  <Balance amount={contract.balance} />
-                </TableCell>
-                {isOwnPage && (
-                  <TableCell>
-                    <Link href={`/history/subscriptionPayments/${contract.id}`}>{t('payments')}</Link>
-                  </TableCell>
-                )}
+      <FormControlLabel
+        control={<Switch checked={onlyUnbalanced} onChange={onOnlyUnbalancedChange} />}
+        label={t('onlyUnbalanced')}
+      />
+      {total === 0 && <Typography>{t(onlyUnbalanced ? 'noUnbalancedContract' : 'noEndedContract')}</Typography>}
+      {total > 0 && (
+        <TableContainer>
+          <Table size="small" aria-label={t('endedTitle')}>
+            <TableHead>
+              <TableRow>
+                <TableCell>{t('contract')}</TableCell>
+                <TableCell>{t('periodTitle')}</TableCell>
+                <TableCell align="right">{t('balance')}</TableCell>
+                <TableCell />
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </TableContainer>
+            </TableHead>
+            <TableBody>
+              {rows.map(({ contract, paymentsUrl }) => (
+                <TableRow key={contract.id}>
+                  <TableCell>
+                    <Link component="button" textAlign="left" onClick={() => setOpenedContract(contract)}>
+                      {contract.catalogName} - {contract.vendorName}
+                    </Link>
+                  </TableCell>
+                  <TableCell>
+                    {t('period', {
+                      startDate: formatDateFr(parseISO(contract.startDate)),
+                      endDate: formatDateFr(parseISO(contract.endDate)),
+                    })}
+                  </TableCell>
+                  <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                    <Balance amount={contract.balance} />
+                  </TableCell>
+                  <TableCell>{paymentsUrl && <Link href={paymentsUrl}>{t('payments')}</Link>}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      )}
       {total > pageSize && (
         <TablePagination
           component="div"

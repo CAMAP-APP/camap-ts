@@ -25,6 +25,7 @@ const contract = (id: number, catalogName: string, isSplit = false) => ({
   contractPdfEnabled: false,
   startDate: '2026-01-01',
   endDate: '2026-12-31',
+  canManagePayments: false,
   isHolder: true,
   isSplit,
   user: { __typename: 'MassPaymentsMember', firstName: 'Zoé', lastName: 'Zola' },

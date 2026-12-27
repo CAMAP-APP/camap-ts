@@ -50,32 +50,3 @@ export class UnsettledCatalog {
   @Field(() => [UnsettledCatalogSubscription])
   subscriptions: UnsettledCatalogSubscription[];
 }
-
-/** Souscription terminée d'un membre dont le solde est négatif */
-@ObjectType()
-export class MemberUnsettledSubscription {
-  @Field(() => Int)
-  id: number;
-
-  @Field()
-  catalogName: string;
-
-  @Field()
-  vendorName: string;
-
-  /** Jour de début (yyyy-MM-dd) */
-  @Field()
-  startDate: string;
-
-  /** Jour de fin (yyyy-MM-dd) */
-  @Field()
-  endDate: string;
-
-  /** Paiements moins commandes, toujours négatif */
-  @Field(() => Float)
-  balance: number;
-
-  /** L'utilisateur connecté gère le catalogue : il a accès aux paiements de la souscription */
-  @Field()
-  canManagePayments: boolean;
-}

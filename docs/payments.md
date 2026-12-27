@@ -63,10 +63,10 @@ La page des paiements d'une souscription (NeoModule `subscriptionPayments`) mont
 
 ## Contrats non soldés
 
-Deux listes montrent les souscriptions dont le solde est négatif (paiements inférieurs aux commandes), commencées à partir de 2023 :
+Les souscriptions dont le solde n'est pas nul se retrouvent à deux endroits ; elles ont commencé à partir de 2023 :
 
 -   NeoModule `unsettledCatalogs` (`/contractAdmin/unsettled`, bouton « Catalogues non soldés » de la page Catalogues) : les catalogues **terminés** du groupe, limités à ceux que l'utilisateur gère. Les trop-perçus ne sont ni affichés ni déduits du total ;
--   NeoModule `memberUnsettledSubscriptions` (fiche d'un membre, et page « Mes contrats » du membre lui-même, NeoModule `myContracts`) : les contrats **terminés** du membre. Ceux en cours sont déjà sur ces deux pages, avec leur solde (NeoModules `myContracts` et `memberContracts`). Un bloc replié y liste aussi, page par page, tous les contrats terminés commencés à partir de 2023 (`endedContracts`), soldés ou non. Une souscription alternée n'apparaît que chez son titulaire, sauf si les membres se partagent le paiement : chacun voit alors sa part. Le lien vers les paiements n'est affiché que si l'utilisateur gère le catalogue ; sur « Mes contrats » (`isOwnPage`), il mène à la page de paiements du membre.
+-   bloc « Contrats terminés depuis 2023 » de la page « Mes contrats » (NeoModule `myContracts`) et de la fiche d'un membre (NeoModule `memberContracts`) : tous les contrats terminés du membre, page par page (`endedContracts`), avec un interrupteur « Soldes non nuls » (dettes et trop-perçus). Une souscription alternée montre à chacun sa part si les paiements sont partagés, sinon le solde du contrat aux deux membres. Sur la fiche, le lien vers les paiements n'est affiché que si l'utilisateur gère le catalogue.
 
 Le solde d'une souscription est calculé à partir de ses paiements et de ses commandes (`SubscriptionSharesService.getShares()`), et non de l'opération « Total Commandes ». Pour un contrat terminé, cette opération n'est pas corrigée la nuit : la somme des contrats peut donc différer du solde global du membre.
 

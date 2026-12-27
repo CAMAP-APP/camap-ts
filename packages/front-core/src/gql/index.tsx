@@ -518,17 +518,6 @@ export type MemberBalance = {
   userId: Scalars['Int'];
 };
 
-export type MemberUnsettledSubscription = {
-  __typename?: 'MemberUnsettledSubscription';
-  balance: Scalars['Float'];
-  canManagePayments: Scalars['Boolean'];
-  catalogName: Scalars['String'];
-  endDate: Scalars['String'];
-  id: Scalars['Int'];
-  startDate: Scalars['String'];
-  vendorName: Scalars['String'];
-};
-
 export type Membership = {
   __typename?: 'Membership';
   amount: Scalars['Float'];
@@ -896,6 +885,7 @@ export type MutationValidateOperationArgs = {
 export type MyContract = {
   __typename?: 'MyContract';
   balance: Scalars['Float'];
+  canManagePayments: Scalars['Boolean'];
   catalogId: Scalars['Int'];
   catalogName: Scalars['String'];
   contractPdfEnabled: Scalars['Boolean'];
@@ -916,6 +906,7 @@ export type MyContracts = {
   balance: Scalars['Float'];
   contracts: Array<MyContract>;
   membership?: Maybe<MyContractsMembership>;
+  rights: Array<MyContractsRight>;
   userId: Scalars['Int'];
 };
 
@@ -923,6 +914,13 @@ export type MyContractsMembership = {
   __typename?: 'MyContractsMembership';
   isValid: Scalars['Boolean'];
   periodName: Scalars['String'];
+};
+
+export type MyContractsRight = {
+  __typename?: 'MyContractsRight';
+  catalogId?: Maybe<Scalars['Int']>;
+  catalogName?: Maybe<Scalars['String']>;
+  right: Scalars['String'];
 };
 
 export type Operation = {
@@ -1097,7 +1095,6 @@ export type Query = {
   me: User;
   memberBalances: Array<MemberBalance>;
   memberContracts: Array<MyContract>;
-  memberUnsettledSubscriptions: Array<MemberUnsettledSubscription>;
   message: Message;
   multiDistribs: Array<MultiDistrib>;
   myContracts: MyContracts;
@@ -1170,6 +1167,7 @@ export type QueryDistributionCyclesArgs = {
 
 export type QueryEndedContractsArgs = {
   groupId: Scalars['Int'];
+  onlyUnbalanced?: Scalars['Boolean'];
   page: Scalars['Int'];
   userId: Scalars['Int'];
 };
@@ -1344,12 +1342,6 @@ export type QueryMemberBalancesArgs = {
 
 
 export type QueryMemberContractsArgs = {
-  groupId: Scalars['Int'];
-  userId: Scalars['Int'];
-};
-
-
-export type QueryMemberUnsettledSubscriptionsArgs = {
   groupId: Scalars['Int'];
   userId: Scalars['Int'];
 };
@@ -2312,14 +2304,14 @@ export type GetActiveVendorsFromGroupQueryVariables = Exact<{
 
 export type GetActiveVendorsFromGroupQuery = { __typename?: 'Query', getActiveVendorsFromGroup: Array<{ __typename?: 'Vendor', id: number, name: string, email?: string | null }> };
 
-export type MyContractFieldsFragment = { __typename?: 'MyContract', id: number, catalogId: number, catalogName: string, vendorName: string, vendorImage?: string | null, isConstantOrders: boolean, contractPdfEnabled: boolean, startDate: string, endDate: string, isHolder: boolean, isSplit: boolean, balance: number, user: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string }, user2?: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string } | null };
+export type MyContractFieldsFragment = { __typename?: 'MyContract', id: number, catalogId: number, catalogName: string, vendorName: string, vendorImage?: string | null, isConstantOrders: boolean, contractPdfEnabled: boolean, canManagePayments: boolean, startDate: string, endDate: string, isHolder: boolean, isSplit: boolean, balance: number, user: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string }, user2?: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string } | null };
 
 export type MyContractsQueryVariables = Exact<{
   groupId: Scalars['Int'];
 }>;
 
 
-export type MyContractsQuery = { __typename?: 'Query', myContracts: { __typename?: 'MyContracts', userId: number, balance: number, membership?: { __typename?: 'MyContractsMembership', isValid: boolean, periodName: string } | null, contracts: Array<{ __typename?: 'MyContract', id: number, catalogId: number, catalogName: string, vendorName: string, vendorImage?: string | null, isConstantOrders: boolean, contractPdfEnabled: boolean, startDate: string, endDate: string, isHolder: boolean, isSplit: boolean, balance: number, user: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string }, user2?: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string } | null }> } };
+export type MyContractsQuery = { __typename?: 'Query', me: { __typename?: 'User', id: number, notifications: { __typename?: 'UserNotifications', hasEmailNotif4h: boolean, hasEmailNotif24h: boolean, hasEmailNotifOuverture: boolean } }, myContracts: { __typename?: 'MyContracts', userId: number, balance: number, membership?: { __typename?: 'MyContractsMembership', isValid: boolean, periodName: string } | null, rights: Array<{ __typename?: 'MyContractsRight', right: string, catalogId?: number | null, catalogName?: string | null }>, contracts: Array<{ __typename?: 'MyContract', id: number, catalogId: number, catalogName: string, vendorName: string, vendorImage?: string | null, isConstantOrders: boolean, contractPdfEnabled: boolean, canManagePayments: boolean, startDate: string, endDate: string, isHolder: boolean, isSplit: boolean, balance: number, user: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string }, user2?: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string } | null }> } };
 
 export type MemberContractsQueryVariables = Exact<{
   groupId: Scalars['Int'];
@@ -2327,16 +2319,17 @@ export type MemberContractsQueryVariables = Exact<{
 }>;
 
 
-export type MemberContractsQuery = { __typename?: 'Query', memberContracts: Array<{ __typename?: 'MyContract', id: number, catalogId: number, catalogName: string, vendorName: string, vendorImage?: string | null, isConstantOrders: boolean, contractPdfEnabled: boolean, startDate: string, endDate: string, isHolder: boolean, isSplit: boolean, balance: number, user: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string }, user2?: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string } | null }> };
+export type MemberContractsQuery = { __typename?: 'Query', memberContracts: Array<{ __typename?: 'MyContract', id: number, catalogId: number, catalogName: string, vendorName: string, vendorImage?: string | null, isConstantOrders: boolean, contractPdfEnabled: boolean, canManagePayments: boolean, startDate: string, endDate: string, isHolder: boolean, isSplit: boolean, balance: number, user: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string }, user2?: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string } | null }> };
 
 export type EndedContractsQueryVariables = Exact<{
   groupId: Scalars['Int'];
   userId: Scalars['Int'];
   page: Scalars['Int'];
+  onlyUnbalanced: Scalars['Boolean'];
 }>;
 
 
-export type EndedContractsQuery = { __typename?: 'Query', endedContracts: { __typename?: 'EndedContracts', total: number, pageSize: number, contracts: Array<{ __typename?: 'MyContract', id: number, catalogId: number, catalogName: string, vendorName: string, vendorImage?: string | null, isConstantOrders: boolean, contractPdfEnabled: boolean, startDate: string, endDate: string, isHolder: boolean, isSplit: boolean, balance: number, user: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string }, user2?: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string } | null }> } };
+export type EndedContractsQuery = { __typename?: 'Query', endedContracts: { __typename?: 'EndedContracts', total: number, pageSize: number, contracts: Array<{ __typename?: 'MyContract', id: number, catalogId: number, catalogName: string, vendorName: string, vendorImage?: string | null, isConstantOrders: boolean, contractPdfEnabled: boolean, canManagePayments: boolean, startDate: string, endDate: string, isHolder: boolean, isSplit: boolean, balance: number, user: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string }, user2?: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string } | null }> } };
 
 export type SubscriptionContractQueryVariables = Exact<{
   subscriptionId: Scalars['Int'];
@@ -2358,14 +2351,6 @@ export type UnsettledCatalogsQueryVariables = Exact<{
 
 
 export type UnsettledCatalogsQuery = { __typename?: 'Query', unsettledCatalogs: Array<{ __typename?: 'UnsettledCatalog', id: number, name: string, vendorName: string, startDate: string, endDate: string, balance: number, subscriptions: Array<{ __typename?: 'UnsettledCatalogSubscription', subscriptionId: number, userId: number, balance: number, user: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string }, user2?: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string } | null }> }> };
-
-export type MemberUnsettledSubscriptionsQueryVariables = Exact<{
-  groupId: Scalars['Int'];
-  userId: Scalars['Int'];
-}>;
-
-
-export type MemberUnsettledSubscriptionsQuery = { __typename?: 'Query', memberUnsettledSubscriptions: Array<{ __typename?: 'MemberUnsettledSubscription', id: number, catalogName: string, vendorName: string, startDate: string, endDate: string, balance: number, canManagePayments: boolean }> };
 
 export type DeleteAccountMutationVariables = Exact<{
   userId: Scalars['Int'];
@@ -2634,6 +2619,7 @@ export const MyContractFieldsFragmentDoc = gql`
   vendorImage
   isConstantOrders
   contractPdfEnabled
+  canManagePayments
   startDate
   endDate
   isHolder
@@ -5589,6 +5575,10 @@ export type GetActiveVendorsFromGroupLazyQueryHookResult = ReturnType<typeof use
 export type GetActiveVendorsFromGroupQueryResult = Apollo.QueryResult<GetActiveVendorsFromGroupQuery, GetActiveVendorsFromGroupQueryVariables>;
 export const MyContractsDocument = gql`
     query MyContracts($groupId: Int!) {
+  me {
+    id
+    ...NotificationsUser
+  }
   myContracts(groupId: $groupId) {
     userId
     balance
@@ -5596,12 +5586,18 @@ export const MyContractsDocument = gql`
       isValid
       periodName
     }
+    rights {
+      right
+      catalogId
+      catalogName
+    }
     contracts {
       ...MyContractFields
     }
   }
 }
-    ${MyContractFieldsFragmentDoc}`;
+    ${NotificationsUserFragmentDoc}
+${MyContractFieldsFragmentDoc}`;
 
 /**
  * __useMyContractsQuery__
@@ -5667,8 +5663,13 @@ export type MemberContractsQueryHookResult = ReturnType<typeof useMemberContract
 export type MemberContractsLazyQueryHookResult = ReturnType<typeof useMemberContractsLazyQuery>;
 export type MemberContractsQueryResult = Apollo.QueryResult<MemberContractsQuery, MemberContractsQueryVariables>;
 export const EndedContractsDocument = gql`
-    query EndedContracts($groupId: Int!, $userId: Int!, $page: Int!) {
-  endedContracts(groupId: $groupId, userId: $userId, page: $page) {
+    query EndedContracts($groupId: Int!, $userId: Int!, $page: Int!, $onlyUnbalanced: Boolean!) {
+  endedContracts(
+    groupId: $groupId
+    userId: $userId
+    page: $page
+    onlyUnbalanced: $onlyUnbalanced
+  ) {
     total
     pageSize
     contracts {
@@ -5693,6 +5694,7 @@ export const EndedContractsDocument = gql`
  *      groupId: // value for 'groupId'
  *      userId: // value for 'userId'
  *      page: // value for 'page'
+ *      onlyUnbalanced: // value for 'onlyUnbalanced'
  *   },
  * });
  */
@@ -5851,48 +5853,6 @@ export function useUnsettledCatalogsLazyQuery(baseOptions?: ApolloReactHooks.Laz
 export type UnsettledCatalogsQueryHookResult = ReturnType<typeof useUnsettledCatalogsQuery>;
 export type UnsettledCatalogsLazyQueryHookResult = ReturnType<typeof useUnsettledCatalogsLazyQuery>;
 export type UnsettledCatalogsQueryResult = Apollo.QueryResult<UnsettledCatalogsQuery, UnsettledCatalogsQueryVariables>;
-export const MemberUnsettledSubscriptionsDocument = gql`
-    query MemberUnsettledSubscriptions($groupId: Int!, $userId: Int!) {
-  memberUnsettledSubscriptions(groupId: $groupId, userId: $userId) {
-    id
-    catalogName
-    vendorName
-    startDate
-    endDate
-    balance
-    canManagePayments
-  }
-}
-    `;
-
-/**
- * __useMemberUnsettledSubscriptionsQuery__
- *
- * To run a query within a React component, call `useMemberUnsettledSubscriptionsQuery` and pass it any options that fit your needs.
- * When your component renders, `useMemberUnsettledSubscriptionsQuery` returns an object from Apollo Client that contains loading, error, and data properties
- * you can use to render your UI.
- *
- * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
- *
- * @example
- * const { data, loading, error } = useMemberUnsettledSubscriptionsQuery({
- *   variables: {
- *      groupId: // value for 'groupId'
- *      userId: // value for 'userId'
- *   },
- * });
- */
-export function useMemberUnsettledSubscriptionsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<MemberUnsettledSubscriptionsQuery, MemberUnsettledSubscriptionsQueryVariables>) {
-        const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useQuery<MemberUnsettledSubscriptionsQuery, MemberUnsettledSubscriptionsQueryVariables>(MemberUnsettledSubscriptionsDocument, options);
-      }
-export function useMemberUnsettledSubscriptionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<MemberUnsettledSubscriptionsQuery, MemberUnsettledSubscriptionsQueryVariables>) {
-          const options = {...defaultOptions, ...baseOptions}
-          return ApolloReactHooks.useLazyQuery<MemberUnsettledSubscriptionsQuery, MemberUnsettledSubscriptionsQueryVariables>(MemberUnsettledSubscriptionsDocument, options);
-        }
-export type MemberUnsettledSubscriptionsQueryHookResult = ReturnType<typeof useMemberUnsettledSubscriptionsQuery>;
-export type MemberUnsettledSubscriptionsLazyQueryHookResult = ReturnType<typeof useMemberUnsettledSubscriptionsLazyQuery>;
-export type MemberUnsettledSubscriptionsQueryResult = Apollo.QueryResult<MemberUnsettledSubscriptionsQuery, MemberUnsettledSubscriptionsQueryVariables>;
 export const DeleteAccountDocument = gql`
     mutation DeleteAccount($userId: Int!, $password: String!) {
   deleteAccount(userId: $userId, password: $password)

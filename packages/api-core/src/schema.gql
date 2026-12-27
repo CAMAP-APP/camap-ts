@@ -394,6 +394,12 @@ type MyContractsMembership {
   periodName: String!
 }
 
+type MyContractsRight {
+  right: String!
+  catalogId: Int
+  catalogName: String
+}
+
 type MyContract {
   id: Int!
   catalogId: Int!
@@ -402,6 +408,7 @@ type MyContract {
   vendorImage: String
   isConstantOrders: Boolean!
   contractPdfEnabled: Boolean!
+  canManagePayments: Boolean!
   startDate: String!
   endDate: String!
   isHolder: Boolean!
@@ -421,6 +428,7 @@ type MyContracts {
   userId: Int!
   balance: Float!
   membership: MyContractsMembership
+  rights: [MyContractsRight!]!
   contracts: [MyContract!]!
 }
 
@@ -503,16 +511,6 @@ type UnsettledCatalog {
   endDate: String!
   balance: Float!
   subscriptions: [UnsettledCatalogSubscription!]!
-}
-
-type MemberUnsettledSubscription {
-  id: Int!
-  catalogName: String!
-  vendorName: String!
-  startDate: String!
-  endDate: String!
-  balance: Float!
-  canManagePayments: Boolean!
 }
 
 type VendorSearchResult {
@@ -857,7 +855,6 @@ type Query {
   memberBalances(groupId: Int!): [MemberBalance!]!
   subscriptionPayments(subscriptionId: Int!): SubscriptionPayments!
   unsettledCatalogs(groupId: Int!): [UnsettledCatalog!]!
-  memberUnsettledSubscriptions(groupId: Int!, userId: Int!): [MemberUnsettledSubscription!]!
   myContracts(groupId: Int!): MyContracts!
   memberContracts(groupId: Int!, userId: Int!): [MyContract!]!
   endedContracts(
@@ -866,6 +863,9 @@ type Query {
 
     """La première page est 0"""
     page: Int!
+
+    """Seulement les soldes non nuls"""
+    onlyUnbalanced: Boolean! = false
   ): EndedContracts!
   isEmailRegistered(email: String!): Boolean!
   getMessagesForGroup(groupId: Int!): [Message!]!

@@ -5,7 +5,6 @@ import { Repository, SelectQueryBuilder } from 'typeorm';
 import { CsaSubscriptionEntity } from '../../groups/entities/csa-subscription.entity';
 import { ManagedCatalogs } from '../../groups/services/user-groups.service';
 import {
-  MemberUnsettledSubscription,
   UnsettledCatalog,
   UnsettledCatalogSubscription,
 } from '../types/unsettled-subscriptions.type';
@@ -29,11 +28,6 @@ interface EndedCatalogRow {
   firstName2: string | null;
   lastName2: string | null;
 }
-
-type MemberRow = Pick<
-  EndedCatalogRow,
-  'id' | 'catalogId' | 'catalogName' | 'vendorName' | 'startDate' | 'endDate'
->;
 
 /** Souscriptions dont le solde est négatif : il reste une somme à payer */
 @Injectable()
@@ -82,40 +76,6 @@ export class UnsettledSubscriptionsService {
     });
     catalogs.forEach(({ subscriptions }) => subscriptions.sort((a, b) => userSortCompare(a.user, b.user)));
     return [...catalogs.values()];
-  }
-
-  /**
-   * Souscriptions terminées d'un membre dans un groupe, de la plus récente à la plus ancienne.
-   * Une souscription alternée compte pour son titulaire seulement, sauf si les paiements sont partagés.
-   */
-  async findByMember(
-    groupId: number,
-    userId: number,
-    managedCatalogs: ManagedCatalogs,
-    now: Date,
-  ): Promise<MemberUnsettledSubscription[]> {
-    const rows = await this.createQuery(groupId)
-      .addSelect('subscription.startDate', 'startDate')
-      .addSelect('subscription.endDate', 'endDate')
-      .andWhere(
-        '(subscription.userId = :userId OR (subscription.userId2 = :userId AND subscription.splitPayments = 1))',
-        { userId },
-      )
-      .andWhere('subscription.endDate < :now', { now })
-      .orderBy('subscription.endDate', 'DESC')
-      .addOrderBy('subscription.id', 'DESC')
-      .getRawMany<MemberRow>();
-
-    const unsettledRows = (await this.getUnsettledShares(rows)).filter((row) => row.payerId === userId);
-    return unsettledRows.map((row) => ({
-      id: row.id,
-      catalogName: row.catalogName,
-      vendorName: row.vendorName,
-      startDate: toDay(row.startDate),
-      endDate: toDay(row.endDate),
-      balance: row.balance,
-      canManagePayments: managedCatalogs === 'all' || managedCatalogs.includes(row.catalogId),
-    }));
   }
 
   private createQuery(groupId: number): SelectQueryBuilder<CsaSubscriptionEntity> {

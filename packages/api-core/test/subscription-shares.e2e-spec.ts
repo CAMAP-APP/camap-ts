@@ -37,12 +37,6 @@ const ENDED_CONTRACTS = gql`
   }
 `;
 
-const UNSETTLED = gql`
-  query unsettled($groupId: Int!, $userId: Int!) {
-    memberUnsettledSubscriptions(groupId: $groupId, userId: $userId) { id balance }
-  }
-`;
-
 const UNSETTLED_CATALOGS = gql`
   query unsettledCatalogs($groupId: Int!) {
     unsettledCatalogs(groupId: $groupId) {
@@ -183,9 +177,6 @@ describe('Subscription shares (e2e)', () => {
     expect(await findTotals(subscription.id)).toEqual(new Map([[zoe.id, -56]]));
     const { data } = await query(adam, MY_CONTRACTS, { groupId: group.id });
     expect(data.myContracts.contracts).toMatchObject([{ id: subscription.id, isSplit: false, balance: -56 }]);
-    expect((await query(adam, UNSETTLED, { groupId: group.id, userId: adam.id })).data).toEqual({
-      memberUnsettledSubscriptions: [],
-    });
   });
 
   it('removes the total of a member who left the subscription', async () => {
@@ -254,15 +245,12 @@ describe('Subscription shares (e2e)', () => {
     }
   });
 
-  it('shows each member their own share in their contracts and in the unsettled lists', async () => {
+  it('shows each member their own share in their contracts, and the coordinator both of them', async () => {
     const { group, zoe, adam, coordinator, subscription } = await genData({ endDate: subDays(now, 5) });
 
     for (const [user, balance] of [[zoe, -26], [adam, -30]] as [UserEntity, number][]) {
       const { data } = await query(user, ENDED_CONTRACTS, { groupId: group.id, userId: user.id });
       expect(data.endedContracts.contracts).toEqual([{ id: subscription.id, isSplit: true, balance }]);
-      expect((await query(user, UNSETTLED, { groupId: group.id, userId: user.id })).data).toEqual({
-        memberUnsettledSubscriptions: [{ id: subscription.id, balance }],
-      });
     }
     const { data } = await query(coordinator, UNSETTLED_CATALOGS, { groupId: group.id });
     expect(data.unsettledCatalogs).toEqual([

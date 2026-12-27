@@ -124,11 +124,6 @@ const modules: Record<string, {
     module: React.lazy(() => import('./modules/myContracts/MemberContracts.module')),
     wrapper: ApolloWrapper
   },
-  memberUnsettledSubscriptions: {
-    module: React.lazy(() => import('./modules/unsettledSubscriptions/MemberUnsettledSubscriptions.module')),
-    props: { showFallback: false },
-    wrapper: ApolloWrapper
-  },
   members: {
     module: React.lazy(() => import('./modules/members/Members.module')),
     wrapper: ApolloWrapper

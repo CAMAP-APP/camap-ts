@@ -4,11 +4,13 @@ import { Repository, SelectQueryBuilder } from 'typeorm';
 import { hasFlag } from '../../common/haxeCompat';
 import { CsaSubscriptionEntity } from '../../groups/entities/csa-subscription.entity';
 import { GroupEntity } from '../../groups/entities/group.entity';
+import { UserGroupEntity } from '../../groups/entities/user-group.entity';
 import { FilesService } from '../../files/file.service';
 import { MembershipsService } from '../../groups/services/memberships.service';
+import { ManagedCatalogs, UserRight } from '../../groups/services/user-groups.service';
 import { CatalogType } from '../../vendors/catalog.interface';
-import { CatalogFlags } from '../../vendors/entities/catalog.entity';
-import { EndedContracts, MyContract, MyContracts, MyContractsMembership } from '../types/my-contracts.type';
+import { CatalogEntity, CatalogFlags } from '../../vendors/entities/catalog.entity';
+import { EndedContracts, MyContract, MyContracts, MyContractsMembership, MyContractsRight } from '../types/my-contracts.type';
 import { toDay } from '../utils/to-day';
 import { PaymentsService } from './payments.service';
 import { SubscriptionSharesService } from './subscription-shares.service';
@@ -40,19 +42,37 @@ export class MyContractsService {
   constructor(
     @InjectRepository(CsaSubscriptionEntity)
     private readonly subscriptionsRepo: Repository<CsaSubscriptionEntity>,
+    @InjectRepository(CatalogEntity)
+    private readonly catalogsRepo: Repository<CatalogEntity>,
     private readonly membershipsService: MembershipsService,
     private readonly paymentsService: PaymentsService,
     private readonly subscriptionSharesService: SubscriptionSharesService,
     private readonly filesService: FilesService,
   ) {}
 
-  async getMyContracts(userId: number, group: GroupEntity, now: Date): Promise<MyContracts> {
-    const [balance, membership, contracts] = await Promise.all([
+  async getMyContracts(userGroup: UserGroupEntity, managedCatalogs: ManagedCatalogs, now: Date): Promise<MyContracts> {
+    const { userId } = userGroup;
+    const group = await userGroup.group;
+    const [balance, membership, rights, contracts] = await Promise.all([
       this.paymentsService.getUserBalance(userId, group.id),
       this.getMembership(userId, group),
-      this.getContracts(userId, group.id, now),
+      this.getRights(userGroup),
+      this.getContracts(userId, group.id, managedCatalogs, now),
     ]);
-    return { userId, balance, membership, contracts };
+    return { userId, balance, membership, rights, contracts };
+  }
+
+  /** Un droit par ligne, et un par catalogue pour la gestion de certains catalogues */
+  private async getRights(userGroup: UserGroupEntity): Promise<MyContractsRight[]> {
+    const rights = (userGroup.rights ?? []).flatMap(({ right, params }) =>
+      right === UserRight.catalogAdmin && params
+        ? params.map((id) => ({ right, catalogId: Number(id) }))
+        : [{ right, catalogId: null }],
+    );
+    const catalogIds = rights.flatMap(({ catalogId }) => (catalogId === null ? [] : [catalogId]));
+    const catalogs = catalogIds.length ? await this.catalogsRepo.findByIds(catalogIds, { select: ['id', 'name'] }) : [];
+    const names = new Map(catalogs.map(({ id, name }) => [id, name]));
+    return rights.map((right) => ({ ...right, catalogName: names.get(right.catalogId) ?? null }));
   }
 
   private async getMembership(userId: number, group: GroupEntity): Promise<MyContractsMembership | null> {
@@ -67,29 +87,49 @@ export class MyContractsService {
   }
 
   /** Contrats en cours ou à venir d'un membre : variables, puis classiques, par nom de catalogue */
-  async getContracts(userId: number, groupId: number, now: Date): Promise<MyContract[]> {
+  async getContracts(
+    userId: number,
+    groupId: number,
+    managedCatalogs: ManagedCatalogs,
+    now: Date,
+  ): Promise<MyContract[]> {
     const rows = await this.createQuery(userId, groupId)
       .andWhere('subscription.endDate >= :now', { now })
       .orderBy('catalog.type', 'DESC')
       .addOrderBy('catalog.name', 'ASC')
       .addOrderBy('subscription.startDate', 'ASC')
       .getRawMany<ContractRow>();
-    return this.toContracts(rows, userId);
+    return this.toContracts(rows, userId, managedCatalogs);
   }
 
-  /** Contrats terminés d'un membre, commencés à partir de 2023, du plus récent au plus ancien ; la première page est 0 */
-  async getEndedContracts(userId: number, groupId: number, page: number, now: Date): Promise<EndedContracts> {
+  /**
+   * Une page des contrats terminés d'un membre, commencés à partir de 2023, du plus récent au plus ancien.
+   * La première page est 0. Le solde n'est pas en base : le filtre sur les soldes calcule ceux de tous les contrats.
+   */
+  async getEndedContracts(
+    userId: number,
+    groupId: number,
+    { page, onlyUnbalanced }: { page: number; onlyUnbalanced: boolean },
+    managedCatalogs: ManagedCatalogs,
+    now: Date,
+  ): Promise<EndedContracts> {
+    const pageSize = ENDED_CONTRACTS_PAGE_SIZE;
+    const offset = Math.max(page, 0) * pageSize;
     const query = this.createQuery(userId, groupId)
       .andWhere('subscription.endDate < :now', { now })
-      .andWhere('subscription.startDate >= :firstStartDate', { firstStartDate: FIRST_START_DATE });
-    const total = await query.getCount();
-    const rows = await query
+      .andWhere('subscription.startDate >= :firstStartDate', { firstStartDate: FIRST_START_DATE })
       .orderBy('subscription.endDate', 'DESC')
-      .addOrderBy('subscription.id', 'DESC')
-      .offset(Math.max(page, 0) * ENDED_CONTRACTS_PAGE_SIZE)
-      .limit(ENDED_CONTRACTS_PAGE_SIZE)
-      .getRawMany<ContractRow>();
-    return { total, pageSize: ENDED_CONTRACTS_PAGE_SIZE, contracts: await this.toContracts(rows, userId) };
+      .addOrderBy('subscription.id', 'DESC');
+
+    if (onlyUnbalanced) {
+      const contracts = await this.toContracts(await query.getRawMany<ContractRow>(), userId, managedCatalogs);
+      const unbalanced = contracts.filter(({ balance }) => balance !== 0);
+      return { total: unbalanced.length, pageSize, contracts: unbalanced.slice(offset, offset + pageSize) };
+    }
+
+    const total = await query.getCount();
+    const rows = await query.offset(offset).limit(pageSize).getRawMany<ContractRow>();
+    return { total, pageSize, contracts: await this.toContracts(rows, userId, managedCatalogs) };
   }
 
   private createQuery(userId: number, groupId: number): SelectQueryBuilder<CsaSubscriptionEntity> {
@@ -118,7 +158,11 @@ export class MyContractsService {
       .andWhere('(subscription.userId = :userId OR subscription.userId2 = :userId)', { userId });
   }
 
-  private async toContracts(rows: ContractRow[], userId: number): Promise<MyContract[]> {
+  private async toContracts(
+    rows: ContractRow[],
+    userId: number,
+    managedCatalogs: ManagedCatalogs,
+  ): Promise<MyContract[]> {
     const shares = await this.subscriptionSharesService.getShares(rows.map(({ id }) => id));
     const getBalance = (row: ContractRow): number => {
       const payerId = row.splitPayments ? userId : row.userId;
@@ -133,6 +177,7 @@ export class MyContractsService {
       vendorImage: row.vendorImageId === null ? null : this.filesService.getUrl(row.vendorImageId),
       isConstantOrders: row.catalogType === CatalogType.TYPE_CONSTORDERS,
       contractPdfEnabled: hasFlag(CatalogFlags.ContractPdfEnabled, row.catalogFlags),
+      canManagePayments: managedCatalogs === 'all' || managedCatalogs.includes(row.catalogId),
       startDate: toDay(row.startDate),
       endDate: toDay(row.endDate),
       isHolder: row.userId === userId,

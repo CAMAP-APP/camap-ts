@@ -20,6 +20,7 @@ const MY_CONTRACTS = gql`
     myContracts(groupId: $groupId) {
       balance
       membership { isValid periodName }
+      rights { right catalogId catalogName }
       contracts {
         id catalogId catalogName vendorImage isConstantOrders contractPdfEnabled isHolder balance
         user { lastName }
@@ -36,8 +37,10 @@ const MEMBER_CONTRACTS = gql`
 `;
 
 const ENDED_CONTRACTS = gql`
-  query endedContracts($groupId: Int!, $userId: Int!, $page: Int!) {
-    endedContracts(groupId: $groupId, userId: $userId, page: $page) { total pageSize contracts { id balance } }
+  query endedContracts($groupId: Int!, $userId: Int!, $page: Int!, $onlyUnbalanced: Boolean) {
+    endedContracts(groupId: $groupId, userId: $userId, page: $page, onlyUnbalanced: $onlyUnbalanced) {
+      total pageSize contracts { id balance canManagePayments }
+    }
   }
 `;
 
@@ -205,8 +208,8 @@ describe('My contracts (e2e)', () => {
     expect((await queryMember(manager, other.zoe.id)).errors).toHaveLength(1);
   });
 
-  const queryEnded = (user: UserEntity | undefined, groupId: number, userId: number, page = 0) =>
-    createApolloClient(testHelper, user).query({ query: ENDED_CONTRACTS, variables: { groupId, userId, page } });
+  const queryEnded = (user: UserEntity | undefined, groupId: number, userId: number, page = 0, onlyUnbalanced?: boolean) =>
+    createApolloClient(testHelper, user).query({ query: ENDED_CONTRACTS, variables: { groupId, userId, page, onlyUnbalanced } });
 
   it('gives the ended contracts page by page, the most recent first', async () => {
     const { group, zoe, recentSubscription, oldSubscription } = await genData();
@@ -228,6 +231,75 @@ describe('My contracts (e2e)', () => {
       { id: recentSubscription.id, balance: -30 },
       { id: oldSubscription.id, balance: -30 },
     ]);
+  });
+
+  it('keeps only the ended contracts with a balance when asked, debts and credits', async () => {
+    const { group, zoe, recentSubscription, oldSubscription } = await genData();
+    const catalog = await recentSubscription.catalog;
+    const pay = async (subscription: CsaSubscriptionEntity, amount: number) =>
+      generators.genOperation({
+        amount,
+        type: OperationType.Payment,
+        csaSubscriptionIdOrEntity: subscription,
+        userIdOrEntity: zoe,
+        groupIdOrEntity: group.id,
+      });
+    await pay(recentSubscription, 30);
+    const credit = await subscribe(catalog, zoe);
+    await pay(credit, 35);
+
+    const all = (await queryEnded(zoe, group.id, zoe.id)).data.endedContracts;
+    const unbalanced = (await queryEnded(zoe, group.id, zoe.id, 0, true)).data.endedContracts;
+
+    expect(all.total).toBe(3);
+    expect(unbalanced.total).toBe(2);
+    expect(unbalanced.contracts).toMatchObject([
+      { id: credit.id, balance: 5 },
+      { id: oldSubscription.id, balance: -30 },
+    ]);
+    expect((await queryEnded(zoe, group.id, zoe.id, 1, true)).data.endedContracts.contracts).toEqual([]);
+  });
+
+  it('gives the rights of the user, one line per catalog', async () => {
+    const { group, zoe, recentSubscription } = await genData();
+    const { id, name } = await recentSubscription.catalog;
+    const manager = await generators.genUser({ lastName: 'Manager' });
+    await generators.genUserGroup({
+      userIdOrEntity: manager,
+      groupIdOrEntity: group,
+      rights: [
+        { right: UserRight.members, params: null },
+        { right: UserRight.catalogAdmin, params: null },
+        { right: UserRight.catalogAdmin, params: [String(id)] },
+        { right: UserRight.catalogAdmin, params: ['999999'] },
+      ],
+    });
+
+    expect((await queryMyContracts(manager, group.id)).data.myContracts.rights).toEqual([
+      { right: 'Membership', catalogId: null, catalogName: null },
+      { right: 'ContractAdmin', catalogId: null, catalogName: null },
+      { right: 'ContractAdmin', catalogId: id, catalogName: name },
+      { right: 'ContractAdmin', catalogId: 999999, catalogName: null },
+    ]);
+    expect((await queryMyContracts(zoe, group.id)).data.myContracts.rights).toEqual([]);
+  });
+
+  it('says which payments the user can manage', async () => {
+    const { group, zoe, recentSubscription } = await genData();
+    const manager = await generators.genUser({ lastName: 'Manager' });
+    await generators.genUserGroup({
+      userIdOrEntity: manager,
+      groupIdOrEntity: group,
+      rights: [
+        { right: UserRight.members, params: null },
+        { right: UserRight.catalogAdmin, params: [String(recentSubscription.catalogId)] },
+      ],
+    });
+
+    const getRights = async (user: UserEntity) =>
+      (await queryEnded(user, group.id, zoe.id)).data.endedContracts.contracts.map((c) => c.canManagePayments);
+    expect(await getRights(manager)).toEqual([true, false]);
+    expect(await getRights(zoe)).toEqual([false, false]);
   });
 
   it('gives the ended contracts of a member to them and to the managers of the members only', async () => {

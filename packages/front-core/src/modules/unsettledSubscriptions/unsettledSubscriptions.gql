@@ -21,15 +21,3 @@ query UnsettledCatalogs($groupId: Int!) {
     }
   }
 }
-
-query MemberUnsettledSubscriptions($groupId: Int!, $userId: Int!) {
-  memberUnsettledSubscriptions(groupId: $groupId, userId: $userId) {
-    id
-    catalogName
-    vendorName
-    startDate
-    endDate
-    balance
-    canManagePayments
-  }
-}

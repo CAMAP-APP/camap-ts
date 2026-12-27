@@ -1,8 +1,7 @@
 import { MockedProvider, MockedResponse } from '@apollo/client/testing';
-import { MemberUnsettledSubscriptionsDocument, UnsettledCatalogsDocument } from '@gql';
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { UnsettledCatalogsDocument } from '@gql';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import React from 'react';
-import MemberUnsettledSubscriptions from './MemberUnsettledSubscriptions.module';
 import UnsettledCatalogs from './UnsettledCatalogs.module';
 
 jest.mock('@utils/hooks/use-camap-translation', () => {
@@ -36,21 +35,6 @@ const catalogsMock = (unsettledCatalogs: ReturnType<typeof catalog>[]): MockedRe
   result: { data: { unsettledCatalogs } },
 });
 
-const memberSubscription = (id: number, catalogName: string, canManagePayments: boolean) => ({
-  __typename: 'MemberUnsettledSubscription',
-  id,
-  catalogName,
-  vendorName: 'Ferme',
-  ...period,
-  balance: -12.5,
-  canManagePayments,
-});
-
-const memberMock = (memberUnsettledSubscriptions: ReturnType<typeof memberSubscription>[]): MockedResponse => ({
-  request: { query: MemberUnsettledSubscriptionsDocument, variables: { groupId: 1, userId: 2 } },
-  result: jest.fn(() => ({ data: { memberUnsettledSubscriptions } })),
-});
-
 describe('UnsettledCatalogs', () => {
   afterEach(cleanup);
 
@@ -77,40 +61,5 @@ describe('UnsettledCatalogs', () => {
   it('says when there is nothing to settle', async () => {
     const view = renderCatalogs(catalogsMock([]));
     await view.findByText('noCatalog');
-  });
-});
-
-describe('MemberUnsettledSubscriptions', () => {
-  afterEach(cleanup);
-
-  const renderMember = (mock: MockedResponse, isOwnPage?: boolean) =>
-    render(
-      <MockedProvider mocks={[mock]}>
-        <MemberUnsettledSubscriptions groupId={1} userId={2} isOwnPage={isOwnPage} />
-      </MockedProvider>,
-    );
-
-  it('links to the payments of the managed catalogs only', async () => {
-    const view = renderMember(
-      memberMock([memberSubscription(5, 'Pain', true), memberSubscription(6, 'Miel', false)]),
-    );
-
-    const managed = await view.findByText('Pain - Ferme');
-    expect(managed.getAttribute('href')).toBe('/contractAdmin/subscriptions/payments/5');
-    expect(view.getByText('Miel - Ferme').getAttribute('href')).toBeNull();
-  });
-
-  it('links to the own payments of the member on their page', async () => {
-    const view = renderMember(memberMock([memberSubscription(6, 'Miel', false)]), true);
-
-    const link = await view.findByText('Miel - Ferme');
-    expect(link.getAttribute('href')).toBe('/history/subscriptionPayments/6');
-  });
-
-  it('shows nothing when everything is settled', async () => {
-    const mock = memberMock([]);
-    const view = renderMember(mock);
-    await waitFor(() => expect(mock.result).toHaveBeenCalled());
-    expect(view.container.innerHTML).toBe('');
   });
 });

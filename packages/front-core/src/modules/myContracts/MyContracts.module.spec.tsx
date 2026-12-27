@@ -1,12 +1,12 @@
 import { MockedProvider, MockedResponse } from '@apollo/client/testing';
-import { MemberUnsettledSubscriptionsDocument, MyContractsDocument } from '@gql';
+import { MyContractsDocument } from '@gql';
 import { cleanup, render } from '@testing-library/react';
 import React from 'react';
 import MyContracts from './MyContracts.module';
 
 jest.mock('@utils/hooks/use-camap-translation', () => {
   const t = (key: string) => key;
-  return { useCamapTranslation: () => ({ t }) };
+  return { useCamapTranslation: () => ({ t, tAccount: t }) };
 });
 
 const member = (lastName: string) => ({ __typename: 'MassPaymentsMember', firstName: 'Zoé', lastName });
@@ -22,6 +22,7 @@ const contract = (id: number, catalogName: string, changes = {}) => ({
   contractPdfEnabled: false,
   startDate: '2026-01-01',
   endDate: '2026-12-31',
+  canManagePayments: false,
   isHolder: true,
   isSplit: false,
   user: member('Zola'),
@@ -30,28 +31,43 @@ const contract = (id: number, catalogName: string, changes = {}) => ({
   ...changes,
 });
 
+const right = (name: string, catalogId: number | null = null, catalogName: string | null = null) => ({
+  __typename: 'MyContractsRight',
+  right: name,
+  catalogId,
+  catalogName,
+});
+
 const renderPage = (
   contracts: ReturnType<typeof contract>[],
   membership: { isValid: boolean; periodName: string } | null = null,
+  rights: ReturnType<typeof right>[] = [],
 ) => {
   const mocks: MockedResponse[] = [
     {
       request: { query: MyContractsDocument, variables: { groupId: 1 } },
       result: {
         data: {
+          me: {
+            __typename: 'User',
+            id: 2,
+            notifications: {
+              __typename: 'UserNotifications',
+              hasEmailNotif4h: false,
+              hasEmailNotif24h: true,
+              hasEmailNotifOuverture: false,
+            },
+          },
           myContracts: {
             __typename: 'MyContracts',
             userId: 2,
             balance: -42.5,
             membership: membership && { __typename: 'MyContractsMembership', ...membership },
+            rights,
             contracts,
           },
         },
       },
-    },
-    {
-      request: { query: MemberUnsettledSubscriptionsDocument, variables: { groupId: 1, userId: 2 } },
-      result: { data: { memberUnsettledSubscriptions: [] } },
     },
   ];
   return render(
@@ -93,5 +109,28 @@ describe('MyContracts', () => {
 
     await view.findByText('noContract');
     expect(view.getByText('membershipToRenew')).toBeTruthy();
+  });
+
+  it('sums up the notifications, and has no rights block for a member without any right', async () => {
+    const view = renderPage([]);
+
+    const notification = await view.findByText('hasEmailNotif24h');
+    expect(notification.closest('li')?.querySelector('title')?.textContent).toBe('notificationOn');
+    expect(view.getAllByTitle('notificationOff')).toHaveLength(2);
+    expect(view.queryByText('rights.title')).toBeNull();
+  });
+
+  it('lists the rights of the member', async () => {
+    const view = renderPage([], null, [
+      right('Membership'),
+      right('ContractAdmin'),
+      right('ContractAdmin', 5, 'Pain'),
+      right('ContractAdmin', 6),
+    ]);
+
+    await view.findByText('rights.title');
+    for (const key of ['Membership', 'allCatalogs', 'catalog', 'deletedCatalog']) {
+      expect(view.getByText(`rights.${key}`)).toBeTruthy();
+    }
   });
 });

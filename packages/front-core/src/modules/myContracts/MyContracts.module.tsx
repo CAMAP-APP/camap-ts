@@ -5,10 +5,11 @@ import { useMyContractsQuery } from '@gql';
 import { Alert, Box, Grid, Stack, Typography } from '@mui/material';
 import { useCamapTranslation } from '@utils/hooks/use-camap-translation';
 import React from 'react';
-import MemberUnsettledSubscriptions from '../unsettledSubscriptions/MemberUnsettledSubscriptions.module';
 import Balance from './Balance';
 import ContractCards from './ContractCards';
 import EndedContracts from './EndedContracts';
+import NotificationsBlock from './NotificationsBlock';
+import RightsBlock from './RightsBlock';
 
 export interface MyContractsProps {
   groupId: number;
@@ -22,7 +23,7 @@ const MyContracts = ({ groupId }: MyContractsProps) => {
   if (error) return <ApolloErrorAlert error={error} />;
   if (!data) return <CircularProgressBox />;
 
-  const { userId, balance, membership, contracts } = data.myContracts;
+  const { userId, balance, membership, rights, contracts } = data.myContracts;
 
   return (
     <Grid container spacing={3} mb={4}>
@@ -43,7 +44,6 @@ const MyContracts = ({ groupId }: MyContractsProps) => {
             <Typography variant="body2" color="text.secondary">
               {t('since2023')}
             </Typography>
-            <MemberUnsettledSubscriptions groupId={groupId} userId={userId} isOwnPage />
           </Block>
           {membership && (
             <Block title={t('membership')}>
@@ -52,6 +52,8 @@ const MyContracts = ({ groupId }: MyContractsProps) => {
               </Alert>
             </Block>
           )}
+          <RightsBlock rights={rights} />
+          <NotificationsBlock notifications={data.me.notifications} />
         </Stack>
       </Grid>
     </Grid>

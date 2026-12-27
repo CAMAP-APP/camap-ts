@@ -24,17 +24,6 @@ const CATALOGS = gql`
   }
 `;
 
-const MEMBER = gql`
-  query memberUnsettledSubscriptions($groupId: Int!, $userId: Int!) {
-    memberUnsettledSubscriptions(groupId: $groupId, userId: $userId) {
-      id
-      catalogName
-      balance
-      canManagePayments
-    }
-  }
-`;
-
 const now = new Date();
 
 describe('Unsettled subscriptions (e2e)', () => {
@@ -111,10 +100,6 @@ describe('Unsettled subscriptions (e2e)', () => {
       adam,
       allCatalogsManager: await genMember(group, 'All', catalogAdmin(null)),
       olderManager: await genMember(group, 'Older', catalogAdmin([older.id.toString()])),
-      membersManager: await genMember(group, 'Members', [
-        { right: UserRight.members, params: null },
-        ...catalogAdmin([older.id.toString()]),
-      ]),
       zoeRecent: await subscribe(recent, zoe, { paid: 10 }),
       adamRecent: await subscribe(recent, adam, { user2: zoe }),
       zoeOlder: await subscribe(older, zoe, { paid: 29.99 }),
@@ -128,9 +113,6 @@ describe('Unsettled subscriptions (e2e)', () => {
 
   const queryCatalogs = (user: UserEntity | undefined, groupId: number) =>
     createApolloClient(testHelper, user).query({ query: CATALOGS, variables: { groupId } });
-
-  const queryMember = (user: UserEntity | undefined, groupId: number, userId: number) =>
-    createApolloClient(testHelper, user).query({ query: MEMBER, variables: { groupId, userId } });
 
   it('lists the ended catalogs with negative balances, latest first', async () => {
     const { group, recent, older, allCatalogsManager, zoeRecent, adamRecent, zoeOlder } = await genData();
@@ -173,40 +155,6 @@ describe('Unsettled subscriptions (e2e)', () => {
     for (const user of [zoe, other.allCatalogsManager, undefined]) {
       expect((await queryCatalogs(user, group.id)).errors).toHaveLength(1);
     }
-  });
-
-  it('lists the unsettled subscriptions of a member, ended or not', async () => {
-    const { group, zoe, membersManager, zoeRecent, zoeOlder, zoeRunning } = await genData();
-
-    const { data, errors } = await queryMember(membersManager, group.id, zoe.id);
-
-    expect(errors).toBeUndefined();
-    expect(data.memberUnsettledSubscriptions).toEqual([
-      { id: zoeRecent.id, catalogName: 'recent', balance: -20, canManagePayments: false },
-      { id: zoeOlder.id, catalogName: 'older', balance: -0.01, canManagePayments: true },
-    ]);
-  });
-
-  it('lets the members read their own subscriptions', async () => {
-    const { group, zoe, zoeRecent, zoeOlder, zoeRunning } = await genData();
-    const other = await genData();
-
-    const { data, errors } = await queryMember(zoe, group.id, zoe.id);
-
-    expect(errors).toBeUndefined();
-    expect(data.memberUnsettledSubscriptions.map(({ id }) => id)).toEqual([zoeRecent.id, zoeOlder.id]);
-    expect(data.memberUnsettledSubscriptions.some(({ canManagePayments }) => canManagePayments)).toBe(false);
-    expect((await queryMember(zoe, other.group.id, zoe.id)).errors).toHaveLength(1);
-  });
-
-  it('refuses the subscriptions of a member to the other users, and of a user out of the group', async () => {
-    const { group, zoe, adam, allCatalogsManager, membersManager } = await genData();
-    const other = await genData();
-
-    for (const user of [adam, allCatalogsManager, other.membersManager, undefined]) {
-      expect((await queryMember(user, group.id, zoe.id)).errors).toHaveLength(1);
-    }
-    expect((await queryMember(membersManager, group.id, other.zoe.id)).errors).toHaveLength(1);
   });
 
   it('rounds the orders like the other pages', async () => {

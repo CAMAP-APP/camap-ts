@@ -6,6 +6,7 @@ fragment MyContractFields on MyContract {
   vendorImage
   isConstantOrders
   contractPdfEnabled
+  canManagePayments
   startDate
   endDate
   isHolder
@@ -22,12 +23,21 @@ fragment MyContractFields on MyContract {
 }
 
 query MyContracts($groupId: Int!) {
+  me {
+    id
+    ...NotificationsUser
+  }
   myContracts(groupId: $groupId) {
     userId
     balance
     membership {
       isValid
       periodName
+    }
+    rights {
+      right
+      catalogId
+      catalogName
     }
     contracts {
       ...MyContractFields
@@ -41,8 +51,8 @@ query MemberContracts($groupId: Int!, $userId: Int!) {
   }
 }
 
-query EndedContracts($groupId: Int!, $userId: Int!, $page: Int!) {
-  endedContracts(groupId: $groupId, userId: $userId, page: $page) {
+query EndedContracts($groupId: Int!, $userId: Int!, $page: Int!, $onlyUnbalanced: Boolean!) {
+  endedContracts(groupId: $groupId, userId: $userId, page: $page, onlyUnbalanced: $onlyUnbalanced) {
     total
     pageSize
     contracts {

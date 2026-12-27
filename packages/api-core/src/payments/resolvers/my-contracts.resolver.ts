@@ -15,7 +15,7 @@ export class MyContractsResolver {
     private readonly userGroupsService: UserGroupsService,
   ) {}
 
-  /** Contrats, solde et adhésion de l'utilisateur connecté dans un de ses groupes */
+  /** Contrats, solde, adhésion et droits de l'utilisateur connecté dans un de ses groupes */
   @Query(() => MyContracts)
   async myContracts(
     @Args('groupId', { type: () => Int }) groupId: number,
@@ -24,7 +24,8 @@ export class MyContractsResolver {
     const userGroup = await this.userGroupsService.get(currentUser, groupId);
     if (!userGroup) throw new ForbiddenException('You are not a member of this group');
 
-    return this.myContractsService.getMyContracts(currentUser.id, await userGroup.group, new Date());
+    const managedCatalogs = await this.userGroupsService.getManagedCatalogs(currentUser, groupId);
+    return this.myContractsService.getMyContracts(userGroup, managedCatalogs, new Date());
   }
 
   /** Contrats en cours d'un membre, pour les gestionnaires des membres du groupe */
@@ -39,7 +40,8 @@ export class MyContractsResolver {
     }
     if (!(await this.userGroupsService.get(userId, groupId))) throw new NotFoundException();
 
-    return this.myContractsService.getContracts(userId, groupId, new Date());
+    const managedCatalogs = await this.userGroupsService.getManagedCatalogs(currentUser, groupId);
+    return this.myContractsService.getContracts(userId, groupId, managedCatalogs, new Date());
   }
 
   /** Contrats terminés d'un membre, page par page : lisibles par lui-même et par les gestionnaires des membres */
@@ -48,6 +50,7 @@ export class MyContractsResolver {
     @Args('groupId', { type: () => Int }) groupId: number,
     @Args('userId', { type: () => Int }) userId: number,
     @Args('page', { type: () => Int, description: 'La première page est 0' }) page: number,
+    @Args('onlyUnbalanced', { defaultValue: false, description: 'Seulement les soldes non nuls' }) onlyUnbalanced: boolean,
     @CurrentUser() currentUser: UserEntity,
   ): Promise<EndedContracts> {
     const isOwnAccount = currentUser.id === userId;
@@ -56,6 +59,8 @@ export class MyContractsResolver {
     }
     if (!(await this.userGroupsService.get(userId, groupId))) throw new NotFoundException();
 
-    return this.myContractsService.getEndedContracts(userId, groupId, page, new Date());
+    const managedCatalogs = await this.userGroupsService.getManagedCatalogs(currentUser, groupId);
+    const filter = { page, onlyUnbalanced };
+    return this.myContractsService.getEndedContracts(userId, groupId, filter, managedCatalogs, new Date());
   }
 }
