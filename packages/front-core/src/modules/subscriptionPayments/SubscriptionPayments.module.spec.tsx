@@ -87,4 +87,20 @@ describe('SubscriptionPayments', () => {
     for (const text of ['splitHelp', 'insert', 'transfer', 'edit', 'delete']) expect(view.queryByText(text)).toBeNull();
     expect(view.getByText('back').getAttribute('href')).toBe('/history');
   });
+
+  it('goes back to the member sheet the manager comes from', async () => {
+    const referrer = jest.spyOn(document, 'referrer', 'get');
+    const getBackUrl = async (from: string) => {
+      referrer.mockReturnValue(from);
+      const view = renderPage([share(1, 'Zola', 60, 60)]);
+      const url = (await view.findByText('back')).getAttribute('href');
+      cleanup();
+      return url;
+    };
+
+    expect(await getBackUrl(`${window.location.origin}/member/view/12`)).toBe('/member/view/12');
+    expect(await getBackUrl(`${window.location.origin}/home`)).toBe('/history');
+    expect(await getBackUrl('https://example.org/member/view/12')).toBe('/history');
+    referrer.mockRestore();
+  });
 });

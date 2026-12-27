@@ -12,6 +12,13 @@ export interface SubscriptionPaymentsProps {
   token?: string;
 }
 
+/** Fiche du membre d'où vient un gestionnaire des membres, sinon « Mes contrats » */
+const getReadOnlyBackUrl = (): string => {
+  const { origin } = window.location;
+  const path = document.referrer.startsWith(`${origin}/`) ? document.referrer.slice(origin.length) : '';
+  return /^\/member\/view\/\d+$/.test(path) ? path : '/history';
+};
+
 /** Commandes et paiements d'une souscription, par membre s'ils se partagent le paiement */
 const SubscriptionPayments = ({ subscriptionId, token }: SubscriptionPaymentsProps) => {
   const { t } = useCamapTranslation({ t: 'subscription-payments' });
@@ -34,7 +41,7 @@ const SubscriptionPayments = ({ subscriptionId, token }: SubscriptionPaymentsPro
       {shares.map((share) => (
         <PaymentsShare key={share.userId} subscriptionId={subscriptionId} share={share} token={token} />
       ))}
-      <Button variant="outlined" href={token ? `/contractAdmin/subscriptions/${catalogId}` : '/history'}>
+      <Button variant="outlined" href={token ? `/contractAdmin/subscriptions/${catalogId}` : getReadOnlyBackUrl()}>
         {t('back')}
       </Button>
     </Box>
