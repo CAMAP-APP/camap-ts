@@ -58,12 +58,9 @@ const CsaCatalogSubscription = () => {
     onCloseAbsencesModal();
   };
 
-  if (
-    !subscription ||
-    !distributions ||
-    (subscription.absentDistribIds.length > 0 && !subscriptionAbsences)
-  )
-    return <CircularProgressBox />;
+  if (!subscription || !distributions) return <CircularProgressBox />;
+
+  const absentDistribIds = subscriptionAbsences?.absentDistribIds ?? subscription.absentDistribIds;
 
   const canEdit = subscription.canEdit && new Date(subscription.endDate) >= new Date();
 
@@ -109,7 +106,7 @@ const CsaCatalogSubscription = () => {
                   {postAbsencesError && (
                     <Alert severity="error">{postAbsencesError}</Alert>
                   )}
-                  {subscriptionAbsences?.absentDistribIds.map((id) => {
+                  {absentDistribIds.map((id) => {
                     const distribution = distributions.find((d) => d.id === id);
                     if (!distribution) return null;
                     return (
@@ -147,10 +144,10 @@ const CsaCatalogSubscription = () => {
                     })} ${t('onYourEngagementPeriod')}`
                   : t('numberOfDistributionsWithAbsences', {
                       distributions: subscription.distributions.length,
-                      absences: subscriptionAbsences!.absentDistribIds.length,
+                      absences: absentDistribIds.length,
                       effectiveDistributions:
                         subscription.distributions.length -
-                        subscriptionAbsences!.absentDistribIds.length,
+                        absentDistribIds.length,
                     })}
               </Typography>
             </SubBlock>

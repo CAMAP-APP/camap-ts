@@ -31,7 +31,15 @@ const subscription: RestCsaSubscription = {
   canMemberEditConstOrders: false,
 };
 
-const ContextDefaults = ({ canEdit, endDate = '2099-12-31' }: { canEdit: boolean; endDate?: string }) => {
+const ContextDefaults = ({
+  canEdit,
+  endDate = '2099-12-31',
+  hasAbsences = true,
+}: {
+  canEdit: boolean;
+  endDate?: string;
+  hasAbsences?: boolean;
+}) => {
   const context = React.useContext(CsaCatalogContext);
   const subscriptionAbsences = {
     startDate: '2026-01-01',
@@ -42,7 +50,13 @@ const ContextDefaults = ({ canEdit, endDate = '2099-12-31' }: { canEdit: boolean
     possibleAbsentDistribs: [],
   } as unknown as typeof context.subscriptionAbsences;
   return (
-    <CsaCatalogContext.Provider value={{ ...context, subscription: { ...subscription, canEdit, endDate }, subscriptionAbsences }}>
+    <CsaCatalogContext.Provider
+      value={{
+        ...context,
+        subscription: { ...subscription, canEdit, endDate },
+        subscriptionAbsences: hasAbsences ? subscriptionAbsences : undefined,
+      }}
+    >
       <CsaCatalogSubscription />
     </CsaCatalogContext.Provider>
   );
@@ -63,6 +77,12 @@ describe('CsaCatalogSubscription', () => {
     expect(view.getByText('payments')).toBeTruthy();
     expect(view.queryByText('change')).toBeNull();
     expect(view.queryByText('cancelSubscription')).toBeNull();
+  });
+
+  it('does not wait for the absences, refused to a members manager', () => {
+    const view = render(<ContextDefaults canEdit={false} hasAbsences={false} />);
+    expect(view.getByText('numberOfDistributionsWithAbsences')).toBeTruthy();
+    expect(view.queryByText('change')).toBeNull();
   });
 
   it('is read-only once the contract is ended', () => {
