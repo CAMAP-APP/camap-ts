@@ -37,7 +37,7 @@ const getPaymentsUrl = ({ id, canManagePayments }: MyContract, isOwnPage: boolea
 const EndedContractsTable = ({ groupId, userId, isOwnPage = false }: EndedContractsTableProps) => {
   const { t } = useCamapTranslation({ t: 'my-contracts' });
   const [page, setPage] = React.useState(0);
-  const [onlyUnbalanced, setOnlyUnbalanced] = React.useState(false);
+  const [onlyUnbalanced, setOnlyUnbalanced] = React.useState(true);
   const [openedContract, setOpenedContract] = React.useState<MyContract | null>(null);
   const { data, previousData, error } = useEndedContractsQuery({ variables: { groupId, userId, page, onlyUnbalanced } });
 
@@ -58,7 +58,7 @@ const EndedContractsTable = ({ groupId, userId, isOwnPage = false }: EndedContra
     <>
       <FormControlLabel
         control={<Switch checked={onlyUnbalanced} onChange={onOnlyUnbalancedChange} />}
-        label={t('onlyUnbalanced')}
+        label={t(onlyUnbalanced ? 'unbalanced' : 'allContracts')}
       />
       {total === 0 && <Typography>{t(onlyUnbalanced ? 'noUnbalancedContract' : 'noEndedContract')}</Typography>}
       {total > 0 && (

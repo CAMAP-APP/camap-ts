@@ -35,7 +35,7 @@ const contract = (id: number, catalogName: string, canManagePayments = false) =>
   canMoveAbsences: false,
 });
 
-const pageMock = (page: number, total: number, contracts: ReturnType<typeof contract>[], onlyUnbalanced = false) => ({
+const pageMock = (page: number, total: number, contracts: ReturnType<typeof contract>[], onlyUnbalanced = true) => ({
   request: { query: EndedContractsDocument, variables: { groupId: 1, userId: 2, page, onlyUnbalanced } },
   result: jest.fn(() => ({
     data: { endedContracts: { __typename: 'EndedContracts', total, pageSize: 1, contracts } },
@@ -77,19 +77,19 @@ describe('EndedContracts', () => {
     expect(links).toEqual(['/contractAdmin/subscriptions/payments/2']);
   });
 
-  it('goes back to the first page when it is filtered on the balances', async () => {
+  it('shows the unbalanced contracts by default, and goes back to the first page when the filter is removed', async () => {
     const view = renderEnded([
       pageMock(0, 2, [contract(1, 'Pain')]),
       pageMock(1, 2, [contract(2, 'Miel')]),
-      pageMock(0, 0, [], true),
+      pageMock(0, 1, [contract(3, 'Cidre')], false),
     ]);
     fireEvent.click(view.getByText('endedTitle'));
     fireEvent.click(await view.findByLabelText('nextPage'));
     await view.findByText('Miel - Ferme');
 
-    fireEvent.click(view.getByLabelText('onlyUnbalanced'));
-    await view.findByText('noUnbalancedContract');
-    expect(view.queryByRole('table')).toBeNull();
+    fireEvent.click(view.getByLabelText('unbalanced'));
+    await view.findByText('Cidre - Ferme');
+    expect(view.getByLabelText('allContracts')).toBeTruthy();
   });
 
   it('tells when the accounts of a contract are closed', async () => {
@@ -100,8 +100,11 @@ describe('EndedContracts', () => {
   });
 
   it('says when there is no ended contract', async () => {
-    const view = renderEnded([pageMock(0, 0, [])]);
+    const view = renderEnded([pageMock(0, 0, []), pageMock(0, 0, [], false)]);
     fireEvent.click(view.getByText('endedTitle'));
+    await view.findByText('noUnbalancedContract');
+    expect(view.queryByRole('table')).toBeNull();
+    fireEvent.click(view.getByLabelText('unbalanced'));
     await view.findByText('noEndedContract');
   });
 });
