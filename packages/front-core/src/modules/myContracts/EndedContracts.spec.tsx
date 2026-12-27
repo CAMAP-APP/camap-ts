@@ -31,6 +31,7 @@ const contract = (id: number, catalogName: string, canManagePayments = false) =>
   user: { __typename: 'MassPaymentsMember', firstName: 'Zoé', lastName: 'Zola' },
   user2: null,
   balance: 0,
+  paymentsClosed: false,
 });
 
 const pageMock = (page: number, total: number, contracts: ReturnType<typeof contract>[], onlyUnbalanced = false) => ({
@@ -88,6 +89,13 @@ describe('EndedContracts', () => {
     fireEvent.click(view.getByLabelText('onlyUnbalanced'));
     await view.findByText('noUnbalancedContract');
     expect(view.queryByRole('table')).toBeNull();
+  });
+
+  it('tells when the accounts of a contract are closed', async () => {
+    const closed = { ...contract(1, 'Pain'), balance: -30, paymentsClosed: true };
+    const view = renderEnded([pageMock(0, 1, [closed])]);
+    fireEvent.click(view.getByText('endedTitle'));
+    await view.findByText('paymentsClosed');
   });
 
   it('says when there is no ended contract', async () => {

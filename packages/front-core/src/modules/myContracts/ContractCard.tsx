@@ -4,7 +4,7 @@ import { Avatar, Box, Card, CardActionArea, Typography } from '@mui/material';
 import { formatUserName } from '@utils/fomat';
 import { useCamapTranslation } from '@utils/hooks/use-camap-translation';
 import React from 'react';
-import Balance from './Balance';
+import ContractBalance from './ContractBalance';
 
 export type MyContract = MyContractFieldsFragment;
 
@@ -19,7 +19,7 @@ const LOGO_SIZE = 56;
 /** Petite boîte cliquable, comme celles des contrats ouverts de la page d'accueil */
 const ContractCard = ({ contract, onOpen }: Props) => {
   const { t } = useCamapTranslation({ t: 'my-contracts' });
-  const { id, catalogId, catalogName, vendorName, vendorImage, isConstantOrders, isHolder, isSplit, balance } = contract;
+  const { id, catalogId, catalogName, vendorName, vendorImage, isConstantOrders, isHolder, isSplit } = contract;
   const otherMember = isHolder ? contract.user2 : contract.user;
   const shareLabel = onOpen ? 'memberShareBalance' : 'shareBalance';
   const balanceLabel = isSplit ? shareLabel : 'balance';
@@ -55,7 +55,7 @@ const ContractCard = ({ contract, onOpen }: Props) => {
           <Typography variant="caption" component="div" color="text.secondary">
             {t(balanceLabel)}
           </Typography>
-          <Balance amount={balance} />
+          <ContractBalance contract={contract} />
           <Typography variant="body2" color="primary">
             {t('details')}
           </Typography>

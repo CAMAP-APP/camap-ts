@@ -80,6 +80,7 @@ export type CatalogForm = {
   notifyVendorOnOrderEnd: Scalars['Boolean'];
   orderEndHoursBeforeDistrib?: Maybe<Scalars['Int']>;
   orderStartDaysBeforeDistrib?: Maybe<Scalars['Int']>;
+  paymentsClosed?: Maybe<Scalars['Boolean']>;
   startDate: Scalars['String'];
   stockManagement: Scalars['Boolean'];
   type: CatalogType;
@@ -168,6 +169,7 @@ export type CreateCatalogInput = {
   notifyVendorOnOrderEnd: Scalars['Boolean'];
   orderEndHoursBeforeDistrib?: InputMaybe<Scalars['Int']>;
   orderStartDaysBeforeDistrib?: InputMaybe<Scalars['Int']>;
+  paymentsClosed?: InputMaybe<Scalars['Boolean']>;
   startDate: Scalars['String'];
   stockManagement: Scalars['Boolean'];
   type: CatalogType;
@@ -894,6 +896,7 @@ export type MyContract = {
   isConstantOrders: Scalars['Boolean'];
   isHolder: Scalars['Boolean'];
   isSplit: Scalars['Boolean'];
+  paymentsClosed: Scalars['Boolean'];
   startDate: Scalars['String'];
   user: MassPaymentsMember;
   user2?: Maybe<MassPaymentsMember>;
@@ -1562,6 +1565,7 @@ export type UpdateCatalogInput = {
   notifyVendorOnOrderEnd: Scalars['Boolean'];
   orderEndHoursBeforeDistrib?: InputMaybe<Scalars['Int']>;
   orderStartDaysBeforeDistrib?: InputMaybe<Scalars['Int']>;
+  paymentsClosed?: InputMaybe<Scalars['Boolean']>;
   startDate: Scalars['String'];
   stockManagement: Scalars['Boolean'];
   usersCanOrder: Scalars['Boolean'];
@@ -1914,14 +1918,14 @@ export type InitVendorPageQueryVariables = Exact<{
 
 export type InitVendorPageQuery = { __typename?: 'Query', vendor: { __typename?: 'Vendor', id: number, name: string, nextDistributions: Array<{ __typename?: 'VendorDistributions', group: { __typename?: 'Group', id: number, name: string }, distributions: Array<{ __typename?: 'Distribution', id: number, date: any, catalogId: number, orderEndDate: any, orderStartDate: any, end: any, catalog: { __typename?: 'Catalog', id: number, name: string }, place: { __typename?: 'Place', id: number, name: string, address1?: string | null, city: string, zipCode: string, lng?: number | null, lat?: number | null }, multiDistrib: { __typename?: 'MultiDistrib', id: number, distribStartDate: any, distribEndDate: any } }> }> } };
 
-export type CatalogFormFieldsFragment = { __typename?: 'CatalogForm', id?: number | null, name: string, type: CatalogType, vendorName: string, vendorCity: string, contactId?: number | null, startDate: string, endDate: string, firstDistribId?: number | null, description?: string | null, usersCanOrder: boolean, stockManagement: boolean, displayPricesOnGroupPage: boolean, notifyVendorOnOrderEnd: boolean, notifyContactOnOrderEnd: boolean, contractPdfEnabled: boolean, orderStartDaysBeforeDistrib?: number | null, orderEndHoursBeforeDistrib?: number | null, distribMinOrdersTotal: number, catalogMinOrdersTotal: number, firstDistributionDay?: string | null, lastDistributionDay?: string | null, members: Array<{ __typename?: 'CatalogFormMember', id: number, firstName: string, lastName: string, firstName2?: string | null, lastName2?: string | null }>, multiDistribs: Array<{ __typename?: 'CatalogFormMultiDistrib', id: number, day: string, date: any, isParticipating: boolean, orderStartDate?: any | null, orderEndDate?: any | null, defaultOrderStartDate?: any | null, defaultOrderEndDate?: any | null }> };
+export type CatalogFormFieldsFragment = { __typename?: 'CatalogForm', id?: number | null, name: string, type: CatalogType, vendorName: string, vendorCity: string, contactId?: number | null, startDate: string, endDate: string, firstDistribId?: number | null, description?: string | null, usersCanOrder: boolean, stockManagement: boolean, displayPricesOnGroupPage: boolean, notifyVendorOnOrderEnd: boolean, notifyContactOnOrderEnd: boolean, contractPdfEnabled: boolean, orderStartDaysBeforeDistrib?: number | null, orderEndHoursBeforeDistrib?: number | null, distribMinOrdersTotal: number, catalogMinOrdersTotal: number, paymentsClosed?: boolean | null, firstDistributionDay?: string | null, lastDistributionDay?: string | null, members: Array<{ __typename?: 'CatalogFormMember', id: number, firstName: string, lastName: string, firstName2?: string | null, lastName2?: string | null }>, multiDistribs: Array<{ __typename?: 'CatalogFormMultiDistrib', id: number, day: string, date: any, isParticipating: boolean, orderStartDate?: any | null, orderEndDate?: any | null, defaultOrderStartDate?: any | null, defaultOrderEndDate?: any | null }> };
 
 export type CatalogFormQueryVariables = Exact<{
   catalogId: Scalars['Int'];
 }>;
 
 
-export type CatalogFormQuery = { __typename?: 'Query', catalogForm: { __typename?: 'CatalogForm', id?: number | null, name: string, type: CatalogType, vendorName: string, vendorCity: string, contactId?: number | null, startDate: string, endDate: string, firstDistribId?: number | null, description?: string | null, usersCanOrder: boolean, stockManagement: boolean, displayPricesOnGroupPage: boolean, notifyVendorOnOrderEnd: boolean, notifyContactOnOrderEnd: boolean, contractPdfEnabled: boolean, orderStartDaysBeforeDistrib?: number | null, orderEndHoursBeforeDistrib?: number | null, distribMinOrdersTotal: number, catalogMinOrdersTotal: number, firstDistributionDay?: string | null, lastDistributionDay?: string | null, members: Array<{ __typename?: 'CatalogFormMember', id: number, firstName: string, lastName: string, firstName2?: string | null, lastName2?: string | null }>, multiDistribs: Array<{ __typename?: 'CatalogFormMultiDistrib', id: number, day: string, date: any, isParticipating: boolean, orderStartDate?: any | null, orderEndDate?: any | null, defaultOrderStartDate?: any | null, defaultOrderEndDate?: any | null }> } };
+export type CatalogFormQuery = { __typename?: 'Query', catalogForm: { __typename?: 'CatalogForm', id?: number | null, name: string, type: CatalogType, vendorName: string, vendorCity: string, contactId?: number | null, startDate: string, endDate: string, firstDistribId?: number | null, description?: string | null, usersCanOrder: boolean, stockManagement: boolean, displayPricesOnGroupPage: boolean, notifyVendorOnOrderEnd: boolean, notifyContactOnOrderEnd: boolean, contractPdfEnabled: boolean, orderStartDaysBeforeDistrib?: number | null, orderEndHoursBeforeDistrib?: number | null, distribMinOrdersTotal: number, catalogMinOrdersTotal: number, paymentsClosed?: boolean | null, firstDistributionDay?: string | null, lastDistributionDay?: string | null, members: Array<{ __typename?: 'CatalogFormMember', id: number, firstName: string, lastName: string, firstName2?: string | null, lastName2?: string | null }>, multiDistribs: Array<{ __typename?: 'CatalogFormMultiDistrib', id: number, day: string, date: any, isParticipating: boolean, orderStartDate?: any | null, orderEndDate?: any | null, defaultOrderStartDate?: any | null, defaultOrderEndDate?: any | null }> } };
 
 export type UpdateCatalogMutationVariables = Exact<{
   catalogId: Scalars['Int'];
@@ -1929,7 +1933,7 @@ export type UpdateCatalogMutationVariables = Exact<{
 }>;
 
 
-export type UpdateCatalogMutation = { __typename?: 'Mutation', updateCatalog: { __typename?: 'UpdateCatalogResult', notices: Array<UpdateCatalogNotice>, catalog: { __typename?: 'CatalogForm', id?: number | null, name: string, type: CatalogType, vendorName: string, vendorCity: string, contactId?: number | null, startDate: string, endDate: string, firstDistribId?: number | null, description?: string | null, usersCanOrder: boolean, stockManagement: boolean, displayPricesOnGroupPage: boolean, notifyVendorOnOrderEnd: boolean, notifyContactOnOrderEnd: boolean, contractPdfEnabled: boolean, orderStartDaysBeforeDistrib?: number | null, orderEndHoursBeforeDistrib?: number | null, distribMinOrdersTotal: number, catalogMinOrdersTotal: number, firstDistributionDay?: string | null, lastDistributionDay?: string | null, members: Array<{ __typename?: 'CatalogFormMember', id: number, firstName: string, lastName: string, firstName2?: string | null, lastName2?: string | null }>, multiDistribs: Array<{ __typename?: 'CatalogFormMultiDistrib', id: number, day: string, date: any, isParticipating: boolean, orderStartDate?: any | null, orderEndDate?: any | null, defaultOrderStartDate?: any | null, defaultOrderEndDate?: any | null }> } } };
+export type UpdateCatalogMutation = { __typename?: 'Mutation', updateCatalog: { __typename?: 'UpdateCatalogResult', notices: Array<UpdateCatalogNotice>, catalog: { __typename?: 'CatalogForm', id?: number | null, name: string, type: CatalogType, vendorName: string, vendorCity: string, contactId?: number | null, startDate: string, endDate: string, firstDistribId?: number | null, description?: string | null, usersCanOrder: boolean, stockManagement: boolean, displayPricesOnGroupPage: boolean, notifyVendorOnOrderEnd: boolean, notifyContactOnOrderEnd: boolean, contractPdfEnabled: boolean, orderStartDaysBeforeDistrib?: number | null, orderEndHoursBeforeDistrib?: number | null, distribMinOrdersTotal: number, catalogMinOrdersTotal: number, paymentsClosed?: boolean | null, firstDistributionDay?: string | null, lastDistributionDay?: string | null, members: Array<{ __typename?: 'CatalogFormMember', id: number, firstName: string, lastName: string, firstName2?: string | null, lastName2?: string | null }>, multiDistribs: Array<{ __typename?: 'CatalogFormMultiDistrib', id: number, day: string, date: any, isParticipating: boolean, orderStartDate?: any | null, orderEndDate?: any | null, defaultOrderStartDate?: any | null, defaultOrderEndDate?: any | null }> } } };
 
 export type NewCatalogFormQueryVariables = Exact<{
   groupId: Scalars['Int'];
@@ -1938,7 +1942,7 @@ export type NewCatalogFormQueryVariables = Exact<{
 }>;
 
 
-export type NewCatalogFormQuery = { __typename?: 'Query', newCatalogForm: { __typename?: 'CatalogForm', id?: number | null, name: string, type: CatalogType, vendorName: string, vendorCity: string, contactId?: number | null, startDate: string, endDate: string, firstDistribId?: number | null, description?: string | null, usersCanOrder: boolean, stockManagement: boolean, displayPricesOnGroupPage: boolean, notifyVendorOnOrderEnd: boolean, notifyContactOnOrderEnd: boolean, contractPdfEnabled: boolean, orderStartDaysBeforeDistrib?: number | null, orderEndHoursBeforeDistrib?: number | null, distribMinOrdersTotal: number, catalogMinOrdersTotal: number, firstDistributionDay?: string | null, lastDistributionDay?: string | null, members: Array<{ __typename?: 'CatalogFormMember', id: number, firstName: string, lastName: string, firstName2?: string | null, lastName2?: string | null }>, multiDistribs: Array<{ __typename?: 'CatalogFormMultiDistrib', id: number, day: string, date: any, isParticipating: boolean, orderStartDate?: any | null, orderEndDate?: any | null, defaultOrderStartDate?: any | null, defaultOrderEndDate?: any | null }> } };
+export type NewCatalogFormQuery = { __typename?: 'Query', newCatalogForm: { __typename?: 'CatalogForm', id?: number | null, name: string, type: CatalogType, vendorName: string, vendorCity: string, contactId?: number | null, startDate: string, endDate: string, firstDistribId?: number | null, description?: string | null, usersCanOrder: boolean, stockManagement: boolean, displayPricesOnGroupPage: boolean, notifyVendorOnOrderEnd: boolean, notifyContactOnOrderEnd: boolean, contractPdfEnabled: boolean, orderStartDaysBeforeDistrib?: number | null, orderEndHoursBeforeDistrib?: number | null, distribMinOrdersTotal: number, catalogMinOrdersTotal: number, paymentsClosed?: boolean | null, firstDistributionDay?: string | null, lastDistributionDay?: string | null, members: Array<{ __typename?: 'CatalogFormMember', id: number, firstName: string, lastName: string, firstName2?: string | null, lastName2?: string | null }>, multiDistribs: Array<{ __typename?: 'CatalogFormMultiDistrib', id: number, day: string, date: any, isParticipating: boolean, orderStartDate?: any | null, orderEndDate?: any | null, defaultOrderStartDate?: any | null, defaultOrderEndDate?: any | null }> } };
 
 export type CreateCatalogMutationVariables = Exact<{
   groupId: Scalars['Int'];
@@ -2304,14 +2308,14 @@ export type GetActiveVendorsFromGroupQueryVariables = Exact<{
 
 export type GetActiveVendorsFromGroupQuery = { __typename?: 'Query', getActiveVendorsFromGroup: Array<{ __typename?: 'Vendor', id: number, name: string, email?: string | null }> };
 
-export type MyContractFieldsFragment = { __typename?: 'MyContract', id: number, catalogId: number, catalogName: string, vendorName: string, vendorImage?: string | null, isConstantOrders: boolean, contractPdfEnabled: boolean, canManagePayments: boolean, startDate: string, endDate: string, isHolder: boolean, isSplit: boolean, balance: number, user: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string }, user2?: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string } | null };
+export type MyContractFieldsFragment = { __typename?: 'MyContract', id: number, catalogId: number, catalogName: string, vendorName: string, vendorImage?: string | null, isConstantOrders: boolean, contractPdfEnabled: boolean, canManagePayments: boolean, startDate: string, endDate: string, isHolder: boolean, isSplit: boolean, balance: number, paymentsClosed: boolean, user: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string }, user2?: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string } | null };
 
 export type MyContractsQueryVariables = Exact<{
   groupId: Scalars['Int'];
 }>;
 
 
-export type MyContractsQuery = { __typename?: 'Query', me: { __typename?: 'User', id: number, notifications: { __typename?: 'UserNotifications', hasEmailNotif4h: boolean, hasEmailNotif24h: boolean, hasEmailNotifOuverture: boolean } }, myContracts: { __typename?: 'MyContracts', userId: number, balance: number, membership?: { __typename?: 'MyContractsMembership', isValid: boolean, periodName: string } | null, rights: Array<{ __typename?: 'MyContractsRight', right: string, catalogId?: number | null, catalogName?: string | null }>, contracts: Array<{ __typename?: 'MyContract', id: number, catalogId: number, catalogName: string, vendorName: string, vendorImage?: string | null, isConstantOrders: boolean, contractPdfEnabled: boolean, canManagePayments: boolean, startDate: string, endDate: string, isHolder: boolean, isSplit: boolean, balance: number, user: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string }, user2?: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string } | null }> } };
+export type MyContractsQuery = { __typename?: 'Query', me: { __typename?: 'User', id: number, notifications: { __typename?: 'UserNotifications', hasEmailNotif4h: boolean, hasEmailNotif24h: boolean, hasEmailNotifOuverture: boolean } }, myContracts: { __typename?: 'MyContracts', userId: number, balance: number, membership?: { __typename?: 'MyContractsMembership', isValid: boolean, periodName: string } | null, rights: Array<{ __typename?: 'MyContractsRight', right: string, catalogId?: number | null, catalogName?: string | null }>, contracts: Array<{ __typename?: 'MyContract', id: number, catalogId: number, catalogName: string, vendorName: string, vendorImage?: string | null, isConstantOrders: boolean, contractPdfEnabled: boolean, canManagePayments: boolean, startDate: string, endDate: string, isHolder: boolean, isSplit: boolean, balance: number, paymentsClosed: boolean, user: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string }, user2?: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string } | null }> } };
 
 export type MemberContractsQueryVariables = Exact<{
   groupId: Scalars['Int'];
@@ -2319,7 +2323,7 @@ export type MemberContractsQueryVariables = Exact<{
 }>;
 
 
-export type MemberContractsQuery = { __typename?: 'Query', memberContracts: Array<{ __typename?: 'MyContract', id: number, catalogId: number, catalogName: string, vendorName: string, vendorImage?: string | null, isConstantOrders: boolean, contractPdfEnabled: boolean, canManagePayments: boolean, startDate: string, endDate: string, isHolder: boolean, isSplit: boolean, balance: number, user: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string }, user2?: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string } | null }> };
+export type MemberContractsQuery = { __typename?: 'Query', memberContracts: Array<{ __typename?: 'MyContract', id: number, catalogId: number, catalogName: string, vendorName: string, vendorImage?: string | null, isConstantOrders: boolean, contractPdfEnabled: boolean, canManagePayments: boolean, startDate: string, endDate: string, isHolder: boolean, isSplit: boolean, balance: number, paymentsClosed: boolean, user: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string }, user2?: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string } | null }> };
 
 export type EndedContractsQueryVariables = Exact<{
   groupId: Scalars['Int'];
@@ -2329,7 +2333,7 @@ export type EndedContractsQueryVariables = Exact<{
 }>;
 
 
-export type EndedContractsQuery = { __typename?: 'Query', endedContracts: { __typename?: 'EndedContracts', total: number, pageSize: number, contracts: Array<{ __typename?: 'MyContract', id: number, catalogId: number, catalogName: string, vendorName: string, vendorImage?: string | null, isConstantOrders: boolean, contractPdfEnabled: boolean, canManagePayments: boolean, startDate: string, endDate: string, isHolder: boolean, isSplit: boolean, balance: number, user: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string }, user2?: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string } | null }> } };
+export type EndedContractsQuery = { __typename?: 'Query', endedContracts: { __typename?: 'EndedContracts', total: number, pageSize: number, contracts: Array<{ __typename?: 'MyContract', id: number, catalogId: number, catalogName: string, vendorName: string, vendorImage?: string | null, isConstantOrders: boolean, contractPdfEnabled: boolean, canManagePayments: boolean, startDate: string, endDate: string, isHolder: boolean, isSplit: boolean, balance: number, paymentsClosed: boolean, user: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string }, user2?: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string } | null }> } };
 
 export type SubscriptionContractQueryVariables = Exact<{
   subscriptionId: Scalars['Int'];
@@ -2577,6 +2581,7 @@ export const CatalogFormFieldsFragmentDoc = gql`
   orderEndHoursBeforeDistrib
   distribMinOrdersTotal
   catalogMinOrdersTotal
+  paymentsClosed
   firstDistributionDay
   lastDistributionDay
   members {
@@ -2633,6 +2638,7 @@ export const MyContractFieldsFragmentDoc = gql`
     lastName
   }
   balance
+  paymentsClosed
 }
     `;
 export const ControlKeyUserInfosFragmentDoc = gql`

@@ -28,6 +28,7 @@ const contract = (id: number, catalogName: string, changes = {}) => ({
   user: member('Zola'),
   user2: null,
   balance: 0,
+  paymentsClosed: false,
   ...changes,
 });
 

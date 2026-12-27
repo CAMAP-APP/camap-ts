@@ -58,7 +58,7 @@ const MemberBalances = ({ groupId }: MemberBalancesProps) => {
         {t('title')}
       </Typography>
       <Alert severity="info" variant="standard" sx={{ mb: 2 }}>
-        {t('since2023')}
+        {t('help')}
       </Alert>
       <Grid container spacing={2}>
         <BalancesCard title={t('balanced')} color="text.primary" members={members.filter((m) => m.balance === 0)} />

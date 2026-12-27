@@ -31,6 +31,7 @@ const contract = (id: number, catalogName: string, isSplit = false) => ({
   user: { __typename: 'MassPaymentsMember', firstName: 'Zoé', lastName: 'Zola' },
   user2: null,
   balance: 0,
+  paymentsClosed: false,
 });
 
 const renderContracts = (memberContracts: ReturnType<typeof contract>[]) => {

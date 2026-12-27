@@ -13,6 +13,7 @@ import {
   CatalogIdentityFields,
   CatalogOptionsFields,
   CatalogOrdersFields,
+  CatalogPaymentsField,
   CatalogVolunteersField,
 } from './CatalogFormFields';
 
@@ -68,6 +69,7 @@ const CatalogFormLayout = ({
               {isNew && <CatalogVolunteersField />}
               <CatalogDescriptionField catalog={catalog} />
               <CatalogOptionsFields catalog={catalog} />
+              <CatalogPaymentsField />
 
               <Grid item xs={12} aria-live="polite">
                 {submitCount > 0 && !isValid && <Alert severity="error">{t('invalidForm')}</Alert>}

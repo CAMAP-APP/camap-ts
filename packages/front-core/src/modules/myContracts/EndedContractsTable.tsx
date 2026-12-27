@@ -18,7 +18,7 @@ import { formatDateFr } from '@utils/fomat';
 import { useCamapTranslation } from '@utils/hooks/use-camap-translation';
 import { parseISO } from 'date-fns';
 import React from 'react';
-import Balance from './Balance';
+import ContractBalance from './ContractBalance';
 import { MyContract } from './ContractCard';
 import ContractDetailsDialog from './ContractDetailsDialog';
 
@@ -87,7 +87,7 @@ const EndedContractsTable = ({ groupId, userId, isOwnPage = false }: EndedContra
                     })}
                   </TableCell>
                   <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                    <Balance amount={contract.balance} />
+                    <ContractBalance contract={contract} />
                   </TableCell>
                   <TableCell>{paymentsUrl && <Link href={paymentsUrl}>{t('payments')}</Link>}</TableCell>
                 </TableRow>

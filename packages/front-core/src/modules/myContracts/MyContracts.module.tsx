@@ -42,7 +42,7 @@ const MyContracts = ({ groupId }: MyContractsProps) => {
           <Block title={t('globalBalance')}>
             <Balance amount={balance} variant="h4" />
             <Typography variant="body2" color="text.secondary">
-              {t('since2023')}
+              {t('globalBalanceHelp')}
             </Typography>
           </Block>
           {membership && (

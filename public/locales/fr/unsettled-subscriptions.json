@@ -1,6 +1,6 @@
 {
   "title": "Catalogues terminés non soldés",
-  "help": "Catalogues terminés dont au moins une souscription a un solde négatif (paiements inférieurs aux commandes). Seules les souscriptions qui ont commencé à partir du 1er janvier 2023 sont prises en compte.",
+  "help": "Catalogues terminés dont au moins une souscription a un solde négatif (paiements inférieurs aux commandes). Les catalogues dont les comptes sont clos n'apparaissent pas : par défaut, 180 jours après leur fin. Pour changer ce choix, modifiez le catalogue.",
   "noCatalog": "Aucun catalogue terminé n'a de solde négatif.",
   "total": "Total restant à payer : {{amount}}",
   "period": "du {{startDate}} au {{endDate}}",
