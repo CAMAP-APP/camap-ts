@@ -139,15 +139,20 @@ export class UserGroupsService {
     return userGroup.rights.some((r) => r.right === UserRight.catalogAdmin && !r.params);
   }
 
-  /** Catalogues du groupe dont l'utilisateur a la gestion, comme `User.canManageContract()` de camap-hx. */
+  /**
+   * Catalogues du groupe dont l'utilisateur a la gestion, comme `User.canManageContract()` de camap-hx :
+   * ceux de ses droits, et ceux dont il est le producteur.
+   */
   async getManagedCatalogs(user: UserEntity, groupId: number): Promise<ManagedCatalogs> {
     if (await this.hasUnrestrictedCatalogAdminRight(user, groupId)) return 'all';
 
     const userGroup = await this.get(user, groupId);
-    const catalogIds = (userGroup?.rights ?? [])
+    if (!userGroup) return [];
+
+    const catalogIds = (userGroup.rights ?? [])
       .filter((r) => r.right === UserRight.catalogAdmin)
       .flatMap((r) => (r.params ?? []).map(Number));
-    return [...new Set(catalogIds)];
+    return [...new Set([...catalogIds, ...(await this.catalogsService.findIdsByVendorUser(user.id, groupId))])];
   }
 
   async canManageMessages(user: UserEntity, groupId: number): Promise<boolean> {

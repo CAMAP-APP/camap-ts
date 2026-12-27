@@ -11,6 +11,7 @@ import { OperationType } from '../src/payments/OperationType';
 import { SubscriptionSharesService } from '../src/payments/services/subscription-shares.service';
 import { UserEntity } from '../src/users/models/user.entity';
 import { CatalogEntity } from '../src/vendors/entities/catalog.entity';
+import { VendorEntity } from '../src/vendors/entities/vendor.entity';
 import { closeTestApp, createApolloClient, initTestApp, TestContextHelper } from './utils';
 
 const CATALOGS = gql`
@@ -146,6 +147,20 @@ describe('Unsettled subscriptions (e2e)', () => {
 
     expect(errors).toBeUndefined();
     expect(data.unsettledCatalogs.map(({ id }) => id)).toEqual([older.id]);
+  });
+
+  it('shows the vendor their own catalogs, without any given right', async () => {
+    const { group, recent } = await genData();
+    const vendorUser = await genMember(group, 'Vendor');
+    const vendorsRepo = testHelper.app.get<Repository<VendorEntity>>(getRepositoryToken(VendorEntity));
+    await vendorsRepo.update(recent.vendorId, { userId: vendorUser.id });
+
+    const { data, errors } = await queryCatalogs(vendorUser, group.id);
+
+    expect(errors).toBeUndefined();
+    expect(data.unsettledCatalogs.map(({ id }) => id)).toEqual([recent.id]);
+    const other = await genData();
+    expect((await queryCatalogs(vendorUser, other.group.id)).errors).toHaveLength(1);
   });
 
   it('refuses the catalogs to the other users', async () => {

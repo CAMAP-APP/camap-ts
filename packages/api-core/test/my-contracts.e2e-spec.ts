@@ -282,6 +282,12 @@ describe('My contracts (e2e)', () => {
       { right: 'ContractAdmin', catalogId: 999999, catalogName: null },
     ]);
     expect((await queryMyContracts(zoe, group.id)).data.myContracts.rights).toEqual([]);
+
+    const vendorsRepo = testHelper.app.get<Repository<VendorEntity>>(getRepositoryToken(VendorEntity));
+    await vendorsRepo.update((await recentSubscription.catalog).vendorId, { userId: zoe.id });
+    expect((await queryMyContracts(zoe, group.id)).data.myContracts.rights).toContainEqual(
+      { right: 'ContractAdmin', catalogId: id, catalogName: name },
+    );
   });
 
   it('says which payments the user can manage', async () => {

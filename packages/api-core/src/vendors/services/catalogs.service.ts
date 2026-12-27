@@ -38,6 +38,17 @@ export class CatalogsService {
     return this.catalogsRepo.findByIds(ids);
   }
 
+  /** Catalogues du groupe dont le producteur est cet utilisateur (`Catalog.claimedVendorContracts` de camap-hx) */
+  async findIdsByVendorUser(userId: number, groupId: number): Promise<number[]> {
+    const catalogs = await this.catalogsRepo
+      .createQueryBuilder('catalog')
+      .select('catalog.id', 'id')
+      .innerJoin('catalog.vendor', 'vendor')
+      .where('vendor.userId = :userId AND catalog.groupId = :groupId', { userId, groupId })
+      .getRawMany<{ id: number }>();
+    return catalogs.map(({ id }) => id);
+  }
+
   async findByContact(userId: number) {
     return this.catalogsRepo.find({ userId });
   }

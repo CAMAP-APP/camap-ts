@@ -56,19 +56,23 @@ export class MyContractsService {
     const [balance, membership, rights, contracts] = await Promise.all([
       this.paymentsService.getUserBalance(userId, group.id),
       this.getMembership(userId, group),
-      this.getRights(userGroup),
+      this.getRights(userGroup, managedCatalogs),
       this.getContracts(userId, group.id, managedCatalogs, now),
     ]);
     return { userId, balance, membership, rights, contracts };
   }
 
-  /** Un droit par ligne, et un par catalogue pour la gestion de certains catalogues */
-  private async getRights(userGroup: UserGroupEntity): Promise<MyContractsRight[]> {
-    const rights = (userGroup.rights ?? []).flatMap(({ right, params }) =>
+  /** Un droit par ligne, et un par catalogue pour la gestion de certains catalogues, y compris ceux dont le membre est le producteur */
+  private async getRights(userGroup: UserGroupEntity, managedCatalogs: ManagedCatalogs): Promise<MyContractsRight[]> {
+    const givenRights = (userGroup.rights ?? []).flatMap(({ right, params }) =>
       right === UserRight.catalogAdmin && params
         ? params.map((id) => ({ right, catalogId: Number(id) }))
         : [{ right, catalogId: null }],
     );
+    const vendorRights = (managedCatalogs === 'all' ? [] : managedCatalogs)
+      .filter((id) => !givenRights.some(({ catalogId }) => catalogId === id))
+      .map((catalogId) => ({ right: UserRight.catalogAdmin, catalogId }));
+    const rights = [...givenRights, ...vendorRights];
     const catalogIds = rights.flatMap(({ catalogId }) => (catalogId === null ? [] : [catalogId]));
     const catalogs = catalogIds.length ? await this.catalogsRepo.findByIds(catalogIds, { select: ['id', 'name'] }) : [];
     const names = new Map(catalogs.map(({ id, name }) => [id, name]));
