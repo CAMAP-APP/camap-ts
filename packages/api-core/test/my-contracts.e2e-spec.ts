@@ -7,6 +7,7 @@ import { CsaSubscriptionEntity } from '../src/groups/entities/csa-subscription.e
 import { GroupEntity } from '../src/groups/entities/group.entity';
 import { MembershipEntity } from '../src/groups/entities/membership.entity';
 import { UserRight } from '../src/groups/services/user-groups.service';
+import { SubscriptionContractService } from '../src/groups/subscription-contract/subscription-contract.service';
 import { OperationType } from '../src/payments/OperationType';
 import { FileEntity } from '../src/tools/models/file.entity';
 import { UserEntity } from '../src/users/models/user.entity';
@@ -288,6 +289,17 @@ describe('My contracts (e2e)', () => {
     expect((await queryMyContracts(zoe, group.id)).data.myContracts.rights).toContainEqual(
       { right: 'ContractAdmin', catalogId: id, catalogName: name },
     );
+  });
+
+  it('gives the PDF contract to the members and to the managers of the group only', async () => {
+    const { group, zoe, recentSubscription } = await genData();
+    const otherGroup = await generators.genGroup({});
+    const service = testHelper.app.get(SubscriptionContractService, { strict: false });
+
+    expect(await service.canAccess(zoe, recentSubscription)).toBe(true);
+    expect(await service.canAccess(await genManager(group), recentSubscription)).toBe(true);
+    expect(await service.canAccess(await genMember(group, 'Lea'), recentSubscription)).toBe(false);
+    expect(await service.canAccess(await genManager(otherGroup), recentSubscription)).toBe(false);
   });
 
   it('says which payments the user can manage', async () => {

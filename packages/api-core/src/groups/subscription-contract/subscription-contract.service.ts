@@ -51,11 +51,13 @@ export class SubscriptionContractService {
   }
 
   /**
-   * The subscriber(s) and the catalog managers can download the contract
+   * The subscriber(s), the catalog managers and the members managers can download the contract
    */
   async canAccess(user: UserEntity, subscription: CsaSubscriptionEntity): Promise<boolean> {
     if (subscription.userId === user.id || subscription.userId2 === user.id) return true;
-    return this.userGroupsService.canManageCatalog(user, await subscription.catalog);
+    const catalog = await subscription.catalog;
+    if (await this.userGroupsService.canManageCatalog(user, catalog)) return true;
+    return this.userGroupsService.canManageMembers(user, catalog.groupId);
   }
 
   /**
