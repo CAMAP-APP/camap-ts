@@ -416,6 +416,7 @@ type MyContract {
   user2: MassPaymentsMember
   isSplit: Boolean!
   balance: Float!
+  paymentsClosed: Boolean!
 }
 
 type EndedContracts {
@@ -577,6 +578,7 @@ type CatalogForm {
   orderEndHoursBeforeDistrib: Int
   distribMinOrdersTotal: Float!
   catalogMinOrdersTotal: Float!
+  paymentsClosed: Boolean
   firstDistributionDay: String
   lastDistributionDay: String
   members: [CatalogFormMember!]!
@@ -1008,6 +1010,7 @@ input UpdateCatalogInput {
   orderEndHoursBeforeDistrib: Int
   distribMinOrdersTotal: Float
   catalogMinOrdersTotal: Float
+  paymentsClosed: Boolean
 }
 
 input CreateCatalogInput {
@@ -1027,6 +1030,7 @@ input CreateCatalogInput {
   orderEndHoursBeforeDistrib: Int
   distribMinOrdersTotal: Float
   catalogMinOrdersTotal: Float
+  paymentsClosed: Boolean
   vendorId: Int!
   type: CatalogType!
   distributorNum: Int!

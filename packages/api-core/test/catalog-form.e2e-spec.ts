@@ -135,6 +135,34 @@ describe('Catalog form (e2e)', () => {
     return { group, contact, catalog, past, future, firstDistribId: past.multiDistribId };
   };
 
+  it('closes the accounts when asked, and updates the balances of the members', async () => {
+    const { group, contact, catalog, firstDistribId } = await genData();
+    const member = await generators.genUser({});
+    await generators.genUserGroup({ userIdOrEntity: member, groupIdOrEntity: group });
+    const subscription = await generators.genCsaSubscription({ catalogIdOrEntity: catalog, userIdOrEntity: member });
+    await generators.genUserOrder({
+      quantity: 3,
+      productPrice: 10,
+      productIdOrEntity: await generators.genProduct({ catalogIdOrEntity: catalog, price: 10 }),
+      userIdOrEntity: member,
+      csaSubscriptionIdOrEntity: subscription,
+    });
+    const save = async (paymentsClosed?: boolean | null) => {
+      const { errors } = await update(contact, catalog.id, { ...baseInput(contact.id, firstDistribId), paymentsClosed });
+      expect(errors).toBeUndefined();
+      return {
+        paymentsClosed: (await catalogsRepo.findOne(catalog.id)).paymentsClosed,
+        balance: (await userGroupsRepo.findOne({ userId: member.id, groupId: group.id })).balance,
+      };
+    };
+
+    expect(await save(true)).toEqual({ paymentsClosed: true, balance: 0 });
+    // champ absent : choix inchangé
+    expect(await save()).toEqual({ paymentsClosed: true, balance: 0 });
+    // même état que la clôture automatique : le choix n'est pas gardé
+    expect(await save(false)).toEqual({ paymentsClosed: null, balance: -30 });
+  });
+
   it('gives the data of the form', async () => {
     const { contact, catalog, past, future } = await genData();
     const { query } = createApolloClient(testHelper, contact);

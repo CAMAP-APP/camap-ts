@@ -8,11 +8,9 @@ import {
   UnsettledCatalog,
   UnsettledCatalogSubscription,
 } from '../types/unsettled-subscriptions.type';
+import { getOpenAccountsParams, OPEN_ACCOUNTS } from '../utils/open-accounts';
 import { toDay } from '../utils/to-day';
 import { SubscriptionSharesService } from './subscription-shares.service';
-
-/** Même limite que le solde global des membres (cf. PaymentsService) */
-export const FIRST_START_DATE = '2023-01-01';
 
 interface EndedCatalogRow {
   id: number;
@@ -38,7 +36,7 @@ export class UnsettledSubscriptionsService {
     private readonly subscriptionSharesService: SubscriptionSharesService,
   ) {}
 
-  /** Catalogues terminés du groupe, du plus récent au plus ancien, limités à ceux que l'utilisateur gère */
+  /** Catalogues terminés du groupe dont les comptes ne sont pas clos, du plus récent au plus ancien, limités à ceux que l'utilisateur gère */
   async findEndedCatalogs(groupId: number, managedCatalogs: ManagedCatalogs, now: Date): Promise<UnsettledCatalog[]> {
     if (managedCatalogs !== 'all' && managedCatalogs.length === 0) return [];
 
@@ -54,6 +52,7 @@ export class UnsettledSubscriptionsService {
       .innerJoin('subscription.user', 'user')
       .leftJoin('subscription.user2', 'user2')
       .andWhere('catalog.endDate < :now', { now })
+      .andWhere(OPEN_ACCOUNTS, getOpenAccountsParams(now))
       .orderBy('catalog.endDate', 'DESC')
       .addOrderBy('catalog.id', 'DESC');
     if (managedCatalogs !== 'all') query.andWhere('catalog.id IN (:...managedCatalogs)', { managedCatalogs });
@@ -87,10 +86,7 @@ export class UnsettledSubscriptionsService {
       .addSelect('vendor.name', 'vendorName')
       .innerJoin('subscription.catalog', 'catalog')
       .innerJoin('catalog.vendor', 'vendor')
-      .where('catalog.groupId = :groupId AND subscription.startDate >= :firstStartDate', {
-        groupId,
-        firstStartDate: FIRST_START_DATE,
-      });
+      .where('catalog.groupId = :groupId', { groupId });
   }
 
   /** Une ligne par membre dont la part a un solde négatif */

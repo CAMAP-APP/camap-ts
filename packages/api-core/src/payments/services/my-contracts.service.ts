@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { arePaymentsClosed } from 'camap-common';
 import { Repository, SelectQueryBuilder } from 'typeorm';
 import { hasFlag } from '../../common/haxeCompat';
 import { CsaSubscriptionEntity } from '../../groups/entities/csa-subscription.entity';
@@ -11,10 +12,10 @@ import { ManagedCatalogs, UserRight } from '../../groups/services/user-groups.se
 import { CatalogType } from '../../vendors/catalog.interface';
 import { CatalogEntity, CatalogFlags } from '../../vendors/entities/catalog.entity';
 import { EndedContracts, MyContract, MyContracts, MyContractsMembership, MyContractsRight } from '../types/my-contracts.type';
+import { getOpenAccountsParams, OPEN_ACCOUNTS } from '../utils/open-accounts';
 import { toDay } from '../utils/to-day';
 import { PaymentsService } from './payments.service';
 import { SubscriptionSharesService } from './subscription-shares.service';
-import { FIRST_START_DATE } from './unsettled-subscriptions.service';
 
 const ENDED_CONTRACTS_PAGE_SIZE = 10;
 
@@ -28,6 +29,9 @@ interface ContractRow {
   catalogName: string;
   catalogType: CatalogType;
   catalogFlags: number;
+  catalogEndDate: Date;
+  /** tinyint, null pour la clôture automatique */
+  paymentsClosed: number | null;
   vendorName: string;
   vendorImageId: number | null;
   firstName: string;
@@ -103,12 +107,12 @@ export class MyContractsService {
       .addOrderBy('catalog.name', 'ASC')
       .addOrderBy('subscription.startDate', 'ASC')
       .getRawMany<ContractRow>();
-    return this.toContracts(rows, userId, managedCatalogs);
+    return this.toContracts(rows, userId, managedCatalogs, now);
   }
 
   /**
-   * Une page des contrats terminés d'un membre, commencés à partir de 2023, du plus récent au plus ancien.
-   * La première page est 0. Le solde n'est pas en base : le filtre sur les soldes calcule ceux de tous les contrats.
+   * Une page des contrats terminés d'un membre, du plus récent au plus ancien. La première page est 0.
+   * Le filtre sur les soldes écarte les contrats dont les comptes sont clos ; le solde n'est pas en base, il calcule ceux de tous les autres.
    */
   async getEndedContracts(
     userId: number,
@@ -121,19 +125,19 @@ export class MyContractsService {
     const offset = Math.max(page, 0) * pageSize;
     const query = this.createQuery(userId, groupId)
       .andWhere('subscription.endDate < :now', { now })
-      .andWhere('subscription.startDate >= :firstStartDate', { firstStartDate: FIRST_START_DATE })
       .orderBy('subscription.endDate', 'DESC')
       .addOrderBy('subscription.id', 'DESC');
 
     if (onlyUnbalanced) {
-      const contracts = await this.toContracts(await query.getRawMany<ContractRow>(), userId, managedCatalogs);
+      const rows = await query.andWhere(OPEN_ACCOUNTS, getOpenAccountsParams(now)).getRawMany<ContractRow>();
+      const contracts = await this.toContracts(rows, userId, managedCatalogs, now);
       const unbalanced = contracts.filter(({ balance }) => balance !== 0);
       return { total: unbalanced.length, pageSize, contracts: unbalanced.slice(offset, offset + pageSize) };
     }
 
     const total = await query.getCount();
     const rows = await query.offset(offset).limit(pageSize).getRawMany<ContractRow>();
-    return { total, pageSize, contracts: await this.toContracts(rows, userId, managedCatalogs) };
+    return { total, pageSize, contracts: await this.toContracts(rows, userId, managedCatalogs, now) };
   }
 
   private createQuery(userId: number, groupId: number): SelectQueryBuilder<CsaSubscriptionEntity> {
@@ -148,6 +152,8 @@ export class MyContractsService {
       .addSelect('catalog.name', 'catalogName')
       .addSelect('catalog.type', 'catalogType')
       .addSelect('catalog.flags', 'catalogFlags')
+      .addSelect('catalog.endDate', 'catalogEndDate')
+      .addSelect('catalog.paymentsClosed', 'paymentsClosed')
       .addSelect('vendor.name', 'vendorName')
       .addSelect('vendor.imageId', 'vendorImageId')
       .addSelect('user.firstName', 'firstName')
@@ -166,6 +172,7 @@ export class MyContractsService {
     rows: ContractRow[],
     userId: number,
     managedCatalogs: ManagedCatalogs,
+    now: Date,
   ): Promise<MyContract[]> {
     const shares = await this.subscriptionSharesService.getShares(rows.map(({ id }) => id));
     const getBalance = (row: ContractRow): number => {
@@ -189,6 +196,10 @@ export class MyContractsService {
       user2: row.lastName2 === null ? null : { firstName: row.firstName2 ?? '', lastName: row.lastName2 },
       isSplit: Boolean(row.splitPayments) && row.lastName2 !== null,
       balance: getBalance(row),
+      paymentsClosed: arePaymentsClosed(
+        { paymentsClosed: row.paymentsClosed === null ? null : Boolean(row.paymentsClosed), endDate: row.catalogEndDate },
+        now,
+      ),
     }));
   }
 }

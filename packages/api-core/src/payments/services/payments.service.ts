@@ -1,7 +1,7 @@
 import { forwardRef, Inject, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { roundPrice } from 'camap-common';
-import { DeepPartial, In, Repository } from 'typeorm';
+import { DeepPartial, In, Repository, SelectQueryBuilder } from 'typeorm';
 import { Transactional } from 'typeorm-transactional-cls-hooked';
 import { checkDeleted } from '../../common/utils';
 import { UserGroupsService } from '../../groups/services/user-groups.service';
@@ -14,6 +14,17 @@ import {
 import { ON_THE_SPOT_PAYMENT_TYPES, PaymentTypeId } from '../interfaces';
 import { OperationType } from '../OperationType';
 import { CsaSubscriptionEntity } from '../../groups/entities/csa-subscription.entity';
+import { getOpenAccountsParams, OPEN_ACCOUNTS } from '../utils/open-accounts';
+import { SubscriptionSharesService } from './subscription-shares.service';
+
+export const BALANCE_TOLERANCE = 0.005;
+
+export interface WrongBalance {
+  userId: number;
+  groupId: number;
+  storedBalance: number;
+  expectedBalance: number;
+}
 
 @Injectable()
 export class PaymentsService {
@@ -26,6 +37,7 @@ export class PaymentsService {
     private readonly csasubscriptionsService: CsaSubscriptionsService,
     @InjectRepository(CsaSubscriptionEntity)
     private readonly subscriptionRepo: Repository<CsaSubscriptionEntity>,
+    private readonly subscriptionSharesService: SubscriptionSharesService,
   ) { }
 
   async findOneById(id: number, lock = false) {
@@ -167,33 +179,64 @@ export class PaymentsService {
   }
 
   /**
-   * Get User Balance
+   * Balance of a member: payments minus orders, for the catalogs of the group whose accounts are not closed.
+   * Same rule as PaymentService.updateUserBalance() in camap-hx.
    */
   async getUserBalance(userId: number, groupId: number): Promise<number> {
-    const result = await this.createBalanceQuery(groupId)
-      .andWhere('operation.userId = :userId', { userId })
-      .getRawOne<{ balance: number | null }>();
-    return roundPrice(result.balance ?? 0);
+    const subscriptions = await this.createOpenSubscriptionsQuery(groupId)
+      .leftJoin(OperationEntity, 'operation', 'operation.subscriptionId = sub.id AND operation.userId = :userId', { userId })
+      // a former second member keeps the operations of their share
+      .andWhere('(sub.userId = :userId OR sub.userId2 = :userId OR operation.id IS NOT NULL)', { userId })
+      .getRawMany<{ id: number }>();
+    return (await this.sumBalances(subscriptions)).get(userId) ?? 0;
   }
 
   /**
-   * Up to date balances of a whole group, by user id. The members without any operation are left out.
+   * Up to date balances of a whole group, by user id. The members without any open subscription are left out.
    */
   async getGroupBalances(groupId: number): Promise<Map<number, number>> {
-    const rows = await this.createBalanceQuery(groupId)
-      .addSelect('operation.userId', 'userId')
-      .groupBy('operation.userId')
-      .getRawMany<{ userId: number; balance: number }>();
-    return new Map(rows.map(({ userId, balance }) => [userId, roundPrice(balance)]));
+    return this.sumBalances(await this.createOpenSubscriptionsQuery(groupId).getRawMany<{ id: number }>());
   }
 
-  /** Only the operations linked to a subscription started from 2023 count (see also BalancesCheckService) */
-  private createBalanceQuery(groupId: number) {
-    return this.operationRepo
-      .createQueryBuilder('operation')
-      .select('SUM(operation.amount)', 'balance')
-      .innerJoin(CsaSubscriptionEntity, 'sub', 'operation.subscriptionId = sub.id')
-      .where('operation.groupId = :groupId AND YEAR(sub.startDate) > 2022', { groupId });
+  /** Members of the group whose stored balance is not up to date */
+  async findWrongBalances(groupId: number): Promise<WrongBalance[]> {
+    const expectedBalances = await this.getGroupBalances(groupId);
+    const members = await this.userGroupsService.find({ where: { groupId }, select: ['userId', 'groupId', 'balance'] });
+    return members
+      .map(({ userId, balance }) => ({
+        userId,
+        groupId,
+        storedBalance: balance,
+        expectedBalance: expectedBalances.get(userId) ?? 0,
+      }))
+      .filter(({ storedBalance, expectedBalance }) => Math.abs(storedBalance - expectedBalance) > BALANCE_TOLERANCE);
+  }
+
+  /** To call when the accounts of a catalog are closed or opened again */
+  @Transactional()
+  async updateGroupBalances(groupId: number): Promise<void> {
+    for (const { userId, expectedBalance } of await this.findWrongBalances(groupId)) {
+      await this.userGroupsService.update(userId, groupId, { balance: expectedBalance });
+    }
+  }
+
+  private createOpenSubscriptionsQuery(groupId: number): SelectQueryBuilder<CsaSubscriptionEntity> {
+    return this.subscriptionRepo
+      .createQueryBuilder('sub')
+      .select('sub.id', 'id')
+      .distinct(true)
+      .innerJoin('sub.catalog', 'catalog')
+      .where('catalog.groupId = :groupId', { groupId })
+      .andWhere(OPEN_ACCOUNTS, getOpenAccountsParams(new Date()));
+  }
+
+  private async sumBalances(subscriptions: { id: number }[]): Promise<Map<number, number>> {
+    const shares = await this.subscriptionSharesService.getShares(subscriptions.map(({ id }) => id));
+    const balances = new Map<number, number>();
+    [...shares.values()]
+      .flat()
+      .forEach(({ userId, balance }) => balances.set(userId, roundPrice((balances.get(userId) ?? 0) + balance)));
+    return balances;
   }
 
   /**

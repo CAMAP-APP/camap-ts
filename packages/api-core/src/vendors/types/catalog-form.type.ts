@@ -117,6 +117,10 @@ export class CatalogForm {
   @Field(() => Float)
   catalogMinOrdersTotal: number;
 
+  /** Comptes clos : choix de l'AMAP, null pour la clôture automatique après la fin du catalogue */
+  @Field(() => Boolean, { nullable: true })
+  paymentsClosed: boolean | null;
+
   /** Première et dernière distributions du catalogue : ses dates doivent les contenir */
   @Field(() => String, { nullable: true })
   firstDistributionDay: string | null;

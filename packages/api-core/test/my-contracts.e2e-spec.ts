@@ -40,7 +40,7 @@ const MEMBER_CONTRACTS = gql`
 const ENDED_CONTRACTS = gql`
   query endedContracts($groupId: Int!, $userId: Int!, $page: Int!, $onlyUnbalanced: Boolean) {
     endedContracts(groupId: $groupId, userId: $userId, page: $page, onlyUnbalanced: $onlyUnbalanced) {
-      total pageSize contracts { id balance canManagePayments }
+      total pageSize contracts { id balance canManagePayments paymentsClosed }
     }
   }
 `;
@@ -216,21 +216,26 @@ describe('My contracts (e2e)', () => {
     const { group, zoe, recentSubscription, oldSubscription } = await genData();
     const catalog = await recentSubscription.catalog;
     for (let i = 0; i < 10; i++) await subscribe(catalog, zoe);
-    // commencé avant 2023 : jamais listé
-    const veryOld = await subscribe(catalog, zoe);
-    await testHelper.app
-      .get<Repository<CsaSubscriptionEntity>>(getRepositoryToken(CsaSubscriptionEntity))
-      .update(veryOld.id, { startDate: new Date('2022-01-01') });
+    // comptes clos : listé avec son solde, sauf avec le filtre sur les soldes
+    const closedCatalog = await generators.genCatalog({
+      groupIdOrdEntity: group,
+      startDate: new Date('2021-01-01'),
+      endDate: new Date('2021-12-31'),
+    });
+    const closed = await subscribe(closedCatalog, zoe);
 
     const first = (await queryEnded(zoe, group.id, zoe.id)).data.endedContracts;
     const second = (await queryEnded(zoe, group.id, zoe.id, 1)).data.endedContracts;
 
-    expect(first).toMatchObject({ total: 12, pageSize: 10 });
+    expect(first).toMatchObject({ total: 13, pageSize: 10 });
     expect(first.contracts).toHaveLength(10);
-    expect(second.total).toBe(12);
+    const unbalanced = (await queryEnded(zoe, group.id, zoe.id, 0, true)).data.endedContracts;
+    expect(unbalanced.total).toBe(12);
+    expect(second.total).toBe(13);
     expect(second.contracts).toMatchObject([
-      { id: recentSubscription.id, balance: -30 },
-      { id: oldSubscription.id, balance: -30 },
+      { id: recentSubscription.id, balance: -30, paymentsClosed: false },
+      { id: oldSubscription.id, balance: -30, paymentsClosed: false },
+      { id: closed.id, balance: -30, paymentsClosed: true },
     ]);
   });
 

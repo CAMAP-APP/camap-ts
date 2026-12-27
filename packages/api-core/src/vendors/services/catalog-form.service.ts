@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, forwardRef, Inject, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { StockTracking } from 'camap-common';
+import { arePaymentsClosed, isPaymentsClosedByDefault, StockTracking } from 'camap-common';
 import { addYears, format, isValid, subYears } from 'date-fns';
 import { utcToZonedTime } from 'date-fns-tz';
 import { DeepPartial, Repository } from 'typeorm';
@@ -9,6 +9,7 @@ import { TZ_PARIS } from '../../common/constants';
 import { hasFlag, setFlag, unsetFlag } from '../../common/haxeCompat';
 import { VolunteerRoleEntity } from '../../groups/entities/volunteer-role.entity';
 import { UserGroupsService, UserRight } from '../../groups/services/user-groups.service';
+import { PaymentsService } from '../../payments/services/payments.service';
 import { DistributionEntity } from '../../shop/entities/distribution.entity';
 import { MultiDistribEntity } from '../../shop/entities/multi-distrib.entity';
 import { UserEntity } from '../../users/models/user.entity';
@@ -55,6 +56,8 @@ export class CatalogFormService {
     private readonly volunteerRolesRepo: Repository<VolunteerRoleEntity>,
     @Inject(forwardRef(() => UserGroupsService))
     private readonly userGroupsService: UserGroupsService,
+    @Inject(forwardRef(() => PaymentsService))
+    private readonly paymentsService: PaymentsService,
   ) {}
 
   async getForm(catalog: CatalogEntity): Promise<CatalogForm> {
@@ -135,6 +138,7 @@ export class CatalogFormService {
       orderEndHoursBeforeDistrib: catalog.orderEndHoursBeforeDistrib,
       distribMinOrdersTotal: catalog.distribMinOrdersTotal,
       catalogMinOrdersTotal: catalog.catalogMinOrdersTotal,
+      paymentsClosed: catalog.paymentsClosed ?? null,
       firstDistributionDay: distributionDays[0] ?? null,
       lastDistributionDay: distributionDays[distributionDays.length - 1] ?? null,
       members: await this.getPossibleContacts(catalog),
@@ -163,6 +167,11 @@ export class CatalogFormService {
     }
 
     const updatedCatalog = await this.catalogsRepo.findOneOrFail(catalog.id);
+    // un changement de la date de fin peut aussi clore ou rouvrir les comptes
+    const now = new Date();
+    if (arePaymentsClosed(catalog, now) !== arePaymentsClosed(updatedCatalog, now)) {
+      await this.paymentsService.updateGroupBalances(catalog.groupId);
+    }
     return { catalog: await this.getForm(updatedCatalog), notices };
   }
 
@@ -194,11 +203,13 @@ export class CatalogFormService {
         }
       : {};
 
+    const endDate = toDbDate(input.endDate, 23, 59, 59);
     const changes: Partial<CatalogEntity> = {
       name: input.name,
       userId: input.contactId,
       startDate: toDbDate(input.startDate, 0, 0, 0),
-      endDate: toDbDate(input.endDate, 23, 59, 59),
+      endDate,
+      paymentsClosed: this.getPaymentsClosed(catalog, input, endDate),
       firstDistribId: input.firstDistribId ?? null,
       description: input.description || null,
       flags: this.getUpdatedFlags(catalog, input),
@@ -206,6 +217,12 @@ export class CatalogFormService {
       ...variableOptions,
     };
     return { changes, notices };
+  }
+
+  /** Un choix égal à la clôture automatique n'est pas gardé : le catalogue se clôt toujours de lui-même après sa fin */
+  private getPaymentsClosed(catalog: CatalogEntity, input: UpdateCatalogInput, endDate: Date): boolean | null {
+    const paymentsClosed = input.paymentsClosed === undefined ? catalog.paymentsClosed : input.paymentsClosed;
+    return paymentsClosed === isPaymentsClosedByDefault(endDate, new Date()) ? null : paymentsClosed ?? null;
   }
 
   private async getDistributionDays(catalogId: number): Promise<string[]> {

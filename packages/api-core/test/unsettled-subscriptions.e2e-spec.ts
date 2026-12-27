@@ -85,9 +85,14 @@ describe('Unsettled subscriptions (e2e)', () => {
     const genCatalog = (name: string, startDate: Date, endDate: Date) =>
       generators.genCatalog({ name, groupIdOrdEntity: group, startDate, endDate });
     const recent = await genCatalog('recent', subMonths(now, 12), subMonths(now, 1));
-    const older = await genCatalog('older', subMonths(now, 24), subMonths(now, 13));
+    const older = await genCatalog('older', subMonths(now, 24), subMonths(now, 5));
     const running = await genCatalog('running', subMonths(now, 1), addMonths(now, 6));
-    const before2023 = await genCatalog('before2023', new Date(2022, 0, 1), new Date(2022, 11, 31));
+    const closed = await genCatalog('closed', subMonths(now, 24), subMonths(now, 7));
+    const keptOpen = await genCatalog('keptOpen', subMonths(now, 24), subMonths(now, 8));
+    const closedEarly = await genCatalog('closedEarly', subMonths(now, 12), subMonths(now, 1));
+    const catalogsRepo = testHelper.app.get<Repository<CatalogEntity>>(getRepositoryToken(CatalogEntity));
+    await catalogsRepo.update(keptOpen.id, { paymentsClosed: false });
+    await catalogsRepo.update(closedEarly.id, { paymentsClosed: true });
     const settled = await genCatalog('settled', subMonths(now, 12), subMonths(now, 1));
 
     const zoe = await genMember(group, 'Zola');
@@ -97,6 +102,7 @@ describe('Unsettled subscriptions (e2e)', () => {
       group,
       recent,
       older,
+      keptOpen,
       zoe,
       adam,
       allCatalogsManager: await genMember(group, 'All', catalogAdmin(null)),
@@ -107,7 +113,9 @@ describe('Unsettled subscriptions (e2e)', () => {
       // trop-perçu : ni affiché, ni déduit
       adamOlder: await subscribe(older, adam, { paid: 50 }),
       zoeRunning: await subscribe(running, zoe),
-      zoeBefore2023: await subscribe(before2023, zoe),
+      zoeClosed: await subscribe(closed, zoe),
+      zoeKeptOpen: await subscribe(keptOpen, zoe),
+      zoeClosedEarly: await subscribe(closedEarly, zoe),
       zoeSettled: await subscribe(settled, zoe, { paid: 30 }),
     };
   };
@@ -115,8 +123,8 @@ describe('Unsettled subscriptions (e2e)', () => {
   const queryCatalogs = (user: UserEntity | undefined, groupId: number) =>
     createApolloClient(testHelper, user).query({ query: CATALOGS, variables: { groupId } });
 
-  it('lists the ended catalogs with negative balances, latest first', async () => {
-    const { group, recent, older, allCatalogsManager, zoeRecent, adamRecent, zoeOlder } = await genData();
+  it('lists the ended catalogs with negative balances and open accounts, latest first', async () => {
+    const { group, recent, older, keptOpen, allCatalogsManager, zoeRecent, adamRecent, zoeOlder, zoeKeptOpen } = await genData();
 
     const { data, errors } = await queryCatalogs(allCatalogsManager, group.id);
 
@@ -136,6 +144,12 @@ describe('Unsettled subscriptions (e2e)', () => {
         name: 'older',
         balance: -0.01,
         subscriptions: [{ subscriptionId: zoeOlder.id, userId: zoeOlder.userId, user: { lastName: 'Zola' }, user2: null, balance: -0.01 }],
+      },
+      {
+        id: keptOpen.id,
+        name: 'keptOpen',
+        balance: -30,
+        subscriptions: [{ subscriptionId: zoeKeptOpen.id, userId: zoeKeptOpen.userId, user: { lastName: 'Zola' }, user2: null, balance: -30 }],
       },
     ]);
   });
