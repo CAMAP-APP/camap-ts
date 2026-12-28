@@ -32,7 +32,7 @@ const MyContracts = ({ groupId }: MyContractsProps) => {
           {t('title')}
         </Typography>
         {contracts.length === 0 && <Typography>{t('noContract')}</Typography>}
-        <ContractCards contracts={contracts} />
+        <ContractCards contracts={contracts} isOwnPage />
         <Box mt={4}>
           <EndedContracts groupId={groupId} userId={userId} isOwnPage />
         </Box>

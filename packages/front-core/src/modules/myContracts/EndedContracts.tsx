@@ -2,10 +2,10 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { Accordion, AccordionDetails, AccordionSummary, Typography } from '@mui/material';
 import { useCamapTranslation } from '@utils/hooks/use-camap-translation';
 import React from 'react';
-import EndedContractsTable, { EndedContractsTableProps } from './EndedContractsTable';
+import EndedContractsList, { EndedContractsListProps } from './EndedContractsList';
 
 /** Contrats terminés d'un membre : repliés, et chargés seulement à l'ouverture */
-const EndedContracts = (props: EndedContractsTableProps) => {
+const EndedContracts = (props: EndedContractsListProps) => {
   const { t } = useCamapTranslation({ t: 'my-contracts' });
 
   return (
@@ -16,7 +16,7 @@ const EndedContracts = (props: EndedContractsTableProps) => {
         </Typography>
       </AccordionSummary>
       <AccordionDetails>
-        <EndedContractsTable {...props} />
+        <EndedContractsList {...props} />
       </AccordionDetails>
     </Accordion>
   );

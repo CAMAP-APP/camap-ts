@@ -18,8 +18,6 @@
   "displayedRows": "{{from}}–{{to}} sur {{total}}",
   "nextPage": "Page suivante",
   "previousPage": "Page précédente",
-  "contract": "Contrat",
-  "periodTitle": "Période",
   "period": "du {{startDate}} au {{endDate}}",
   "globalBalance": "Solde global",
   "globalBalanceHelp": "Le solde ne compte pas les contrats dont les comptes sont clos : par défaut, 180 jours après la fin du contrat.",

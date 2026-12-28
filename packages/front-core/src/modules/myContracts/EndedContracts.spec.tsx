@@ -55,23 +55,24 @@ describe('EndedContracts', () => {
   it('loads the first page once opened, then the next one', async () => {
     const mocks = [pageMock(0, 2, [contract(1, 'Pain')]), pageMock(1, 2, [contract(2, 'Miel')])];
     const view = renderEnded(mocks, true);
-    expect(view.queryByRole('table')).toBeNull();
     expect(mocks[0].result).not.toHaveBeenCalled();
 
     fireEvent.click(view.getByText('endedTitle'));
-    await view.findByText('Pain - Ferme');
+    await view.findByText('Pain');
+    expect(view.getByText('period')).toBeTruthy();
+    expect(view.queryByText('details')).toBeNull();
     expect(view.getByText('payments').getAttribute('href')).toBe('/history/subscriptionPayments/1');
 
     fireEvent.click(view.getByLabelText('nextPage'));
-    fireEvent.click(await view.findByText('Miel - Ferme'));
-    expect(view.queryByText('Pain - Ferme')).toBeNull();
+    fireEvent.click(await view.findByText('Miel'));
+    expect(view.queryByText('Pain')).toBeNull();
     await view.findByText('subscription 2');
   });
 
   it('has no pagination for a single page, and links only to the payments the manager has access to', async () => {
     const view = renderEnded([pageMock(0, 1, [contract(1, 'Pain'), contract(2, 'Miel', true)])]);
     fireEvent.click(view.getByText('endedTitle'));
-    await view.findByText('Pain - Ferme');
+    await view.findByText('Pain');
     expect(view.queryByLabelText('nextPage')).toBeNull();
     const links = view.getAllByText('payments').map((link) => link.getAttribute('href'));
     expect(links).toEqual(['/contractAdmin/subscriptions/payments/2']);
@@ -85,10 +86,10 @@ describe('EndedContracts', () => {
     ]);
     fireEvent.click(view.getByText('endedTitle'));
     fireEvent.click(await view.findByLabelText('nextPage'));
-    await view.findByText('Miel - Ferme');
+    await view.findByText('Miel');
 
     fireEvent.click(view.getByLabelText('unbalanced'));
-    await view.findByText('Cidre - Ferme');
+    await view.findByText('Cidre');
     expect(view.getByLabelText('allContracts')).toBeTruthy();
   });
 
@@ -103,7 +104,6 @@ describe('EndedContracts', () => {
     const view = renderEnded([pageMock(0, 0, []), pageMock(0, 0, [], false)]);
     fireEvent.click(view.getByText('endedTitle'));
     await view.findByText('noUnbalancedContract');
-    expect(view.queryByRole('table')).toBeNull();
     fireEvent.click(view.getByLabelText('unbalanced'));
     await view.findByText('noEndedContract');
   });
