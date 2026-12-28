@@ -9,12 +9,13 @@ jest.mock('@utils/hooks/use-camap-translation', () => {
   return { useCamapTranslation: () => ({ t }) };
 });
 
-const share = (userId: number, lastName: string, ordersTotal: number, paid: number) => ({
+const share = (userId: number, lastName: string, ordersTotal: number, paid: number, canTransferBalance = false) => ({
   __typename: 'SubscriptionPaymentsShare',
   userId,
   user: { __typename: 'MassPaymentsMember', firstName: 'Zoé', lastName },
   ordersTotal,
   balance: paid - ordersTotal,
+  canTransferBalance,
   payments: paid
     ? [
         {
@@ -59,7 +60,7 @@ describe('SubscriptionPayments', () => {
   afterEach(cleanup);
 
   it('shows the share of each member, with the actions of the manager for each of them', async () => {
-    const view = renderPage([share(1, 'Zola', 60, 60), share(2, 'Adam', 40, 0)], 'abc');
+    const view = renderPage([share(1, 'Zola', 60, 60), share(2, 'Adam', 40, 0, true)], 'abc');
 
     await view.findByText('splitHelp');
     expect(view.getByText('chèque Zola')).toBeTruthy();
@@ -69,7 +70,8 @@ describe('SubscriptionPayments', () => {
       '/contractAdmin/subscriptions/insertPayment/5/1',
       '/contractAdmin/subscriptions/insertPayment/5/2',
     ]);
-    expect(view.getAllByText('transfer')[1].getAttribute('href')).toBe('/contractAdmin/subscriptions/balanceTransfer/5/2');
+    // seulement pour le membre qui a une autre souscription du même producteur
+    expect(view.getByText('transfer').getAttribute('href')).toBe('/contractAdmin/subscriptions/balanceTransfer/5/2');
     expect(view.getByText('back').getAttribute('href')).toBe('/contractAdmin/subscriptions/7');
   });
 

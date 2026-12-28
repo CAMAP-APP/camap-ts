@@ -32,6 +32,6 @@ export class SubscriptionPaymentsResolver {
     if (!isManager && !isMember) {
       throw new ForbiddenException('You do not have the authorization to see the payments of this subscription');
     }
-    return this.subscriptionPaymentsService.getPayments(subscription, isManager ? null : currentUser.id);
+    return this.subscriptionPaymentsService.getPayments(subscription, isManager ? null : currentUser.id, new Date());
   }
 }

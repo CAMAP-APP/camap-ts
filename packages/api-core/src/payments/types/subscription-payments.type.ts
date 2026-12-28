@@ -36,6 +36,10 @@ export class SubscriptionPaymentsShare {
   @Field(() => Float)
   balance: number;
 
+  /** Le membre paie une autre souscription non terminée du même producteur */
+  @Field()
+  canTransferBalance: boolean;
+
   @Field(() => [SubscriptionPayment])
   payments: SubscriptionPayment[];
 }

@@ -1521,6 +1521,7 @@ export type SubscriptionPayments = {
 export type SubscriptionPaymentsShare = {
   __typename?: 'SubscriptionPaymentsShare';
   balance: Scalars['Float'];
+  canTransferBalance: Scalars['Boolean'];
   ordersTotal: Scalars['Float'];
   payments: Array<SubscriptionPayment>;
   user: MassPaymentsMember;
@@ -2348,7 +2349,7 @@ export type SubscriptionPaymentsQueryVariables = Exact<{
 }>;
 
 
-export type SubscriptionPaymentsQuery = { __typename?: 'Query', subscriptionPayments: { __typename?: 'SubscriptionPayments', subscriptionId: number, catalogId: number, catalogName: string, vendorName: string, isSplit: boolean, shares: Array<{ __typename?: 'SubscriptionPaymentsShare', userId: number, ordersTotal: number, balance: number, user: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string }, payments: Array<{ __typename?: 'SubscriptionPayment', id: number, date: string, label: string, type?: string | null, amount: number }> }> } };
+export type SubscriptionPaymentsQuery = { __typename?: 'Query', subscriptionPayments: { __typename?: 'SubscriptionPayments', subscriptionId: number, catalogId: number, catalogName: string, vendorName: string, isSplit: boolean, shares: Array<{ __typename?: 'SubscriptionPaymentsShare', userId: number, ordersTotal: number, balance: number, canTransferBalance: boolean, user: { __typename?: 'MassPaymentsMember', firstName: string, lastName: string }, payments: Array<{ __typename?: 'SubscriptionPayment', id: number, date: string, label: string, type?: string | null, amount: number }> }> } };
 
 export type UnsettledCatalogsQueryVariables = Exact<{
   groupId: Scalars['Int'];
@@ -5769,6 +5770,7 @@ export const SubscriptionPaymentsDocument = gql`
       }
       ordersTotal
       balance
+      canTransferBalance
       payments {
         id
         date

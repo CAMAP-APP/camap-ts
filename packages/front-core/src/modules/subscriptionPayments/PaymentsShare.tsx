@@ -27,7 +27,7 @@ interface Props {
 const PaymentsShare = ({ subscriptionId, share, token }: Props) => {
   const { t } = useCamapTranslation({ t: 'subscription-payments' });
   const [deletedPaymentId, setDeletedPaymentId] = React.useState<number | null>(null);
-  const { userId, user, ordersTotal, balance, payments } = share;
+  const { userId, user, ordersTotal, balance, canTransferBalance, payments } = share;
   const name = formatUserName(user);
 
   return (
@@ -93,14 +93,16 @@ const PaymentsShare = ({ subscriptionId, share, token }: Props) => {
           >
             {t('insert')}
           </Button>
-          <Button
-            variant="outlined"
-            size="small"
-            title={t('transferHelp')}
-            href={`/contractAdmin/subscriptions/balanceTransfer/${subscriptionId}/${userId}`}
-          >
-            {t('transfer')}
-          </Button>
+          {canTransferBalance && (
+            <Button
+              variant="outlined"
+              size="small"
+              title={t('transferHelp')}
+              href={`/contractAdmin/subscriptions/balanceTransfer/${subscriptionId}/${userId}`}
+            >
+              {t('transfer')}
+            </Button>
+          )}
           <ConfirmDialog
             open={deletedPaymentId !== null}
             message={t('deleteConfirm')}

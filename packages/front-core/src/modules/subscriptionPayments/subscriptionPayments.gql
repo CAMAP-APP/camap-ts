@@ -13,6 +13,7 @@ query SubscriptionPayments($subscriptionId: Int!) {
       }
       ordersTotal
       balance
+      canTransferBalance
       payments {
         id
         date

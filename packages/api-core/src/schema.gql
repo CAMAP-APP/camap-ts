@@ -485,6 +485,7 @@ type SubscriptionPaymentsShare {
   user: MassPaymentsMember!
   ordersTotal: Float!
   balance: Float!
+  canTransferBalance: Boolean!
   payments: [SubscriptionPayment!]!
 }
 
