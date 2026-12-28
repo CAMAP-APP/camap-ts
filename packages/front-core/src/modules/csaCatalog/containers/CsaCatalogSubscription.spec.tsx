@@ -81,6 +81,20 @@ describe('CsaCatalogSubscription', () => {
     expect(view.getByText('shareOf DURAND Adam / ZOLA Zoé')).toBeTruthy();
   });
 
+  it('scrolls to the absences when the link asks for it', () => {
+    const scrollIntoView = jest.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    render(<ContextDefaults canEdit />);
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    cleanup();
+
+    window.location.hash = '#absences';
+    render(<ContextDefaults canEdit />);
+    window.location.hash = '';
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView.mock.instances[0].textContent).toContain('myAbsences');
+  });
+
   it('is read-only for the second member', () => {
     const view = render(<ContextDefaults canEdit={false} />);
     expect(view.getByText('shareOf ZOLA Zoé / DURAND Adam')).toBeTruthy();

@@ -96,7 +96,7 @@ describe('MyContracts', () => {
     const view = renderPage([contract(1, 'Pain', { canMoveAbsences: true }), contract(2, 'Miel')]);
 
     await view.findByText('Miel');
-    expect(view.getAllByText('absences').map((text) => text.closest('a')?.getAttribute('href'))).toEqual(['/subscriptions/contract/10']);
+    expect(view.getAllByText('absences').map((text) => text.closest('a')?.getAttribute('href'))).toEqual(['/subscriptions/contract/10#absences']);
     expect(view.queryByText('details')).toBeNull();
   });
 

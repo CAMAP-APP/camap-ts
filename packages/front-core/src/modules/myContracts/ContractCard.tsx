@@ -6,6 +6,7 @@ import { formatDateFr, formatUserName } from '@utils/fomat';
 import { useCamapTranslation } from '@utils/hooks/use-camap-translation';
 import { parseISO } from 'date-fns';
 import React from 'react';
+import { ABSENCES_ANCHOR } from '../csaCatalog/absences-anchor';
 import ContractBalance from './ContractBalance';
 
 export type MyContract = MyContractFieldsFragment;
@@ -70,14 +71,21 @@ const ContractCard = ({ contract, isOwnPage = false, onOpen, ended }: ContractCa
             {t(balanceLabel)}
           </Typography>
           <ContractBalance contract={contract} />
-          {(!isOwnPage || canMoveAbsences) && (
+          {!isOwnPage && (
             <Typography variant="body2" color="primary">
-              {t(isOwnPage ? 'absences' : 'details')}
+              {t('details')}
             </Typography>
           )}
         </Box>
         <ChevronRight color="action" />
       </CardActionArea>
+      {isOwnPage && canMoveAbsences && (
+        <Box textAlign="right" px={1} pb={1}>
+          <Link href={`${href}#${ABSENCES_ANCHOR}`} variant="body2">
+            {t('absences')}
+          </Link>
+        </Box>
+      )}
       {ended?.paymentsUrl && (
         <Box textAlign="right" px={1} pb={1}>
           <Link href={ended.paymentsUrl} variant="body2">

@@ -8,6 +8,7 @@ import { useCamapTranslation } from '../../../utils/hooks/use-camap-translation'
 import CsaCatalogCoordinatorBlock from '../components/CsaCatalogCoordinatorBlock';
 import CsaCatalogInformationBlock from '../components/CsaCatalogInformationBlock';
 import { CsaCatalogContext } from '../CsaCatalog.context';
+import { ABSENCES_ANCHOR, scrollToAbsences } from '../absences-anchor';
 import { useRestUpdateSubscriptionAbsencesPost } from '../requests';
 import CsaCatalogAbsences from './CsaCatalogAbsences';
 import CsaCatalogSubscriptionSold from './CsaCatalogSubscriptionSold';
@@ -104,7 +105,7 @@ const CsaCatalogSubscription = () => {
               </Typography>
             </SubBlock>
           </Grid>
-          <Grid item xs={12} md={6}>
+          <Grid item xs={12} md={6} id={ABSENCES_ANCHOR} ref={scrollToAbsences}>
             <SubBlock title={t('myAbsences')}>
               {(subscription.absentDistribIds.length > 0 || adminMode) ? (
                 <>
