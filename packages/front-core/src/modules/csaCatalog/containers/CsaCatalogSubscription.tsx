@@ -62,6 +62,11 @@ const CsaCatalogSubscription = () => {
 
   const absentDistribIds = subscriptionAbsences?.absentDistribIds ?? subscription.absentDistribIds;
 
+  // shareOwner n'a pas d'id : l'autre membre est celui qui porte un autre nom
+  const shareOwnerName = subscription.shareOwner && formatUserName(subscription.shareOwner);
+  const memberNames = [subscription.user, subscription.user2].flatMap((member) => (member ? [formatUserName(member)] : []));
+  const otherName = memberNames.find((name) => name !== shareOwnerName) ?? shareOwnerName;
+
   const canEdit = subscription.canEdit && new Date(subscription.endDate) >= new Date();
 
   return (
@@ -157,9 +162,9 @@ const CsaCatalogSubscription = () => {
               <Typography variant="h5">
                 <b>{formatCurrency(subscription.totalOrdered)}</b>
               </Typography>
-              {subscription.shareOwner && (
+              {shareOwnerName && (
                 <Typography variant="body2">
-                  {t('shareOf', { name: formatUserName(subscription.shareOwner) })}
+                  {t('shareOf', { name: shareOwnerName, otherName })}
                 </Typography>
               )}
             </SubBlock>
