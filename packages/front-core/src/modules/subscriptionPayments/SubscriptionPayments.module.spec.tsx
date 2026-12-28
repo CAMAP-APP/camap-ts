@@ -88,19 +88,41 @@ describe('SubscriptionPayments', () => {
     expect(view.getByText('back').getAttribute('href')).toBe('/history');
   });
 
-  it('goes back to the member sheet the manager comes from', async () => {
-    const referrer = jest.spyOn(document, 'referrer', 'get');
-    const getBackUrl = async (from: string) => {
-      referrer.mockReturnValue(from);
-      const view = renderPage([share(1, 'Zola', 60, 60)]);
+  describe('back button', () => {
+    let referrer: jest.SpyInstance;
+    beforeEach(() => {
+      sessionStorage.clear();
+      referrer = jest.spyOn(document, 'referrer', 'get');
+    });
+    afterEach(() => referrer.mockRestore());
+
+    const getBackUrl = async (path: string, token?: string, origin = window.location.origin) => {
+      referrer.mockReturnValue(`${origin}${path}`);
+      const view = renderPage([share(1, 'Zola', 60, 60)], token);
       const url = (await view.findByText('back')).getAttribute('href');
       cleanup();
       return url;
     };
 
-    expect(await getBackUrl(`${window.location.origin}/member/view/12`)).toBe('/member/view/12');
-    expect(await getBackUrl(`${window.location.origin}/home`)).toBe('/history');
-    expect(await getBackUrl('https://example.org/member/view/12')).toBe('/history');
-    referrer.mockRestore();
+    it('goes back to the page the user comes from', async () => {
+      for (const page of ['/member/view/12', '/contractAdmin/unsettled', '/subscriptions/contract/7', '/subscriptions/contract/7/5']) {
+        expect(await getBackUrl(page, 'abc')).toBe(page);
+        expect(await getBackUrl(page)).toBe(page);
+      }
+    });
+
+    it('goes back to the default page otherwise', async () => {
+      expect(await getBackUrl('/home')).toBe('/history');
+      expect(await getBackUrl('/home', 'abc')).toBe('/contractAdmin/subscriptions/7');
+      expect(await getBackUrl('/member/view/12', undefined, 'https://example.org')).toBe('/history');
+    });
+
+    it('remembers the page while payments are recorded, until the user comes from elsewhere', async () => {
+      await getBackUrl('/member/view/12', 'abc');
+      expect(await getBackUrl('/contractAdmin/subscriptions/insertPayment/5/1', 'abc')).toBe('/member/view/12');
+      expect(await getBackUrl('/transaction/edit/100', 'abc')).toBe('/member/view/12');
+      expect(await getBackUrl('/contractAdmin/subscriptions/7', 'abc')).toBe('/contractAdmin/subscriptions/7');
+      expect(await getBackUrl('/contractAdmin/subscriptions/insertPayment/5/1', 'abc')).toBe('/contractAdmin/subscriptions/7');
+    });
   });
 });
