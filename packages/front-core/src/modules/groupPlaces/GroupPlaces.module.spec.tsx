@@ -4,19 +4,19 @@ import {
   DeletePlaceDocument,
   GroupPlaceFragment,
   GroupPlacesDocument,
-  LocatePlaceAddressDocument,
+  LocateAddressDocument,
   PlaceLocation,
   UpdatePlaceDocument,
 } from '@gql';
+import { Position } from '@components/map/addressPosition.utils';
 import { act, cleanup, fireEvent, render, RenderResult, waitFor } from '@testing-library/react';
 import { GraphQLError } from 'graphql';
 import React from 'react';
 import GroupPlaces from './GroupPlaces.module';
-import { Position } from './groupPlaces.utils';
 
 jest.mock('@utils/hooks/use-camap-translation', () => {
   const t = (key: string) => key;
-  return { useCamapTranslation: () => ({ t }) };
+  return { useCamapTranslation: () => ({ t, tPosition: t }) };
 });
 jest.mock('react-i18next', () => {
   const t = (key: string) => key;
@@ -24,7 +24,7 @@ jest.mock('react-i18next', () => {
 });
 // The Leaflet map needs a real layout
 let mockMap: { position: Position | null; onChange: (position: Position) => void };
-jest.mock('./PlaceMap', () => ({
+jest.mock('@components/map/PositionMap', () => ({
   __esModule: true,
   default: (props: typeof mockMap) => {
     mockMap = props;
@@ -59,10 +59,10 @@ const listMock = (groupPlaces: GroupPlaceFragment[]): MockedResponse => ({
   result: { data: { groupPlaces } },
 });
 const locateMock = (address: typeof ADDRESS, location: PlaceLocation, position?: Position): MockedResponse => ({
-  request: { query: LocatePlaceAddressDocument, variables: { groupId: 7, address } },
+  request: { query: LocateAddressDocument, variables: { address } },
   result: {
     data: {
-      locatePlaceAddress: { __typename: 'LocatedAddress', location, lat: null, lng: null, ...position },
+      locateAddress: { __typename: 'LocatedAddress', location, lat: null, lng: null, ...position },
     },
   },
 });

@@ -24,7 +24,7 @@ import { GqlAuthGuard } from '../../common/guards/gql-auth.guard';
 import { compressImage } from '../../common/image';
 import { FilesService } from '../../files/file.service';
 import { File } from '../../files/models/file.type';
-import { Coordinates, PostalAddress } from '../../geocoding/geocoding.interfaces';
+import { Coordinates, GeocodingResult, PostalAddress } from '../../geocoding/geocoding.interfaces';
 import { GeocodingService } from '../../geocoding/geocoding.service';
 import { isSameAddress } from '../../geocoding/geocoding.utils';
 import { GroupsService } from '../../groups/services/groups.service';
@@ -236,7 +236,12 @@ export class VendorsResolver {
       };
     }
 
-    const location = await this.geocodingService.geocodeOrTown(input);
+    // un point placé sur la carte l'emporte sur l'adresse
+    const { lat, lng } = input;
+    const location: GeocodingResult =
+      typeof lat === 'number' && typeof lng === 'number'
+        ? { status: 'found', lat, lng }
+        : await this.geocodingService.geocodeOrTown(input);
     if (!('lat' in location)) {
       return {
         vendorId: null,
@@ -664,8 +669,8 @@ export class VendorsResolver {
 
     if(currentUser.rights === 1) return true;
 
-    // Check if the user can manage one of the vendor's catalogs
-    const catalogs = await this.catalogsService.findByVendor(vendor.id);
+    // Un catalogue à venir ou terminé suffit (même règle que db.User.canManageVendor de camap-hx)
+    const catalogs = await this.catalogsService.findByVendor(vendor.id, false);
     const hasRights = await Promise.all(
       catalogs.map((c) => this.userGroupsService.canManageCatalog(currentUser, c)),
     );

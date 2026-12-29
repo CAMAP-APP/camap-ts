@@ -1,0 +1,10 @@
+{
+  "locate": "Chercher l'adresse sur la carte",
+  "mapHelp": "Déplacez le point, ou cliquez sur la carte, pour corriger la position.",
+  "mapHelpNoPosition": "Cherchez l'adresse, ou cliquez sur la carte, pour placer le point. Sinon, l'adresse sera cherchée à l'enregistrement.",
+  "sources": "Recherche d'adresses : IGN – Base Adresse Nationale, et Photon – contributeurs OpenStreetMap.",
+  "locationFound": "L'adresse a été trouvée : vérifiez la position sur la carte.",
+  "locationApproximate": "Seule la commune a été trouvée : précisez la position sur la carte.",
+  "locationNotFound": "L'adresse n'a pas été trouvée : vérifiez-la, ou placez le point sur la carte.",
+  "locationUnavailable": "La recherche d'adresses ne répond pas : placez le point sur la carte, ou réessayez plus tard."
+}

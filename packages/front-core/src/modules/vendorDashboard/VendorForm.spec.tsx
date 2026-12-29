@@ -1,76 +1,162 @@
-import { useUpdateVendorMutation } from '@gql';
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { Position } from '@components/map/addressPosition.utils';
+import { PlaceLocation, useLocateAddressLazyQuery, useUpdateVendorMutation } from '@gql';
+import { act, cleanup, fireEvent, render, RenderResult, waitFor } from '@testing-library/react';
 import React from 'react';
+import VendorEdit from '../vendorEdit/VendorEdit.module';
 import VendorForm from './VendorForm';
 
 jest.mock('@utils/hooks/use-camap-translation', () => {
   const t = (key: string) => key;
-  return { useCamapTranslation: () => ({ tVendorDash: t }) };
+  return { useCamapTranslation: () => ({ t, tVendorDash: t }) };
 });
 jest.mock('../imageUploader/ImageUploader', () => ({
   __esModule: true,
   default: () => null,
   ImageUploaderContext: {},
 }));
+// The Leaflet map needs a real layout
+let mockMap: { position: Position | null; onChange?: (position: Position) => void };
+jest.mock('@components/map/PositionMap', () => ({
+  __esModule: true,
+  default: (props: typeof mockMap) => {
+    mockMap = props;
+    return null;
+  },
+}));
+const mockVendor = {
+  id: 3,
+  name: 'Ferme du test',
+  email: 'ferme@ferme.test',
+  address1: '1 rue du Test',
+  zipCode: '44000',
+  city: 'Nantes',
+  country: 'FR',
+  companyNumber: '73282932000074',
+  profession: 1 as number | null,
+  lat: 47.22,
+  lng: -1.55,
+};
 jest.mock('@gql', () => ({
-  useGetVendorProfessionsQuery: () => ({ data: { getVendorProfessions: [] } }),
-  useUpdateVendorMutation: jest.fn(),
-  useVendorQuery: () => ({
-    data: {
-      vendor: {
-        id: 3,
-        name: 'Ferme du test',
-        email: 'ferme@ferme.test',
-        zipCode: '44000',
-        city: 'Nantes',
-        country: 'FR',
-        companyNumber: '73282932000074',
-        lat: 47.22,
-        lng: -1.55,
-      },
-    },
+  ...jest.requireActual('@gql'),
+  useGetVendorProfessionsQuery: () => ({
+    data: { getVendorProfessions: [{ id: 1, name: 'Apiculteur' }] },
   }),
+  useLocateAddressLazyQuery: jest.fn(),
+  useUpdateVendorMutation: jest.fn(),
+  useVendorQuery: () => ({ data: { vendor: mockVendor } }),
 }));
 
+const NANTES = { lat: 47.22, lng: -1.55 };
+const CAYENNE = { lat: 4.92, lng: -52.31 };
+
 describe('VendorForm', () => {
-  const update = jest.fn().mockResolvedValue({});
+  const update = jest.fn().mockResolvedValue({ data: {} });
+  const locate = jest.fn();
 
   beforeEach(() => {
     update.mockClear();
+    locate.mockReset();
+    locate.mockResolvedValue({ data: { locateAddress: { location: PlaceLocation.FOUND, ...CAYENNE } } });
+    mockVendor.profession = 1;
     (useUpdateVendorMutation as jest.Mock).mockReturnValue([update, {}]);
+    (useLocateAddressLazyQuery as jest.Mock).mockReturnValue([locate, {}]);
   });
   afterEach(cleanup);
 
-  const submit = (changes: Record<string, string>) => {
-    const view = render(<VendorForm vendorId={3} />);
-    Object.entries(changes).forEach(([name, value]) => {
-      const input = view.container.querySelector(`[name="${name}"]`);
-      if (!input) throw new Error(`no field ${name}`);
-      fireEvent.change(input, { target: { value } });
-    });
+  const getField = (view: RenderResult, name: string) => {
+    const field = view.container.querySelector<HTMLInputElement>(`[name="${name}"]`);
+    if (!field) throw new Error(`no field ${name}`);
+    return field;
+  };
+  const fill = (view: RenderResult, name: string, value: string) =>
+    fireEvent.change(getField(view, name), { target: { value } });
+  const submit = (view: RenderResult) => {
     const form = view.container.querySelector('form');
     if (!form) throw new Error('no form');
     fireEvent.submit(form);
-    return view;
+  };
+  const expectSaved = async (expected: Record<string, unknown>) => {
+    await waitFor(() => expect(update).toHaveBeenCalled());
+    const { variables } = update.mock.calls[0][0];
+    expect(variables).toMatchObject({ vendorId: 3, ...expected });
+    // only for the form
+    expect(variables).not.toHaveProperty('position');
+    expect(variables).not.toHaveProperty('locatedAddress');
   };
 
-  it.each([
-    ['the registered point', { city: 'Rezé' }, { city: 'Rezé', lat: 47.22, lng: -1.55 }],
-    ['a point typed with commas', { lat: '4,92', lng: '-52,31' }, { lat: 4.92, lng: -52.31 }],
-    ['no point', { lat: '', lng: ' ' }, { lat: null, lng: null }],
-  ])('sends %s as numbers', async (_, changes, expected) => {
-    submit(changes);
-    await waitFor(() => expect(update).toHaveBeenCalled());
-    expect(update.mock.calls[0][0].variables).toMatchObject({ vendorId: 3, ...expected });
+  it('sends the registered position with a new address: the server moves it', async () => {
+    const view = render(<VendorForm vendorId={3} />);
+    expect(mockMap.position).toEqual(NANTES);
+    fill(view, 'city', 'Rezé');
+    submit(view);
+    await expectSaved({ city: 'Rezé', ...NANTES });
   });
 
-  it.each([
-    [{ lat: '91' }, 'invalidLatitude'],
-    [{ lng: 'abc' }, 'invalidLongitude'],
-    [{ lng: '' }, 'coordinatesIncomplete'],
-  ])('refuses %j', async (changes, message) => {
-    const view = submit(changes);
-    await view.findByText(message);
-    expect(update).not.toHaveBeenCalled();
+  it('saves the position chosen on the map', async () => {
+    const view = render(<VendorForm vendorId={3} />);
+    act(() => mockMap.onChange?.(CAYENNE));
+    submit(view);
+    await expectSaved(CAYENNE);
+  });
+
+  it('shows the position found, and saves it', async () => {
+    const view = render(<VendorForm vendorId={3} />);
+    fill(view, 'city', 'Cayenne');
+    fireEvent.click(view.getByText('locate'));
+    await view.findByText('locationFound');
+    expect(locate.mock.calls[0][0].variables.address).toMatchObject({ zipCode: '44000', city: 'Cayenne' });
+    expect(mockMap.position).toEqual(CAYENNE);
+    submit(view);
+    await expectSaved({ city: 'Cayenne', ...CAYENNE });
+  });
+
+  it('does not keep the position of an address changed since the search', async () => {
+    const view = render(<VendorForm vendorId={3} />);
+    fireEvent.click(view.getByText('locate'));
+    await view.findByText('locationFound');
+    fill(view, 'city', 'Rezé');
+    expect(view.queryByText('locationFound')).toBeNull();
+    submit(view);
+    await expectSaved({ city: 'Rezé', lat: null, lng: null });
+  });
+
+  it('only shows the map of a vendor that cannot be edited', () => {
+    const view = render(<VendorForm vendorId={3} readOnly />);
+    expect(mockMap.position).toEqual(NANTES);
+    expect(mockMap.onChange).toBeUndefined();
+    expect(view.queryByText('locate')).toBeNull();
+    expect(view.queryByText('saveChanges')).toBeNull();
+  });
+
+  describe('for a group', () => {
+    it('locks the email unless the user may change it', async () => {
+      const view = render(<VendorEdit vendorId={3} canEditEmail={false} />);
+      expect(getField(view, 'email').disabled).toBe(true);
+      view.getByText('emailLocked');
+      fill(view, 'phone', '0240000000');
+      submit(view);
+      await expectSaved({ email: 'ferme@ferme.test', phone: '0240000000' });
+
+      view.rerender(<VendorEdit vendorId={3} canEditEmail />);
+      expect(getField(view, 'email').disabled).toBe(false);
+      expect(view.queryByText('emailLocked')).toBeNull();
+    });
+
+    it('requires a profession, which the vendor may leave empty', async () => {
+      mockVendor.profession = null;
+      const view = render(<VendorEdit vendorId={3} canEditEmail />);
+      submit(view);
+      await view.findByText('professionRequired');
+      expect(update).not.toHaveBeenCalled();
+      view.unmount();
+
+      submit(render(<VendorForm vendorId={3} />));
+      await expectSaved({ profession: null });
+    });
+
+    it('warns about a disabled vendor', () => {
+      const view = render(<VendorEdit vendorId={3} canEditEmail disabledReason="Contactez le support." />);
+      view.getByText('disabled');
+    });
   });
 });

@@ -1,7 +1,8 @@
-import { ForbiddenException, UseGuards, ValidationPipe } from '@nestjs/common';
+import { ForbiddenException, HttpException, HttpStatus, UseGuards, ValidationPipe } from '@nestjs/common';
 import { Args, Int, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { GqlAuthGuard } from '../../common/guards/gql-auth.guard';
+import { RateLimiter } from '../../geocoding/rate-limiter';
 import { UserGroupsService } from '../../groups/services/user-groups.service';
 import { UserEntity } from '../../users/models/user.entity';
 import { GroupPlacesService } from '../services/group-places.service';
@@ -10,10 +11,15 @@ import { PlaceAddressInput, PlaceInput } from '../types/place.input';
 
 const validateInput = new ValidationPipe({ transform: true, whitelist: true });
 
+/** For this process, all users together: protects the geocoding services */
+const LOCATED_ADDRESSES_PER_MINUTE = 60;
+
 /** Places of a group, managed by its administrators only */
 @UseGuards(GqlAuthGuard)
 @Resolver(() => GroupPlace)
 export class GroupPlacesResolver {
+  private readonly rateLimiter = new RateLimiter(LOCATED_ADDRESSES_PER_MINUTE, 60 * 1000);
+
   constructor(
     private readonly groupPlacesService: GroupPlacesService,
     private readonly userGroupsService: UserGroupsService,
@@ -28,15 +34,15 @@ export class GroupPlacesResolver {
     return this.groupPlacesService.findByGroup(groupId);
   }
 
-  /** Position of an address, to check it on a map before saving the place */
+  /** Position of an address, to check it on a map before saving a place or a vendor */
   @Query(() => LocatedAddress)
-  async locatePlaceAddress(
-    @Args({ name: 'groupId', type: () => Int }) groupId: number,
+  async locateAddress(
     @Args({ name: 'address', type: () => PlaceAddressInput }, validateInput) address: PlaceAddressInput,
-    @CurrentUser() currentUser: UserEntity,
   ): Promise<LocatedAddress> {
-    await this.checkIsGroupAdmin(currentUser, groupId);
-    return this.groupPlacesService.locate(address);
+    if (!this.rateLimiter.tryAcquire()) {
+      throw new HttpException('tooManyAddressSearches', HttpStatus.TOO_MANY_REQUESTS);
+    }
+    return this.groupPlacesService.locateOrTown(address);
   }
 
   @Mutation(() => SavePlaceResult)

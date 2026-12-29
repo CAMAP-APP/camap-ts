@@ -17,7 +17,6 @@ mutation UpdateVendor(
   $phone: String
   $showPhone: Boolean
   $linkText: String
-  $desc: String
   $linkUrl: String
   $country: String
   $longDesc: String
@@ -41,7 +40,6 @@ mutation UpdateVendor(
     phone: $phone
     showPhone: $showPhone
     linkText: $linkText
-    desc: $desc
     linkUrl: $linkUrl
     country: $country
     longDesc: $longDesc
@@ -60,9 +58,11 @@ mutation UpdateVendor(
     address1
     address2
     zipCode
+    showEmail
     phone
+    showPhone
+    companyNumber
     linkText
-    desc
     linkUrl
     country
     longDesc

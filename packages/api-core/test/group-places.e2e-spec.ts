@@ -17,8 +17,8 @@ import { closeTestApp, initTestApp, TestContextHelper } from './utils';
 
 const FIELDS = 'id name address1 address2 zipCode city country lat lng isDeletable';
 const GROUP_PLACES = `query($groupId: Int!) { groupPlaces(groupId: $groupId) { ${FIELDS} } }`;
-const LOCATE = `query($groupId: Int!, $address: PlaceAddressInput!) {
-  locatePlaceAddress(groupId: $groupId, address: $address) { location lat lng }
+const LOCATE = `query($address: PlaceAddressInput!) {
+  locateAddress(address: $address) { location lat lng }
 }`;
 const CREATE = `mutation($groupId: Int!, $input: PlaceInput!) {
   createPlace(groupId: $groupId, input: $input) { location place { ${FIELDS} } }
@@ -40,6 +40,12 @@ const NANTES = { lat: 47.2184, lng: -1.5536 };
 const CAYENNE = { lat: 4.9224, lng: -52.3135 };
 
 const ADMINISTRATORS: AccessProfile[] = ['manager', 'superAdmin'];
+const LOGGED_IN: AccessProfile[] = [
+  'member',
+  'manager',
+  'managerOfAnotherGroup',
+  'superAdmin',
+];
 
 type HxInput = Record<keyof typeof INPUT | 'lat' | 'lng', string>;
 
@@ -117,10 +123,10 @@ describe('Places of a group (e2e)', () => {
       variables: ({ group: { id } }) => ({ groupId: id }),
       allowed: ADMINISTRATORS,
     });
-    describeAccess('locatePlaceAddress', () => helper, {
+    describeAccess('locateAddress', () => helper, {
       query: LOCATE,
-      variables: ({ group: { id } }) => ({ groupId: id, address: ADDRESS }),
-      allowed: ADMINISTRATORS,
+      variables: () => ({ address: ADDRESS }),
+      allowed: LOGGED_IN,
       expectUnchanged: async () => expect(geocode).not.toHaveBeenCalled(),
     });
     describeAccess('createPlace', () => helper, {
@@ -309,12 +315,18 @@ describe('Places of a group (e2e)', () => {
 
     it('returns the position of an address', async () => {
       geocode.mockResolvedValue({ status: 'found', ...NANTES });
-      const found = await send(LOCATE, { groupId: group.id, address: ADDRESS });
-      expect(found.data.locatePlaceAddress).toEqual({ location: 'FOUND', ...NANTES });
+      const found = await send(LOCATE, { address: ADDRESS });
+      expect(found.data.locateAddress).toEqual({ location: 'FOUND', ...NANTES });
+
+      // the street, then the town
+      geocode.mockResolvedValueOnce({ status: 'notFound' });
+      geocode.mockResolvedValueOnce({ status: 'approximate', ...NANTES });
+      const town = await send(LOCATE, { address: ADDRESS });
+      expect(town.data.locateAddress).toEqual({ location: 'APPROXIMATE', ...NANTES });
 
       geocode.mockResolvedValue({ status: 'notFound' });
-      const notFound = await send(LOCATE, { groupId: group.id, address: ADDRESS });
-      expect(notFound.data.locatePlaceAddress).toEqual({ location: 'NOT_FOUND', lat: null, lng: null });
+      const notFound = await send(LOCATE, { address: ADDRESS });
+      expect(notFound.data.locateAddress).toEqual({ location: 'NOT_FOUND', lat: null, lng: null });
     });
   });
 

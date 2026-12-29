@@ -1,4 +1,5 @@
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { addDays } from 'date-fns';
 import { Repository } from 'typeorm';
 import {
   getNotificationsKey,
@@ -289,6 +290,24 @@ describe('Links of the mails, members and coordinators access (e2e)', () => {
 
       await expectAllowed(update(coordinator, vendor.email, 'Nantes'));
       expect(await read()).toMatchObject({ email: vendor.email, city: 'Nantes' });
+    });
+
+    it.each([
+      ['ended', -20, -10],
+      ['future', 10, 20],
+    ])('does not prevent a coordinator from editing with an %s catalog', async (_, start, end) => {
+      const other = await generators.genVendor({ email: `autre-${group.id}@example.com` });
+      vendor = other;
+      const catalog = await generators.genCatalog({ groupIdOrdEntity: group, vendorIdOrdEntity: other });
+      await repository(CatalogEntity).update(catalog.id, {
+        startDate: addDays(new Date(), start),
+        endDate: addDays(new Date(), end),
+      });
+      await expectAllowed(update(coordinator, other.email, 'Nantes'));
+
+      const stranger = await userIn(await generators.genGroup({}), [{ right: 'ContractAdmin' }]);
+      expect((await update(stranger, other.email, 'Rennes')).errors).toHaveLength(1);
+      expect((await read()).city).toBe('Nantes');
     });
 
     it('is changed by a super admin', async () => {

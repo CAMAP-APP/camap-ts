@@ -1,6 +1,7 @@
 import { MockedProvider, MockedResponse } from '@apollo/client/testing';
 import { CreateVendorDocument, GetVendorProfessionsDocument, VendorAddressProblem } from '@gql';
-import { cleanup, fireEvent, render, RenderResult, within } from '@testing-library/react';
+import { Position } from '@components/map/addressPosition.utils';
+import { act, cleanup, fireEvent, render, RenderResult, within } from '@testing-library/react';
 import React from 'react';
 import VendorCreate from './VendorCreate.module';
 
@@ -8,6 +9,15 @@ jest.mock('@utils/hooks/use-camap-translation', () => {
   const t = (key: string) => key;
   return { useCamapTranslation: () => ({ t, tVendorDash: t }) };
 });
+// The Leaflet map needs a real layout
+let mockMap: { onChange: (position: Position) => void };
+jest.mock('@components/map/PositionMap', () => ({
+  __esModule: true,
+  default: (props: typeof mockMap) => {
+    mockMap = props;
+    return null;
+  },
+}));
 
 const TEXTS = {
   name: 'Ferme du Test',
@@ -25,8 +35,11 @@ const professionsMock: MockedResponse = {
   },
 };
 
-/** The variables are compared: no coordinates must be sent, the server finds them. */
-const createMock = (addressProblem: VendorAddressProblem): MockedResponse => ({
+/** The variables are compared: without a point on the map, the server finds the coordinates. */
+const createMock = (
+  addressProblem: VendorAddressProblem,
+  position: Position | { lat: null; lng: null } = { lat: null, lng: null },
+): MockedResponse => ({
   request: {
     query: CreateVendorDocument,
     variables: {
@@ -42,9 +55,10 @@ const createMock = (addressProblem: VendorAddressProblem): MockedResponse => ({
         profession: 1,
         production2: null,
         production3: null,
-        desc: '',
+        longDesc: '',
         linkText: '',
         linkUrl: '',
+        ...position,
       },
     },
   },
@@ -92,5 +106,19 @@ describe('VendorCreate', () => {
 
     await view.findByText(message);
     expect(view.container.querySelector<HTMLInputElement>('[name="city"]')?.value).toBe('Cayenne');
+  });
+
+  it('sends the point placed on the map', async () => {
+    const cayenne = { lat: 4.92, lng: -52.31 };
+    const view = render(
+      <MockedProvider mocks={[professionsMock, createMock(VendorAddressProblem.UNAVAILABLE, cayenne)]}>
+        <VendorCreate groupId={7} />
+      </MockedProvider>,
+    );
+    await view.findByText('submit');
+    act(() => mockMap.onChange(cayenne));
+    await fillAndSubmit(view);
+    // the answer of the mock: its variables are the expected ones
+    await view.findByText('geocodingFailed');
   });
 });
