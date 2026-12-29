@@ -1,6 +1,6 @@
 import { MockedProvider } from '@apollo/client/testing';
 import { EndedContractsDocument } from '@gql';
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import React from 'react';
 import EndedContracts from './EndedContracts';
 
@@ -50,7 +50,15 @@ const renderEnded = (mocks: ReturnType<typeof pageMock>[], isOwnPage = false) =>
   );
 
 describe('EndedContracts', () => {
-  afterEach(cleanup);
+  const scrollIntoView = jest.fn();
+  beforeEach(() => {
+    scrollIntoView.mockClear();
+    window.HTMLElement.prototype.scrollIntoView = scrollIntoView;
+  });
+  afterEach(() => {
+    cleanup();
+    window.history.replaceState(null, '', '/');
+  });
 
   it('loads the first page once opened, then the next one', async () => {
     const mocks = [pageMock(0, 2, [contract(1, 'Pain')]), pageMock(1, 2, [contract(2, 'Miel')])];
@@ -91,6 +99,46 @@ describe('EndedContracts', () => {
     fireEvent.click(view.getByLabelText('unbalanced'));
     await view.findByText('Cidre');
     expect(view.getByLabelText('allContracts')).toBeTruthy();
+  });
+
+  it('keeps in the address what is shown, and forgets it once closed', async () => {
+    window.history.replaceState(null, '', '/member/view/2?tab=1');
+    const view = renderEnded([
+      pageMock(0, 2, [contract(1, 'Pain')]),
+      pageMock(0, 2, [contract(1, 'Pain')], false),
+      pageMock(1, 2, [contract(2, 'Miel')], false),
+    ]);
+    fireEvent.click(view.getByText('endedTitle'));
+    fireEvent.click(await view.findByLabelText('unbalanced'));
+    fireEvent.click(await view.findByLabelText('nextPage'));
+    await view.findByText('Miel');
+    expect(window.location.search).toBe('?tab=1&endedPage=2&endedAll=1');
+    expect(scrollIntoView).not.toHaveBeenCalled();
+
+    fireEvent.click(view.getByText('endedTitle'));
+    expect(window.location.search).toBe('?tab=1');
+  });
+
+  it('shows again the same page, with the same filter, when the user comes back', async () => {
+    window.history.replaceState(null, '', '/history?endedPage=2&endedAll=1');
+    const view = renderEnded([pageMock(1, 2, [contract(2, 'Miel')], false), pageMock(0, 2, [contract(1, 'Pain')])]);
+    await view.findByText('Miel');
+    expect(view.getByLabelText('allContracts')).toBeTruthy();
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+
+    // repliée puis rouverte, la liste repart de son affichage par défaut
+    fireEvent.click(view.getByText('endedTitle'));
+    await waitFor(() => expect(view.queryByText('Miel')).toBeNull());
+    fireEvent.click(view.getByText('endedTitle'));
+    await view.findByText('Pain');
+    expect(window.location.search).toBe('?endedPage=1');
+  });
+
+  it('shows the last page when the previous one does not exist anymore', async () => {
+    window.history.replaceState(null, '', '/history?endedPage=2');
+    const view = renderEnded([pageMock(1, 1, []), pageMock(0, 1, [contract(1, 'Pain')])]);
+    await view.findByText('Pain');
+    expect(window.location.search).toBe('?endedPage=1');
   });
 
   it('tells when the accounts of a contract are closed', async () => {

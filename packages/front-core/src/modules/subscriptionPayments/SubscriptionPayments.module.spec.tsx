@@ -107,7 +107,7 @@ describe('SubscriptionPayments', () => {
     };
 
     it('goes back to the page the user comes from', async () => {
-      for (const page of ['/member/view/12', '/contractAdmin/unsettled', '/subscriptions/contract/7', '/subscriptions/contract/7/5']) {
+      for (const page of ['/history?endedPage=2', '/member/view/12', '/member/view/12?endedPage=2&endedAll=1', '/contractAdmin/unsettled', '/subscriptions/contract/7', '/subscriptions/contract/7/5']) {
         expect(await getBackUrl(page, 'abc')).toBe(page);
         expect(await getBackUrl(page)).toBe(page);
       }

@@ -1,18 +1,21 @@
 import CircularProgressBox from '@components/utils/CircularProgressBox';
 import ApolloErrorAlert from '@components/utils/errors/ApolloErrorAlert';
 import { useEndedContractsQuery } from '@gql';
-import { FormControlLabel, Switch, TablePagination, Typography } from '@mui/material';
+import { Box, FormControlLabel, Switch, TablePagination, Typography } from '@mui/material';
 import { useCamapTranslation } from '@utils/hooks/use-camap-translation';
 import React from 'react';
 import { MyContract } from './ContractCard';
 import ContractCards from './ContractCards';
 import ContractDetailsDialog from './ContractDetailsDialog';
+import { EndedContractsView, saveEndedContractsView } from './ended-contracts-url';
 
 export interface EndedContractsListProps {
   groupId: number;
   userId: number;
   /** Page personnelle du membre : les liens mènent à ses paiements, et non aux pages d'administration */
   isOwnPage?: boolean;
+  /** Affichage à retrouver, quand l'utilisateur revient sur la page */
+  restoredView: EndedContractsView | null;
 }
 
 const getPaymentsUrl = ({ id, canManagePayments }: MyContract, isOwnPage: boolean): string | null => {
@@ -20,12 +23,22 @@ const getPaymentsUrl = ({ id, canManagePayments }: MyContract, isOwnPage: boolea
   return canManagePayments ? `/contractAdmin/subscriptions/payments/${id}` : null;
 };
 
-const EndedContractsList = ({ groupId, userId, isOwnPage = false }: EndedContractsListProps) => {
+const scrollToList = (list: HTMLElement | null): void => list?.scrollIntoView();
+
+const EndedContractsList = ({ groupId, userId, isOwnPage = false, restoredView }: EndedContractsListProps) => {
   const { t } = useCamapTranslation({ t: 'my-contracts' });
-  const [page, setPage] = React.useState(0);
-  const [onlyUnbalanced, setOnlyUnbalanced] = React.useState(true);
+  const [view, setView] = React.useState<EndedContractsView>(restoredView ?? { page: 0, onlyUnbalanced: true });
+  const { page, onlyUnbalanced } = view;
   const [openedContract, setOpenedContract] = React.useState<MyContract | null>(null);
   const { data, previousData, error } = useEndedContractsQuery({ variables: { groupId, userId, page, onlyUnbalanced } });
+
+  React.useEffect(() => saveEndedContractsView(view), [view]);
+
+  // la dernière page disparaît quand on solde son seul contrat
+  const lastPage = data ? Math.max(0, Math.ceil(data.endedContracts.total / data.endedContracts.pageSize) - 1) : page;
+  React.useEffect(() => {
+    if (page > lastPage) setView({ page: lastPage, onlyUnbalanced });
+  }, [page, lastPage, onlyUnbalanced]);
 
   if (error) return <ApolloErrorAlert error={error} />;
   // la page précédente reste affichée pendant le chargement de la suivante
@@ -34,13 +47,11 @@ const EndedContractsList = ({ groupId, userId, isOwnPage = false }: EndedContrac
 
   const { total, pageSize, contracts } = endedContracts;
 
-  const onOnlyUnbalancedChange = (_: React.ChangeEvent<HTMLInputElement>, checked: boolean) => {
-    setOnlyUnbalanced(checked);
-    setPage(0);
-  };
+  const onOnlyUnbalancedChange = (_: React.ChangeEvent<HTMLInputElement>, checked: boolean) =>
+    setView({ page: 0, onlyUnbalanced: checked });
 
   return (
-    <>
+    <Box ref={restoredView ? scrollToList : undefined} sx={{ scrollMarginTop: 80 }}>
       <FormControlLabel
         control={<Switch checked={onlyUnbalanced} onChange={onOnlyUnbalancedChange} />}
         label={t(onlyUnbalanced ? 'unbalanced' : 'allContracts')}
@@ -56,10 +67,10 @@ const EndedContractsList = ({ groupId, userId, isOwnPage = false }: EndedContrac
         <TablePagination
           component="div"
           count={total}
-          page={page}
+          page={Math.min(page, lastPage)}
           rowsPerPage={pageSize}
           rowsPerPageOptions={[]}
-          onPageChange={(_, newPage) => setPage(newPage)}
+          onPageChange={(_, newPage) => setView({ page: newPage, onlyUnbalanced })}
           labelDisplayedRows={({ from, to, count }) => t('displayedRows', { from, to, total: count })}
           getItemAriaLabel={(type) => t(type === 'next' ? 'nextPage' : 'previousPage')}
         />
@@ -67,7 +78,7 @@ const EndedContractsList = ({ groupId, userId, isOwnPage = false }: EndedContrac
       {openedContract && (
         <ContractDetailsDialog contract={openedContract} userId={userId} onClose={() => setOpenedContract(null)} />
       )}
-    </>
+    </Box>
   );
 };
 
