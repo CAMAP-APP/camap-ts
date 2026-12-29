@@ -20,7 +20,12 @@ module.exports = {
   // collectCoverage: false,
 
   // An array of glob patterns indicating a set of files for which coverage information should be collected
-  // collectCoverageFrom: undefined,
+  collectCoverageFrom: [
+    'src/**/*.{ts,tsx}',
+    '!src/**/*.{spec,stories}.{ts,tsx}',
+    '!src/**/*.d.ts',
+    '!src/{gql,mocks,dev-tools}/**',
+  ],
 
   // The directory where Jest should output its coverage files
   // coverageDirectory: undefined,

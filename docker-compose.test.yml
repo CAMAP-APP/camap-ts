@@ -3,6 +3,8 @@
 #   docker compose -f docker-compose.test.yml run --rm tests
 #   docker compose -f docker-compose.test.yml down
 #
+# Avec COVERAGE=1, la couverture est mesurée et écrite dans COVERAGE_DIR (volume « coverage » par défaut).
+#
 # Les sources sont copiées dans le conteneur : le dépôt n'est jamais modifié
 # et aucun node_modules de l'hôte (Windows/macOS) n'est utilisé.
 name: camap-ts-test
@@ -37,6 +39,7 @@ services:
         condition: service_healthy
     environment:
       TZ: UTC
+      COVERAGE: ${COVERAGE:-}
     working_dir: /srv
     volumes:
       - .:/src:ro
@@ -46,6 +49,8 @@ services:
       - node_modules_common:/srv/packages/camap-common/node_modules
       # Cache npm : volume nommé en local, dossier de l'hôte en CI (NPM_CACHE, cf. tests.yml)
       - ${NPM_CACHE:-npm_cache}:/root/.npm
+      # Rapports de couverture (COVERAGE=1)
+      - ${COVERAGE_DIR:-coverage}:/coverage
     command:
       - bash
       - -euc
@@ -56,10 +61,15 @@ services:
         # Vérification des types (le build webpack et Jest ne la font pas)
         npm run tsc --prefix packages/api-core
         npm run tsc --prefix packages/front-core
-        npm test --prefix packages/camap-common
-        npm test --prefix packages/api-core
-        npm run test:e2e --prefix packages/api-core
-        npm test --prefix packages/front-core
+        # run_tests <rapport> <script npm> <package>
+        run_tests() {
+          if [ -z "$$COVERAGE" ]; then npm run "$$2" --prefix "packages/$$3"; return; fi
+          npm run "$$2" --prefix "packages/$$3" -- --coverage --coverageReporters=json --coverageDirectory="/coverage/$$1"
+        }
+        run_tests camap-common test camap-common
+        run_tests api-unit test api-core
+        run_tests api-e2e test:e2e api-core
+        run_tests front-core test front-core
 
 volumes:
   node_modules_root:
@@ -67,3 +77,4 @@ volumes:
   node_modules_front:
   node_modules_common:
   npm_cache:
+  coverage:

@@ -27,6 +27,17 @@ docker compose -f docker-compose.test.yml down
 
 Les `node_modules` et le cache npm sont conservés dans des volumes Docker pour accélérer les lancements suivants (`down -v` pour les supprimer). Le premier lancement prend environ 4 minutes.
 
+### Mesurer la couverture
+
+Avec `COVERAGE=1`, les rapports sont écrits dans `COVERAGE_DIR` (chemin absolu d'un dossier de l'hôte), puis résumés par un script :
+
+```bash
+COVERAGE=1 COVERAGE_DIR=/chemin/coverage docker compose -f docker-compose.test.yml run --rm tests
+node scripts/coverage-summary.js /chemin/coverage
+```
+
+Le script réunit les tests unitaires et e2e d'api-core : pris séparément, leurs chiffres n'ont pas de sens.
+
 ## Intégration continue
 
 Le workflow `.github/workflows/tests.yml` lance la même commande sur chaque pull request vers `staging` ou `master`, et à la demande (*Actions › Tests (camap-ts) › Run workflow*). Le cache npm est un dossier du runner (variable `NPM_CACHE`) conservé entre les lancements par `actions/cache`, avec pour clé les `package-lock.json`.
@@ -35,6 +46,8 @@ Le check **« Tests api-core et front-core »** est obligatoire pour fusionner d
 
 - ne pas renommer le job (`name:` dans `tests.yml`) sans mettre à jour la protection des branches : GitHub attendrait indéfiniment un check qui n'existe plus ;
 - ne pas ajouter de filtre `paths` au workflow : une PR non concernée n'aurait jamais le check et ne pourrait pas être fusionnée.
+
+Le résumé de la couverture est affiché sur la page du lancement (*Summary*). Il est informatif : aucun seuil, et il ne fait jamais échouer le check.
 
 Les workflows `publish-*.yml` et `docker-publish.yml` ne lancent pas de tests : ils construisent et publient l'image.
 
@@ -76,6 +89,24 @@ Depuis `packages/front-core` : `npm run test` (ou `npm run test:watch`) ; `npm r
 ### camap-common
 
 Depuis `packages/camap-common` : `npm run test` (ou `npm run test:watch`).
+
+## Droits d'accès des opérations GraphQL
+
+Toute nouvelle query ou mutation doit avoir un test d'accès, écrit avec `describeAccess` (`packages/api-core/test/access.ts`) dans un fichier `test/*.e2e-spec.ts`. Il appelle l'opération avec cinq profils : non connecté, membre, gestionnaire du groupe, gestionnaire d'un autre groupe, super administrateur. Les profils absents de `allowed` doivent être refusés.
+
+```ts
+describeAccess('setGroupImage', () => helper, {
+  query: 'mutation($groupId: Int!, ...) { setGroupImage(groupId: $groupId, ...) { id } }',
+  variables: ({ group }) => ({ groupId: group.id, ... }),
+  allowed: ['manager', 'superAdmin'],
+  // après un refus : rien n'a changé
+  expectUnchanged: async ({ group }) => { ... },
+});
+```
+
+`managerRight` précise le droit des gestionnaires (`GroupAdmin` par défaut).
+
+`test/operations-access.e2e-spec.ts` échoue si une opération du schéma n'a pas de `describeAccess`. Les opérations plus anciennes sont listées dans `test/operations-before-access-rule.ts` : ne rien y ajouter, et retirer celles qui reçoivent un `describeAccess`.
 
 ## Configuration Jest d'api-core
 

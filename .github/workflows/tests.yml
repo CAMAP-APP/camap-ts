@@ -42,7 +42,16 @@ jobs:
             npm-tests-${{ runner.os }}-
 
       - name: Lancer les tests
+        env:
+          COVERAGE: '1'
+          COVERAGE_DIR: ${{ runner.temp }}/coverage
         run: docker compose -f docker-compose.test.yml run --rm tests
+
+      # Informatif : ne fait jamais échouer le check
+      - name: Résumé de la couverture
+        if: always()
+        continue-on-error: true
+        run: node scripts/coverage-summary.js "$RUNNER_TEMP/coverage" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Arrêter les conteneurs
         if: always()

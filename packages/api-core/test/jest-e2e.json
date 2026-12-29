@@ -1,20 +1,26 @@
 {
   "moduleFileExtensions": ["js", "json", "ts", "node"],
-  "rootDir": ".",
-  "testEnvironment": "<rootDir>/jest-node-environment.js",
+  "rootDir": "..",
+  "roots": ["<rootDir>/src", "<rootDir>/test"],
+  "collectCoverageFrom": [
+    "src/**/*.ts",
+    "!src/main.ts",
+    "!src/**/*.{module,entity,type,input,spec}.ts"
+  ],
+  "testEnvironment": "<rootDir>/test/jest-node-environment.js",
   "testRegex": ".e2e-spec.ts$",
   "transform": {
-    "[/\\\\]node_modules[/\\\\]sanitize-html[/\\\\]node_modules[/\\\\].+\\.js$": "<rootDir>/esm-to-cjs.transformer.js",
+    "[/\\\\]node_modules[/\\\\]sanitize-html[/\\\\]node_modules[/\\\\].+\\.js$": "<rootDir>/test/esm-to-cjs.transformer.js",
     "^.+\\.(t)s$": "ts-jest"
   },
   "transformIgnorePatterns": [
     "^(?!.*[/\\\\]node_modules[/\\\\]sanitize-html[/\\\\]node_modules[/\\\\]).*[/\\\\]node_modules[/\\\\]"
   ],
-  "resolver": "<rootDir>/jest-resolver.js",
-  "modulePaths": ["<rootDir>/.."],
+  "resolver": "<rootDir>/test/jest-resolver.js",
+  "modulePaths": ["<rootDir>"],
   "moduleNameMapper": {
-    "^axios$": "<rootDir>/../node_modules/axios/dist/node/axios.cjs",
-    "^@img/(sharp-[^/]+)/sharp\\.node$": "<rootDir>/../node_modules/@img/$1/lib/$1.node"
+    "^axios$": "<rootDir>/node_modules/axios/dist/node/axios.cjs",
+    "^@img/(sharp-[^/]+)/sharp\\.node$": "<rootDir>/node_modules/@img/$1/lib/$1.node"
   },
   "testTimeout": 18000,
   "globals": {
