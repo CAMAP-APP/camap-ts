@@ -18,6 +18,9 @@ import { formatCurrency } from 'camap-common';
 import { parseISO } from 'date-fns';
 import React from 'react';
 
+/** Libellé donné par SubscriptionService.transferBalance() de camap-hx : seul lien avec l'autre moitié du transfert */
+const BALANCE_TRANSFER_LABEL = /^Transfert du solde (?:sur|de) la souscription #(\d+)/;
+
 interface Props {
   subscriptionId: number;
   share: SubscriptionPaymentsQuery['subscriptionPayments']['shares'][number];
@@ -29,6 +32,8 @@ const PaymentsShare = ({ subscriptionId, share, token }: Props) => {
   const [deletedPaymentId, setDeletedPaymentId] = React.useState<number | null>(null);
   const { userId, user, ordersTotal, balance, canTransferBalance, payments } = share;
   const name = formatUserName(user);
+  const deletedPayment = payments.find(({ id }) => id === deletedPaymentId);
+  const otherSubscriptionId = deletedPayment?.label.match(BALANCE_TRANSFER_LABEL)?.[1];
 
   return (
     <Box mb={4}>
@@ -62,9 +67,12 @@ const PaymentsShare = ({ subscriptionId, share, token }: Props) => {
                 </TableCell>
                 {token && (
                   <TableCell align="right">
-                    <Button size="small" href={`/transaction/edit/${id}`}>
-                      {t('edit')}
-                    </Button>
+                    {/* camap-hx refuse aussi de modifier un transfert : ses deux moitiés doivent garder le même montant */}
+                    {!BALANCE_TRANSFER_LABEL.test(label) && (
+                      <Button size="small" href={`/transaction/edit/${id}`}>
+                        {t('edit')}
+                      </Button>
+                    )}
                     <Button size="small" color="error" onClick={() => setDeletedPaymentId(id)}>
                       {t('delete')}
                     </Button>
@@ -105,7 +113,9 @@ const PaymentsShare = ({ subscriptionId, share, token }: Props) => {
           )}
           <ConfirmDialog
             open={deletedPaymentId !== null}
-            message={t('deleteConfirm')}
+            message={
+              otherSubscriptionId ? t('deleteTransferConfirm', { subscriptionId: otherSubscriptionId }) : t('deleteConfirm')
+            }
             confirmButtonLabel={t('delete')}
             cancelButtonLabel={t('cancel')}
             onCancel={() => setDeletedPaymentId(null)}

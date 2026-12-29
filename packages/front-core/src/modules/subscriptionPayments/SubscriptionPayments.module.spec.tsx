@@ -5,7 +5,8 @@ import React from 'react';
 import SubscriptionPayments from './SubscriptionPayments.module';
 
 jest.mock('@utils/hooks/use-camap-translation', () => {
-  const t = (key: string, options?: { amount?: string }) => (options?.amount ? `${key} ${options.amount}` : key);
+  const t = (key: string, options?: { amount?: string; subscriptionId?: string }) =>
+    [key, options?.amount ?? options?.subscriptionId].filter(Boolean).join(' ');
   return { useCamapTranslation: () => ({ t }) };
 });
 
@@ -79,7 +80,22 @@ describe('SubscriptionPayments', () => {
     const view = renderPage([share(1, 'Zola', 60, 60)], 'abc');
 
     fireEvent.click(await view.findByText('delete'));
+    expect(view.getByText('edit').getAttribute('href')).toBe('/transaction/edit/100');
     await view.findByText('deleteConfirm');
+  });
+
+  it('does not let edit a balance transfer, and warns that its other half is not deleted', async () => {
+    for (const direction of ['sur', 'de']) {
+      const transfer = share(1, 'Zola', 60, 60);
+      transfer.payments[0].label = `Transfert du solde ${direction} la souscription #382333 de Pain - copie`;
+      const view = renderPage([transfer], 'abc');
+
+      fireEvent.click(await view.findByText('delete'));
+      expect(view.queryByText('edit')).toBeNull();
+      await view.findByText('deleteTransferConfirm 382333');
+      expect(view.queryByText('deleteConfirm')).toBeNull();
+      cleanup();
+    }
   });
 
   it('is read-only for a member', async () => {
