@@ -1,6 +1,7 @@
 import { SearchAddressesQuery, useSearchAddressesQuery } from '@gql';
 import LocationOnIcon from '@mui/icons-material/LocationOn';
-import { Grid, TextField } from '@mui/material';
+import SearchIcon from '@mui/icons-material/Search';
+import { Grid, InputAdornment, TextField } from '@mui/material';
 import Autocomplete from '@mui/material/Autocomplete';
 import match from 'autosuggest-highlight/match';
 import parse from 'autosuggest-highlight/parse';
@@ -62,6 +63,7 @@ const AddressAutocomplete = ({ initialValue = '', label, onChange }: AddressAuto
       loading={isSearching && !isTooShort}
       loadingText={t('searchingAddress')}
       noOptionsText={getNoOptionsText()}
+      forcePopupIcon={false}
       inputValue={inputValue}
       onInputChange={(_event, value, reason) => {
         // « reset » would erase the text when the field loses the focus
@@ -75,7 +77,27 @@ const AddressAutocomplete = ({ initialValue = '', label, onChange }: AddressAuto
         setInputValue(suggestion.label);
         onChange(suggestion);
       }}
-      renderInput={(params) => <TextField {...params} label={label} variant="outlined" />}
+      renderInput={(params) => (
+        <TextField
+          {...params}
+          label={label}
+          variant="outlined"
+          InputProps={{
+            ...params.InputProps,
+            startAdornment: (
+              <InputAdornment position="start" sx={{ ml: 1 }}>
+                <SearchIcon color="primary" />
+              </InputAdornment>
+            ),
+          }}
+          sx={{
+            '& .MuiOutlinedInput-notchedOutline': {
+              borderWidth: 2,
+              borderColor: 'primary.main',
+            },
+          }}
+        />
+      )}
       renderOption={(props, option) => (
         <Grid component="li" container {...props} key={option.label}>
           <Grid item>

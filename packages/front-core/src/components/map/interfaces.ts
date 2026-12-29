@@ -1,11 +1,5 @@
-import { GroupPreviewMap, Place } from '../../gql';
+import { GroupsOnMapQuery } from '@gql';
+import { LatLng } from 'leaflet';
 
-export type GroupOnMap = Pick<
-  GroupPreviewMap,
-  'id' | 'name' | 'image' | 'placeId'
-> & {
-  place: Pick<
-    Place,
-    'id' | 'name' | 'lat' | 'lng' | 'address1' | 'address2' | 'zipCode' | 'city'
-  >;
-};
+/** A group of the map, with the position of its place */
+export type GroupOnMap = GroupsOnMapQuery['groupsOnMap'][number] & { position: LatLng };

@@ -17,22 +17,8 @@ query SearchAddresses($search: String!) {
   }
 }
 
-query getGroupsOnMap(
-  $lat: Float
-  $lng: Float
-  $minLat: Float
-  $minLng: Float
-  $maxLat: Float
-  $maxLng: Float
-) {
-  getGroupsOnMap(
-    lat: $lat
-    lng: $lng
-    minLat: $minLat
-    maxLat: $maxLat
-    minLng: $minLng
-    maxLng: $maxLng
-  ) {
+query GroupsOnMap {
+  groupsOnMap {
     id
     name
     image

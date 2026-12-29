@@ -1144,7 +1144,6 @@ export type Query = {
   getDefaultVendorByUserId: Vendor;
   getDistributionsUserLists: Array<UserList>;
   getEmailRecipientsByUserIds: Array<User>;
-  getGroupsOnMap: Array<GroupPreviewMap>;
   getInvitedUserToRegister?: Maybe<InvitedUser>;
   getLatestMessages: Array<Message>;
   getMembershipFormData: MembershipFormData;
@@ -1167,6 +1166,7 @@ export type Query = {
   groupPreviewCatalogs: GroupPreviewCatalogs;
   groupPreviewMembers: GroupPreviewMembers;
   groupPreviews: Array<GroupPreview>;
+  groupsOnMap: Array<GroupPreviewMap>;
   hasVendorsByUserId: Scalars['Boolean'];
   isEmailRegistered: Scalars['Boolean'];
   isGroupAdmin: Scalars['Boolean'];
@@ -1282,16 +1282,6 @@ export type QueryGetDistributionsUserListsArgs = {
 export type QueryGetEmailRecipientsByUserIdsArgs = {
   ids: Array<Scalars['Int']>;
   inGroup: Scalars['Int'];
-};
-
-
-export type QueryGetGroupsOnMapArgs = {
-  lat?: InputMaybe<Scalars['Float']>;
-  lng?: InputMaybe<Scalars['Float']>;
-  maxLat?: InputMaybe<Scalars['Float']>;
-  maxLng?: InputMaybe<Scalars['Float']>;
-  minLat?: InputMaybe<Scalars['Float']>;
-  minLng?: InputMaybe<Scalars['Float']>;
 };
 
 
@@ -2120,17 +2110,10 @@ export type SearchAddressesQueryVariables = Exact<{
 
 export type SearchAddressesQuery = { __typename?: 'Query', searchAddresses: Array<{ __typename?: 'AddressSuggestion', label: string, lat: number, lng: number }> };
 
-export type GetGroupsOnMapQueryVariables = Exact<{
-  lat?: InputMaybe<Scalars['Float']>;
-  lng?: InputMaybe<Scalars['Float']>;
-  minLat?: InputMaybe<Scalars['Float']>;
-  minLng?: InputMaybe<Scalars['Float']>;
-  maxLat?: InputMaybe<Scalars['Float']>;
-  maxLng?: InputMaybe<Scalars['Float']>;
-}>;
+export type GroupsOnMapQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type GetGroupsOnMapQuery = { __typename?: 'Query', getGroupsOnMap: Array<{ __typename?: 'GroupPreviewMap', id: number, name: string, image?: string | null, placeId: number, place: { __typename?: 'Place', id: number, name: string, lat?: number | null, lng?: number | null, address1?: string | null, address2?: string | null, zipCode: string, city: string } }> };
+export type GroupsOnMapQuery = { __typename?: 'Query', groupsOnMap: Array<{ __typename?: 'GroupPreviewMap', id: number, name: string, image?: string | null, placeId: number, place: { __typename?: 'Place', id: number, name: string, lat?: number | null, lng?: number | null, address1?: string | null, address2?: string | null, zipCode: string, city: string } }> };
 
 export type GroupPlaceFragment = { __typename?: 'GroupPlace', id: number, name: string, address1?: string | null, address2?: string | null, zipCode: string, city: string, country?: string | null, lat?: number | null, lng?: number | null, isDeletable: boolean };
 
@@ -4236,16 +4219,9 @@ export function useSearchAddressesLazyQuery(baseOptions?: ApolloReactHooks.LazyQ
 export type SearchAddressesQueryHookResult = ReturnType<typeof useSearchAddressesQuery>;
 export type SearchAddressesLazyQueryHookResult = ReturnType<typeof useSearchAddressesLazyQuery>;
 export type SearchAddressesQueryResult = Apollo.QueryResult<SearchAddressesQuery, SearchAddressesQueryVariables>;
-export const GetGroupsOnMapDocument = gql`
-    query getGroupsOnMap($lat: Float, $lng: Float, $minLat: Float, $minLng: Float, $maxLat: Float, $maxLng: Float) {
-  getGroupsOnMap(
-    lat: $lat
-    lng: $lng
-    minLat: $minLat
-    maxLat: $maxLat
-    minLng: $minLng
-    maxLng: $maxLng
-  ) {
+export const GroupsOnMapDocument = gql`
+    query GroupsOnMap {
+  groupsOnMap {
     id
     name
     image
@@ -4258,37 +4234,31 @@ export const GetGroupsOnMapDocument = gql`
     ${PlaceFragmentDoc}`;
 
 /**
- * __useGetGroupsOnMapQuery__
+ * __useGroupsOnMapQuery__
  *
- * To run a query within a React component, call `useGetGroupsOnMapQuery` and pass it any options that fit your needs.
- * When your component renders, `useGetGroupsOnMapQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * To run a query within a React component, call `useGroupsOnMapQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGroupsOnMapQuery` returns an object from Apollo Client that contains loading, error, and data properties
  * you can use to render your UI.
  *
  * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
  *
  * @example
- * const { data, loading, error } = useGetGroupsOnMapQuery({
+ * const { data, loading, error } = useGroupsOnMapQuery({
  *   variables: {
- *      lat: // value for 'lat'
- *      lng: // value for 'lng'
- *      minLat: // value for 'minLat'
- *      minLng: // value for 'minLng'
- *      maxLat: // value for 'maxLat'
- *      maxLng: // value for 'maxLng'
  *   },
  * });
  */
-export function useGetGroupsOnMapQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<GetGroupsOnMapQuery, GetGroupsOnMapQueryVariables>) {
+export function useGroupsOnMapQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<GroupsOnMapQuery, GroupsOnMapQueryVariables>) {
         const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useQuery<GetGroupsOnMapQuery, GetGroupsOnMapQueryVariables>(GetGroupsOnMapDocument, options);
+        return ApolloReactHooks.useQuery<GroupsOnMapQuery, GroupsOnMapQueryVariables>(GroupsOnMapDocument, options);
       }
-export function useGetGroupsOnMapLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetGroupsOnMapQuery, GetGroupsOnMapQueryVariables>) {
+export function useGroupsOnMapLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GroupsOnMapQuery, GroupsOnMapQueryVariables>) {
           const options = {...defaultOptions, ...baseOptions}
-          return ApolloReactHooks.useLazyQuery<GetGroupsOnMapQuery, GetGroupsOnMapQueryVariables>(GetGroupsOnMapDocument, options);
+          return ApolloReactHooks.useLazyQuery<GroupsOnMapQuery, GroupsOnMapQueryVariables>(GroupsOnMapDocument, options);
         }
-export type GetGroupsOnMapQueryHookResult = ReturnType<typeof useGetGroupsOnMapQuery>;
-export type GetGroupsOnMapLazyQueryHookResult = ReturnType<typeof useGetGroupsOnMapLazyQuery>;
-export type GetGroupsOnMapQueryResult = Apollo.QueryResult<GetGroupsOnMapQuery, GetGroupsOnMapQueryVariables>;
+export type GroupsOnMapQueryHookResult = ReturnType<typeof useGroupsOnMapQuery>;
+export type GroupsOnMapLazyQueryHookResult = ReturnType<typeof useGroupsOnMapLazyQuery>;
+export type GroupsOnMapQueryResult = Apollo.QueryResult<GroupsOnMapQuery, GroupsOnMapQueryVariables>;
 export const GroupPlacesDocument = gql`
     query GroupPlaces($groupId: Int!) {
   groupPlaces(groupId: $groupId) {
