@@ -1,0 +1,34 @@
+export interface Coordinates {
+  lat: number;
+  lng: number;
+}
+
+export interface PostalAddress {
+  address1?: string | null;
+  address2?: string | null;
+  zipCode: string;
+  city: string;
+  /** ISO 3166-1 alpha-2 code, or « - » for another country */
+  country?: string | null;
+}
+
+/** Answer of a provider, whatever the provider */
+export interface GeocodedAddress extends Coordinates {
+  zipCode?: string;
+  city?: string;
+  countryCode?: string;
+  /** street or house number, as opposed to a whole town */
+  isPrecise: boolean;
+}
+
+export interface GeocodingProvider {
+  readonly name: string;
+  supports(country: string): boolean;
+  /** Best answer first. Throws when the provider does not answer. */
+  search(query: string, country: string): Promise<GeocodedAddress[]>;
+}
+
+export type GeocodingResult =
+  | ({ status: 'found' | 'approximate' } & Coordinates)
+  /** no reliable answer, or no answer at all from the providers */
+  | { status: 'notFound' | 'unavailable' };

@@ -805,6 +805,38 @@ type OtherAttachment {
   encoding: String
 }
 
+type GroupPlace {
+  id: Int!
+  name: String!
+  city: String!
+  zipCode: String!
+  address1: String
+  address2: String
+  country: String
+  lat: Float
+  lng: Float
+  isDeletable: Boolean!
+}
+
+type SavePlaceResult {
+  place: GroupPlace!
+  location: PlaceLocation!
+}
+
+enum PlaceLocation {
+  KEPT
+  FOUND
+  APPROXIMATE
+  NOT_FOUND
+  UNAVAILABLE
+}
+
+type LocatedAddress {
+  location: PlaceLocation!
+  lat: Float
+  lng: Float
+}
+
 type Query {
   me: User!
   user(id: Int!): User!
@@ -876,6 +908,16 @@ type Query {
   getUserMessagesForGroup(groupId: Int!): [Message!]!
   message(id: Int!): Message!
   getLatestMessages: [Message!]!
+  groupPlaces(groupId: Int!): [GroupPlace!]!
+  locatePlaceAddress(groupId: Int!, address: PlaceAddressInput!): LocatedAddress!
+}
+
+input PlaceAddressInput {
+  address1: String
+  address2: String
+  zipCode: String!
+  city: String!
+  country: String!
 }
 
 type Mutation {
@@ -933,6 +975,9 @@ type Mutation {
   logout: Int
   loginAs(userId: Int!, groupId: Int): User!
   createMessage(input: CreateMessageInput!): Message!
+  createPlace(groupId: Int!, input: PlaceInput!): SavePlaceResult!
+  updatePlace(id: Int!, input: PlaceInput!): SavePlaceResult!
+  deletePlace(id: Int!): Int!
 }
 
 union UpdateUserResult = User | MailAlreadyInUseError
@@ -1165,4 +1210,15 @@ input AttachmentFileInput {
   content: String!
   encoding: String!
   cid: String
+}
+
+input PlaceInput {
+  address1: String
+  address2: String
+  zipCode: String!
+  city: String!
+  country: String!
+  name: String!
+  lat: Float
+  lng: Float
 }

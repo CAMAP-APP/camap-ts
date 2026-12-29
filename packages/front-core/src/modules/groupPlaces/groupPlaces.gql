@@ -1,0 +1,48 @@
+fragment GroupPlace on GroupPlace {
+  id
+  name
+  address1
+  address2
+  zipCode
+  city
+  country
+  lat
+  lng
+  isDeletable
+}
+
+query GroupPlaces($groupId: Int!) {
+  groupPlaces(groupId: $groupId) {
+    ...GroupPlace
+  }
+}
+
+query LocatePlaceAddress($groupId: Int!, $address: PlaceAddressInput!) {
+  locatePlaceAddress(groupId: $groupId, address: $address) {
+    location
+    lat
+    lng
+  }
+}
+
+mutation CreatePlace($groupId: Int!, $input: PlaceInput!) {
+  createPlace(groupId: $groupId, input: $input) {
+    location
+    place {
+      ...GroupPlace
+    }
+  }
+}
+
+mutation UpdatePlace($id: Int!, $input: PlaceInput!) {
+  updatePlace(id: $id, input: $input) {
+    location
+    place {
+      ...GroupPlace
+    }
+  }
+}
+
+mutation DeletePlace($id: Int!) {
+  deletePlace(id: $id)
+}

@@ -16,6 +16,7 @@ import { GroupsModule } from './groups/groups.module';
 import { MailsModule } from './mails/mails.module';
 import { MessagesModule } from './messages/messages.module';
 import { PaymentsModule } from './payments/payments.module';
+import { GroupPlacesModule } from './places/group-places.module';
 import { PlacesModule } from './places/places.module';
 import { ShopModule } from './shop/shop.module';
 import { ToolsModule } from './tools/tools.module';
@@ -61,6 +62,7 @@ const envFilePath = join(
     MessagesModule,
     MailsModule,
     PlacesModule,
+    GroupPlacesModule,
     FilesModule,
     ShopModule,
     DefaultOrdersModule,

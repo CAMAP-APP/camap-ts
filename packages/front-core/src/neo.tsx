@@ -144,6 +144,10 @@ const modules: Record<string, {
     module: React.lazy(() => import('./modules/subscriptionPayments/SubscriptionPayments.module')),
     wrapper: ApolloWrapper
   },
+  groupPlaces: {
+    module: React.lazy(() => import('./modules/groupPlaces/GroupPlaces.module')),
+    wrapper: ApolloWrapper
+  },
   place: {
     module: React.lazy(() => import('./modules/places/PlaceModule')),
     wrapper: ApolloWrapper
