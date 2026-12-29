@@ -284,7 +284,9 @@ const GroupMap = ({ initLat, initLng, initAddress }: GroupMapProps) => {
       );
 
     const img = group.image ? (
-      <ImgGroupImage alt={group.name} src={group.image} />
+      // up to 200 groups: a logo is only requested once it is visible in the list.
+      // `loading` stays before `src`, some browsers request the image as soon as `src` is set
+      <ImgGroupImage loading="lazy" alt={group.name} src={group.image} />
     ) : null;
 
     return (
