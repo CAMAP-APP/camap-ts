@@ -1,31 +1,30 @@
 import { MockedProvider, MockedResponse } from '@apollo/client/testing';
-import { GetGroupsOnMapDocument, GetGroupsOnMapQueryVariables, SearchAddressesDocument } from '@gql';
+import { GroupsOnMapDocument, SearchAddressesDocument } from '@gql';
 import { act, cleanup, fireEvent, render, RenderResult, waitFor } from '@testing-library/react';
 import { GraphQLError } from 'graphql';
+import { LatLng, LatLngBounds, latLngBounds } from 'leaflet';
 import React from 'react';
 import GroupMap, { GroupMapProps } from './GroupMap.module';
 
-type FetchGroupsInsideBox = (
-  minLat: number,
-  maxLat: number,
-  minLng: number,
-  maxLng: number,
-) => Promise<void>;
-
-let mockFetchGroupsInsideBox: FetchGroupsInsideBox;
+let mockRootProps: {
+  address?: LatLng;
+  highlightedGroup?: { id: number };
+  onBoundsChange: (bounds: LatLngBounds) => void;
+};
 
 jest.mock('react-i18next', () => {
-  const t = (key: string) => key;
+  const t = (key: string, options?: { count: number }) =>
+    options ? `${key} ${options.count}` : key;
   return { useTranslation: () => ({ t }) };
 });
-// The Leaflet map needs a real layout: only its search by zone is kept
+// The Leaflet map needs a real layout
 jest.mock('react-leaflet', () => ({
   MapContainer: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 jest.mock('@components/map/GroupMapRoot', () => ({
   __esModule: true,
-  default: (props: { fetchGroupsInsideBox: FetchGroupsInsideBox }) => {
-    mockFetchGroupsInsideBox = props.fetchGroupsInsideBox;
+  default: (props: typeof mockRootProps) => {
+    mockRootProps = props;
     return null;
   },
 }));
@@ -51,13 +50,14 @@ const group = (id: number, name: string, lat: number, lng: number, image: string
   },
 });
 
-const groupsMock = (
-  variables: GetGroupsOnMapQueryVariables,
-  getGroupsOnMap: ReturnType<typeof group>[],
-): MockedResponse => ({
-  request: { query: GetGroupsOnMapDocument, variables },
-  result: { data: { getGroupsOnMap } },
-});
+const MARCHE = group(1, 'AMAP du Marché', 4.93, -52.32, '/file/1_logo');
+const PLAGE = group(2, 'AMAP de la Plage', 4.95, -52.33);
+const NANTES_GROUP = group(3, 'AMAP de Nantes', 47.2184, -1.5536);
+
+const groupsMock: MockedResponse = {
+  request: { query: GroupsOnMapDocument },
+  result: { data: { groupsOnMap: [PLAGE, MARCHE, NANTES_GROUP] } },
+};
 
 const addressesMock = (search: string, label = 'Cayenne (97300)'): MockedResponse => ({
   request: { query: SearchAddressesDocument, variables: { search } },
@@ -73,39 +73,68 @@ describe('GroupMap', () => {
 
   afterEach(cleanup);
 
-  const renderMap = (mocks: MockedResponse[], props: GroupMapProps = {}) =>
+  const renderMap = (mocks: MockedResponse[] = [], props: GroupMapProps = {}) =>
     render(
-      <MockedProvider mocks={mocks}>
+      <MockedProvider mocks={[groupsMock, ...mocks]}>
         <GroupMap {...props} />
       </MockedProvider>,
     );
+  const showGuyane = () =>
+    act(() => mockRootProps.onBoundsChange(latLngBounds([4, -53], [6, -51])));
+  const readNames = (view: RenderResult) =>
+    view
+      .getAllByRole('link')
+      .slice(1) // logo of the site
+      .map((link) => link.textContent?.match(/^AMAP (du Marché|de la Plage|de Nantes)/)?.[0]);
 
-  it('lists the groups around the initial position, with their address and page', async () => {
-    const view = renderMap(
-      [groupsMock(CAYENNE, [group(1, 'AMAP du Marché', 4.93, -52.32)])],
-      { initLat: CAYENNE.lat, initLng: CAYENNE.lng },
-    );
+  it('lists the groups of the displayed area only, by name', async () => {
+    const view = renderMap();
+    await view.findByText('AMAP de Nantes');
+    expect(readNames(view)).toEqual(['AMAP de Nantes']);
+    showGuyane();
+    expect(readNames(view)).toEqual(['AMAP de la Plage', 'AMAP du Marché']);
+    view.getByText('visibleGroups 2');
+  });
 
-    const link = (await view.findByText('AMAP du Marché')).closest('a');
+  it('gives the address, the page and the distance, the closest first', async () => {
+    const view = renderMap([], { initLat: CAYENNE.lat, initLng: CAYENNE.lng });
+    await view.findByText('AMAP de Nantes');
+    showGuyane();
+    expect(readNames(view)).toEqual(['AMAP du Marché', 'AMAP de la Plage']);
+
+    const link = view.getByText('AMAP du Marché').closest('a');
     expect(link?.getAttribute('href')).toBe('/group/1');
     expect(link?.textContent).toContain('1 rue du Marché');
     expect(link?.textContent).toContain('97300 Cayenne');
-    // about 1.1 km from the position
-    expect(link?.textContent).toMatch(/1\.1 km$/);
+    expect(link?.textContent).toMatch(/1,1 km$/);
   });
 
   it('requests the logo of a group only when it is visible in the list', async () => {
-    const view = renderMap(
-      [groupsMock(CAYENNE, [group(1, 'AMAP du Marché', 4.93, -52.32, '/file/1_logo')])],
-      { initLat: CAYENNE.lat, initLng: CAYENNE.lng },
-    );
-
-    const logo = await view.findByRole('img', { name: 'AMAP du Marché' });
-    expect(logo.getAttribute('src')).toBe('/file/1_logo');
+    const view = renderMap();
+    await view.findByText('AMAP de Nantes');
+    showGuyane();
+    const logo = view.getByText('AMAP du Marché').closest('a')?.querySelector('img');
+    expect(logo?.getAttribute('src')).toBe('/file/1_logo');
     // `loading` has no effect in some browsers when it is set after `src`
-    const attributes = logo.getAttributeNames();
-    expect(logo.getAttribute('loading')).toBe('lazy');
+    const attributes = logo?.getAttributeNames() ?? [];
+    expect(logo?.getAttribute('loading')).toBe('lazy');
     expect(attributes.indexOf('loading')).toBeLessThan(attributes.indexOf('src'));
+  });
+
+  it('highlights on the map the group under the mouse', async () => {
+    const view = renderMap();
+    const name = await view.findByText('AMAP de Nantes');
+    fireEvent.mouseOver(name);
+    expect(mockRootProps.highlightedGroup?.id).toBe(3);
+    fireEvent.mouseOut(name);
+    expect(mockRootProps.highlightedGroup).toBeUndefined();
+  });
+
+  it('tells that no group is in the displayed area', async () => {
+    const view = renderMap();
+    await view.findByText('AMAP de Nantes');
+    act(() => mockRootProps.onBoundsChange(latLngBounds([0, 0], [1, 1])));
+    view.getByText('noGroupHere');
   });
 
   const type = (view: RenderResult, value: string) => {
@@ -115,15 +144,11 @@ describe('GroupMap', () => {
     return input;
   };
 
-  it('searches the groups around the chosen address', async () => {
-    const view = renderMap([
-      addressesMock('cayenne'),
-      groupsMock(CAYENNE, [group(1, 'AMAP du Marché', 4.93, -52.32)]),
-    ]);
+  it('moves the map to the chosen address', async () => {
+    const view = renderMap([addressesMock('cayenne')]);
     const input = type(view, 'cayenne');
     fireEvent.click(await view.findByRole('option'));
-
-    await view.findByText('AMAP du Marché');
+    expect(mockRootProps.address).toMatchObject(CAYENNE);
     expect(input.value).toBe('Cayenne (97300)');
   });
 
@@ -160,36 +185,8 @@ describe('GroupMap', () => {
   });
 
   it('takes the first result of the initial address', async () => {
-    const view = renderMap(
-      [
-        addressesMock('Cayenne'),
-        groupsMock(CAYENNE, [group(1, 'AMAP du Marché', 4.93, -52.32)]),
-      ],
-      { initAddress: 'Cayenne' },
-    );
-    await view.findByText('AMAP du Marché');
+    const view = renderMap([addressesMock('Cayenne')], { initAddress: 'Cayenne' });
+    await waitFor(() => expect(mockRootProps.address).toMatchObject(CAYENNE));
     expect(view.getByRole<HTMLInputElement>('combobox').value).toBe('Cayenne');
-  });
-
-  it('searches the groups of the displayed zone', async () => {
-    const zone = { minLat: 4, maxLat: 5, minLng: -53, maxLng: -52 };
-    const view = renderMap([groupsMock(zone, [group(1, 'AMAP du Marché', 4.93, -52.32)])]);
-
-    await act(() => mockFetchGroupsInsideBox(zone.minLat, zone.maxLat, zone.minLng, zone.maxLng));
-    await view.findByText('AMAP du Marché');
-  });
-
-  it('tells an empty zone from a zone that is too large', async () => {
-    const zone = { minLat: 4, maxLat: 5, minLng: -53, maxLng: -52 };
-    const largeZone = { ...zone, maxLat: 25 };
-    const view = renderMap([groupsMock(zone, []), groupsMock(largeZone, [])]);
-
-    await act(() => mockFetchGroupsInsideBox(zone.minLat, zone.maxLat, zone.minLng, zone.maxLng));
-    await view.findByText('noGroupFound');
-
-    await act(() =>
-      mockFetchGroupsInsideBox(largeZone.minLat, largeZone.maxLat, largeZone.minLng, largeZone.maxLng),
-    );
-    await waitFor(() => view.getByText('searchZoneTooLarge'));
   });
 });

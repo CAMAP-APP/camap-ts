@@ -1,7 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { getConnection, Repository } from 'typeorm';
+import { subMonths } from 'date-fns';
+import { Repository } from 'typeorm';
+import { GroupEntity } from '../../groups/entities/group.entity';
+import { MultiDistribEntity } from '../../shop/entities/multi-distrib.entity';
 import { PlaceEntity } from '../models/place.entity';
+
+/** Un groupe en pause depuis moins longtemps reste sur la carte */
+const RECENT_MONTHS = 6;
 
 @Injectable()
 export class PlacesService {
@@ -18,41 +24,36 @@ export class PlacesService {
     return this.placesRepo.findByIds(ids);
   }
 
-  findInZone(
-    minLat: number,
-    maxLat: number,
-    minLng: number,
-    maxLng: number,
-  ): Promise<PlaceEntity[]> {
-    return this.placesRepo
+  /**
+   * Un lieu par groupe actif : celui où il a le plus de distributions, à venir ou récentes.
+   * À égalité, son lieu principal.
+   */
+  async findOneByActiveGroup(): Promise<PlaceEntity[]> {
+    const usedPlaces = await this.placesRepo
       .createQueryBuilder('p')
-      .select('p.*')
-      .where(
-        `p.lat > ${minLat} and p.lat < ${maxLat} and p.lng > ${minLng} and p.lng < ${maxLng}`,
+      .innerJoin(GroupEntity, 'g', 'g.id = p.groupId AND g.disabled IS NULL')
+      .innerJoin(
+        MultiDistribEntity,
+        'm',
+        'm.placeId = p.id AND m.groupId = p.groupId AND m.raw_distribStartDate >= :since',
+        { since: subMonths(new Date(), RECENT_MONTHS) },
       )
-      .limit(200)
-      .getRawMany<PlaceEntity>();
-  }
+      .select('p.id', 'id')
+      .addSelect('p.groupId', 'groupId')
+      .addSelect('COUNT(m.id)', 'distributionsCount')
+      .addSelect('g.placeId = p.id', 'isMainPlace')
+      .where('p.lat IS NOT NULL AND p.lng IS NOT NULL')
+      .groupBy('p.id')
+      .orderBy('distributionsCount', 'DESC')
+      .addOrderBy('isMainPlace', 'DESC')
+      .addOrderBy('p.id', 'ASC')
+      .getRawMany<{ id: number; groupId: number }>();
 
-  async find10ClosestPlacesfromCoordinates(
-    lat: number,
-    lng: number,
-  ): Promise<PlaceEntity[]> {
-    return getConnection()
-      .createQueryBuilder()
-      .select('*')
-      .from((qb) => {
-        const subQuery = qb
-          .subQuery()
-          .select(`p.*,SQRT( POW(p.lat-${lat},2) + POW(p.lng-${lng},2) ) as dist`)
-          .from(PlaceEntity, 'p')
-          .where('p.lat is not null')
-          .orderBy('dist')
-          .limit(10);
-        return subQuery;
-      }, 'closestGroups')
-      .where('dist < 2')
-      .getRawMany<PlaceEntity>();
+    const placeIdByGroup = new Map<number, number>();
+    usedPlaces.forEach(({ id, groupId }) => {
+      if (!placeIdByGroup.has(groupId)) placeIdByGroup.set(groupId, id);
+    });
+    return this.placesRepo.findByIds([...placeIdByGroup.values()]);
   }
 
   async findFromGroup(groupId: number) {

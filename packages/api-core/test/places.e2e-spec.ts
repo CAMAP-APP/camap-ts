@@ -1,7 +1,8 @@
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { addDays, subDays, subMonths } from 'date-fns';
 import { Repository } from 'typeorm';
 import { DatasetGenerators } from '../src/dev/dataset-generator';
-import { GroupEntity } from '../src/groups/entities/group.entity';
+import { GroupDisabledReason, GroupEntity } from '../src/groups/entities/group.entity';
 import { PlaceEntity } from '../src/places/models/place.entity';
 import { PlacesService } from '../src/places/services/places.service';
 import { describeAccess, EVERYONE } from './access';
@@ -16,21 +17,16 @@ const PLACE_QUERY = `query($id: Int!) {
   place(id: $id) { id name address1 address2 city zipCode country lat lng }
 }`;
 
-const MAP_QUERY = `query(
-  $lat: Float, $lng: Float, $minLat: Float, $minLng: Float, $maxLat: Float, $maxLng: Float
-) {
-  getGroupsOnMap(
-    lat: $lat, lng: $lng, minLat: $minLat, minLng: $minLng, maxLat: $maxLat, maxLng: $maxLng
-  ) { id name image placeId place { id name lat lng } }
-}`;
+const MAP_QUERY = `{ groupsOnMap { id name image placeId place { id name lat lng } } }`;
 
 type Coordinates = { lat: number | null; lng: number | null };
-type GroupOnMap = { id: number; placeId: number; place: Coordinates & { id: number } };
+type GroupOnMap = { id: number; name: string; placeId: number; place: Coordinates & { id: number } };
 
 describe('Places (e2e)', () => {
   let helper: TestContextHelper;
   let generators: DatasetGenerators;
   let placesRepo: Repository<PlaceEntity>;
+  let groupsRepo: Repository<GroupEntity>;
 
   const genGroupAt = async ({ lat, lng }: Coordinates): Promise<GroupEntity> => {
     const group = await generators.genGroup({});
@@ -38,18 +34,22 @@ describe('Places (e2e)', () => {
     return group;
   };
 
-  /** Box of about 100 km around a point */
-  const zoneAround = ({ lat, lng }: { lat: number; lng: number }) => ({
-    minLat: lat - 0.5,
-    maxLat: lat + 0.5,
-    minLng: lng - 0.5,
-    maxLng: lng + 0.5,
-  });
+  /** One distribution per date */
+  const distribute = async (group: GroupEntity, placeId: number, ...dates: Date[]) => {
+    for (const distribStartDate of dates) {
+      await generators.genMultiDistrib({
+        groupIdOrEntity: group,
+        placeIdOrEntity: placeId,
+        distribStartDate,
+      });
+    }
+  };
 
   beforeAll(async () => {
     helper = await initTestApp();
     generators = await helper.getGenerators();
     placesRepo = helper.app.get<Repository<PlaceEntity>>(getRepositoryToken(PlaceEntity));
+    groupsRepo = helper.app.get<Repository<GroupEntity>>(getRepositoryToken(GroupEntity));
   });
 
   afterAll(async () => {
@@ -62,9 +62,9 @@ describe('Places (e2e)', () => {
     allowed: EVERYONE,
   });
 
-  describeAccess('getGroupsOnMap', () => helper, {
+  describeAccess('groupsOnMap', () => helper, {
     query: MAP_QUERY,
-    variables: () => PARIS,
+    variables: () => ({}),
     allowed: EVERYONE,
   });
 
@@ -118,92 +118,76 @@ describe('Places (e2e)', () => {
     });
   });
 
-  describe('getGroupsOnMap', () => {
-    const readMap = async (variables: Record<string, number>): Promise<GroupOnMap[]> => {
-      const { data, errors } = await helper
-        .createApolloClient()
-        .query({ query: MAP_QUERY, variables });
+  describe('groupsOnMap', () => {
+    const NEXT_WEEK = addDays(new Date(), 7);
+
+    const readMap = async (): Promise<GroupOnMap[]> => {
+      const { data, errors } = await helper.createApolloClient().query({ query: MAP_QUERY });
       expect(errors).toBeUndefined();
-      return data.getGroupsOnMap;
+      return data.groupsOnMap;
     };
-    const readIds = async (variables: Record<string, number>) =>
-      (await readMap(variables)).map(({ id }) => id);
+    /** Places shown for a group */
+    const readPlaceIds = async (group: GroupEntity) =>
+      (await readMap()).filter(({ id }) => id === group.id).map(({ placeId }) => placeId);
 
-    // the generators place each group at random: take the other tests off the map
-    beforeEach(async () => {
-      await placesRepo
-        .createQueryBuilder()
-        .update()
-        .set({ lat: null, lng: null })
-        .execute();
-    });
-
-    it.each([
-      ['Paris', PARIS],
-      ['Nantes', NANTES],
-      ['Cayenne', CAYENNE],
-      ['La Réunion', LA_REUNION],
-    ])('finds the group of %s by zone and by location', async (_, coordinates) => {
-      const groups = new Map<Coordinates, GroupEntity>();
+    it('returns the groups with their place, overseas included', async () => {
+      const expected = [];
       for (const point of [PARIS, NANTES, CAYENNE, LA_REUNION]) {
-        groups.set(point, await genGroupAt(point));
+        const { id, name, placeId } = await genGroupAt(point);
+        await distribute({ id } as GroupEntity, placeId, NEXT_WEEK);
+        expected.push(
+          expect.objectContaining({
+            id,
+            name,
+            placeId,
+            place: expect.objectContaining({ id: placeId, ...point }),
+          }),
+        );
       }
-      const { id, name, placeId } = groups.get(coordinates);
-
-      const expected = [
-        expect.objectContaining({
-          id,
-          name,
-          placeId,
-          place: expect.objectContaining({ id: placeId, ...coordinates }),
-        }),
-      ];
-      expect(await readMap(zoneAround(coordinates))).toEqual(expected);
-      expect(await readMap(coordinates)).toEqual(expected);
+      expect(await readMap()).toEqual(expect.arrayContaining(expected));
     });
 
-    it('returns one entry per place of a group', async () => {
+    it('shows the place with the most distributions, even if it is not the main one', async () => {
       const group = await genGroupAt(PARIS);
-      const secondPlace = await generators.genPlace({ groupIdOrEntity: group, ...PARIS });
-      const entries = await readMap(zoneAround(PARIS));
-      expect(entries.map(({ id }) => id)).toEqual([group.id, group.id]);
-      expect(entries.map(({ placeId }) => placeId).sort((a, b) => a - b)).toEqual([
-        group.placeId,
-        secondPlace.id,
-      ]);
+      const usual = await generators.genPlace({ groupIdOrEntity: group, ...NANTES });
+      await distribute(group, group.placeId, NEXT_WEEK);
+      await distribute(group, usual.id, NEXT_WEEK, addDays(NEXT_WEEK, 7));
+      expect(await readPlaceIds(group)).toEqual([usual.id]);
     });
 
-    it('ignores the places without coordinates', async () => {
-      await genGroupAt({ lat: null, lng: null });
-      const located = await genGroupAt(PARIS);
-      expect(await readIds(PARIS)).toEqual([located.id]);
-      expect(await readIds(zoneAround(PARIS))).toEqual([located.id]);
+    it('prefers the main place when two places are used as much', async () => {
+      const group = await genGroupAt(PARIS);
+      const main = await generators.genPlace({ groupIdOrEntity: group, ...NANTES });
+      await distribute(group, group.placeId, NEXT_WEEK);
+      await distribute(group, main.id, NEXT_WEEK);
+      await groupsRepo.update(group.id, { placeId: main.id });
+      expect(await readPlaceIds(group)).toEqual([main.id]);
     });
 
-    it('returns the 10 closest groups, the closest first', async () => {
-      const ids: number[] = [];
-      for (let rank = 0; rank < 12; rank += 1) {
-        ids.push((await genGroupAt({ lat: PARIS.lat + rank / 100, lng: PARIS.lng })).id);
-      }
-      expect(await readIds(PARIS)).toEqual(ids.slice(0, 10));
+    it('shows another place when the usual one has no coordinates', async () => {
+      const group = await genGroupAt({ lat: null, lng: null });
+      const located = await generators.genPlace({ groupIdOrEntity: group, ...PARIS });
+      await distribute(group, group.placeId, NEXT_WEEK, addDays(NEXT_WEEK, 7));
+      await distribute(group, located.id, NEXT_WEEK);
+      expect(await readPlaceIds(group)).toEqual([located.id]);
     });
 
-    it('returns nothing when the zone is too large', async () => {
-      await genGroupAt(PARIS);
-      const zone = zoneAround(PARIS);
-      expect(await readIds({ ...zone, minLat: 30, maxLat: 50.1 })).toEqual([]);
-      expect(await readIds({ ...zone, minLng: -20, maxLng: 18.1 })).toEqual([]);
-      expect(await readIds({ minLat: 30, maxLat: 50, minLng: -20, maxLng: 18 })).toHaveLength(1);
+    it('keeps a group whose last distribution is less than 6 months old', async () => {
+      const paused = await genGroupAt(PARIS);
+      const stopped = await genGroupAt(PARIS);
+      const unused = await genGroupAt(PARIS);
+      await distribute(paused, paused.placeId, addDays(subMonths(new Date(), 6), 2));
+      await distribute(stopped, stopped.placeId, subDays(subMonths(new Date(), 6), 2));
+      expect(await readPlaceIds(paused)).toEqual([paused.placeId]);
+      expect(await readPlaceIds(stopped)).toEqual([]);
+      expect(await readPlaceIds(unused)).toEqual([]);
     });
 
-    it('requires a location or a whole zone', async () => {
-      for (const variables of [{}, { lat: 48 }, { minLat: 48, maxLat: 49, minLng: 2 }]) {
-        const { data, errors } = await helper
-          .createApolloClient()
-          .query({ query: MAP_QUERY, variables });
-        expect(data).toBeUndefined();
-        expect(errors?.[0]?.message).toBe('Please provide parameters');
-      }
+    it.each(Object.values(GroupDisabledReason))('hides a group disabled as %s', async (disabled) => {
+      const group = await genGroupAt(PARIS);
+      await distribute(group, group.placeId, NEXT_WEEK);
+      await groupsRepo.update(group.id, { disabled });
+      expect(await readPlaceIds(group)).toEqual([]);
     });
   });
 });
