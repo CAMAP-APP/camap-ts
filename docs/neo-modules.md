@@ -110,4 +110,4 @@ Les trois bundles (`runtime.js`, `vendors.js`, `neo.js`) doivent être ajoutés 
 
 Lors d'un appel à `createNeoModule`, webpack va automatiquement charger les bundles supplémentaires dont il a besoin.
 
-La configuration runtime du front (URLs, clé Mapbox...) n'est pas figée au build : elle est lue dans `window.__APP_CONFIG__`, défini par le fichier `env.js` généré au démarrage du container camap-hx (`camap-hx/entrypoint.sh`). Voir `packages/front-core/src/lib/runtimeCfg.ts`.
+La configuration runtime du front (URLs...) n'est pas figée au build : elle est lue dans `window.__APP_CONFIG__`, défini par le fichier `env.js` généré au démarrage du container camap-hx (`camap-hx/entrypoint.sh`). Voir `packages/front-core/src/lib/runtimeCfg.ts`.

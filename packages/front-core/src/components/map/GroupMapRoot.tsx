@@ -7,6 +7,7 @@ import {
   Layer,
   Marker as LeafletMarker,
 } from 'leaflet';
+import { OSM_TILE_URL } from '@utils/map';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -18,6 +19,8 @@ import {
   ZoomControl,
 } from 'react-leaflet';
 import { GroupOnMap } from './interfaces';
+
+const ADDRESS_ZOOM = 13;
 
 type GroupMapRootProps = {
   addressCoord?: LatLng;
@@ -117,6 +120,11 @@ const GroupMapRoot = ({
     fitBounds();
   }, [isFitting]);
 
+  // MapContainer only reads its center once: `moveend` then fits the groups around the address
+  React.useEffect(() => {
+    if (addressCoord) map.setView(addressCoord, ADDRESS_ZOOM, { animate: false });
+  }, [map, addressCoord]);
+
   useMapEvent('moveend', () => {
     if (!map) return;
     if (
@@ -182,9 +190,8 @@ const GroupMapRoot = ({
   return (
     <>
       <TileLayer
-        attribution='&amp;copy <a href="http://osm.org/copyright">OpenStreetMap</a> contributors'
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-        id="bubar.cih3inmqd00tjuxm7oc2532l0"
+        attribution={`&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> – ${t('addressSources')}`}
+        url={OSM_TILE_URL}
       />
       <ZoomControl zoomInTitle={t('zoomIn')} zoomOutTitle={t('zoomOut')} />
       {renderHomeMarker()}

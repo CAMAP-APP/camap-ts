@@ -1,4 +1,7 @@
 {
+  "vendorAddressNotFound": "Adresse introuvable : vérifiez l'adresse, le code postal et la ville, ou indiquez vous-même le point sur la carte. La fiche n'est pas modifiée.",
+  "vendorCoordinatesInvalid": "La latitude ou la longitude est invalide.",
+  "vendorAddressUnavailable": "La recherche d'adresses ne répond pas : la fiche n'est pas modifiée. Réessayez dans quelques instants.",
   "Failed to fetch": "Impossible de joindre le serveur",
   "INTERNAL_SERVER_ERROR": "$t(500)",
   "400": "Un problème est survenu",

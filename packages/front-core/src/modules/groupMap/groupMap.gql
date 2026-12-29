@@ -9,6 +9,14 @@ fragment Place on Place {
   city
 }
 
+query SearchAddresses($search: String!) {
+  searchAddresses(search: $search) {
+    label
+    lat
+    lng
+  }
+}
+
 query getGroupsOnMap(
   $lat: Float
   $lng: Float

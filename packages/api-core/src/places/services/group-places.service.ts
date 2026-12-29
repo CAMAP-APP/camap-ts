@@ -4,6 +4,7 @@ import { Repository } from 'typeorm';
 import { Transactional } from 'typeorm-transactional-cls-hooked';
 import { Coordinates, GeocodingResult, PostalAddress } from '../../geocoding/geocoding.interfaces';
 import { GeocodingService } from '../../geocoding/geocoding.service';
+import { isSameAddress } from '../../geocoding/geocoding.utils';
 import { DistributionCycleEntity } from '../../shop/entities/distribution-cycle.entity';
 import { DistributionEntity } from '../../shop/entities/distribution.entity';
 import { MultiDistribEntity } from '../../shop/entities/multi-distrib.entity';
@@ -31,11 +32,6 @@ const getCoordinates = ({
   lng,
 }: Partial<Record<keyof Coordinates, number | null>>): Coordinates | null =>
   typeof lat === 'number' && typeof lng === 'number' ? { lat, lng } : null;
-
-const isSameAddress = (a: PostalAddress, b: PostalAddress): boolean =>
-  (['address1', 'address2', 'zipCode', 'city', 'country'] as const).every(
-    (field) => (a[field] || null) === (b[field] || null),
-  );
 
 /** Management of the places by the administrators of the group: the access is checked by the resolver. */
 @Injectable()

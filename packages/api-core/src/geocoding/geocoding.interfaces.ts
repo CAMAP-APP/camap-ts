@@ -21,6 +21,14 @@ export interface GeocodedAddress extends Coordinates {
   isPrecise: boolean;
 }
 
+/** Address suggested while typing */
+export interface SuggestedAddress extends Coordinates {
+  label: string;
+  /** name of the town, when the suggestion is a whole town */
+  town?: string;
+  zipCode?: string;
+}
+
 export interface GeocodingProvider {
   readonly name: string;
   supports(country: string): boolean;

@@ -1,6 +1,7 @@
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { DatasetGenerators } from '../src/dev/dataset-generator';
+import { GeocodingService } from '../src/geocoding/geocoding.service';
 import { UserEntity } from '../src/users/models/user.entity';
 import { VendorEntity } from '../src/vendors/entities/vendor.entity';
 import { closeTestApp, initTestApp, TestContextHelper } from './utils';
@@ -27,6 +28,10 @@ describe('Vendor SIRET validation (e2e)', () => {
   beforeAll(async () => {
     helper = await initTestApp();
     generators = await helper.getGenerators();
+    // never calls the real providers
+    jest
+      .spyOn(helper.app.get(GeocodingService), 'geocodeOrTown')
+      .mockResolvedValue({ status: 'found', lat: 47.22, lng: -1.55 });
     vendorsRepo = helper.app.get<Repository<VendorEntity>>(getRepositoryToken(VendorEntity));
   });
 

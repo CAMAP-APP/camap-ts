@@ -1,14 +1,12 @@
-import { Field, Float, InputType, Int } from '@nestjs/graphql';
+import { Field, InputType, Int } from '@nestjs/graphql';
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
   IsEmail,
   IsInt,
   IsNotEmpty,
-  IsNumber,
   IsOptional,
   IsString,
-  Max,
   MaxLength,
   Min,
 } from 'class-validator';
@@ -134,17 +132,4 @@ export class CreateVendorInput {
   // « http:// » peut être ajouté devant le lien
   @MaxLength(249)
   readonly linkUrl?: string | null;
-
-  /** Obligatoires : une fiche sans coordonnées n'apparaît pas sur la carte. */
-  @Field(() => Float)
-  @IsNumber()
-  @Min(-90)
-  @Max(90)
-  readonly lat: number;
-
-  @Field(() => Float)
-  @IsNumber()
-  @Min(-180)
-  @Max(180)
-  readonly lng: number;
 }

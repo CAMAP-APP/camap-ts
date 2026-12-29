@@ -1,6 +1,8 @@
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { DatasetGenerators } from '../src/dev/dataset-generator';
+import { GeocodingResult } from '../src/geocoding/geocoding.interfaces';
+import { GeocodingService } from '../src/geocoding/geocoding.service';
 import { GroupEntity } from '../src/groups/entities/group.entity';
 import { UserEntity } from '../src/users/models/user.entity';
 import { VendorDisabledReason, VendorEntity } from '../src/vendors/entities/vendor.entity';
@@ -17,6 +19,7 @@ const createVendorMutation = `mutation($groupId: Int!, $input: CreateVendorInput
   createVendor(groupId: $groupId, input: $input) {
     vendorId
     duplicate { field vendor { id name disabled } }
+    addressProblem
   }
 }`;
 
@@ -33,11 +36,14 @@ describe('Vendors search and creation (e2e)', () => {
   let vendorsRepo: Repository<VendorEntity>;
   let group: GroupEntity;
   let catalogsAdmin: UserEntity;
+  let geocode: jest.SpyInstance<Promise<GeocodingResult>>;
 
   beforeAll(async () => {
     helper = await initTestApp();
     generators = await helper.getGenerators();
     vendorsRepo = helper.app.get<Repository<VendorEntity>>(getRepositoryToken(VendorEntity));
+    // never calls the real providers
+    geocode = jest.spyOn(helper.app.get(GeocodingService), 'geocodeOrTown');
     group = await generators.genGroup({});
     await generators.genPlace({ groupIdOrEntity: group, ...NANTES });
     catalogsAdmin = await memberWithRights([{ right: 'ContractAdmin', params: null }]);
@@ -49,6 +55,8 @@ describe('Vendors search and creation (e2e)', () => {
 
   beforeEach(async () => {
     await vendorsRepo.delete({});
+    geocode.mockReset();
+    geocode.mockResolvedValue({ status: 'found', ...NANTES });
   });
 
   const memberWithRights = async (rights: Array<{ right: string; params: string[] | null }>) => {
@@ -168,7 +176,6 @@ describe('Vendors search and creation (e2e)', () => {
       companyNumber: SPACED_SIRET,
       profession: BEEKEEPER,
       linkUrl: 'ferme.test',
-      ...NANTES,
     };
     const create = (overrides: Partial<Record<keyof typeof input, unknown>> = {}) =>
       helper.createApolloClient(catalogsAdmin).mutate<{ createVendor: CreateVendorResult }>({
@@ -193,6 +200,26 @@ describe('Vendors search and creation (e2e)', () => {
         ...NANTES,
       });
       expect(vendor.cdate).toBeInstanceOf(Date);
+      expect(geocode).toHaveBeenCalledWith(
+        expect.objectContaining({ address1: '1 rue du Test', zipCode: '44700', city: 'Orvault', country: 'FR' }),
+      );
+    });
+
+    it('accepts an address whose town only is found', async () => {
+      geocode.mockResolvedValue({ status: 'approximate', ...RENNES });
+      const { data } = await create();
+      expect(await vendorsRepo.findOne(data.createVendor.vendorId)).toMatchObject(RENNES);
+    });
+
+    it.each([
+      ['notFound', 'NOT_FOUND'],
+      ['unavailable', 'UNAVAILABLE'],
+    ] as const)('creates nothing when the address is %s', async (status, addressProblem) => {
+      geocode.mockResolvedValue({ status });
+      const { data, errors } = await create();
+      expect(errors).toBeUndefined();
+      expect(data.createVendor).toMatchObject({ vendorId: null, duplicate: null, addressProblem });
+      expect(await vendorsRepo.count()).toBe(0);
     });
 
     const expectDuplicate = async (
@@ -267,7 +294,6 @@ describe('Vendors search and creation (e2e)', () => {
             country: 'FR',
             companyNumber: SIRET,
             profession: BEEKEEPER,
-            ...NANTES,
           },
         },
       });

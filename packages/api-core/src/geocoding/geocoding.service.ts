@@ -47,4 +47,11 @@ export class GeocodingService {
     if (approximate) return { status: 'approximate', lat: approximate.lat, lng: approximate.lng };
     return { status: hasAnswer ? 'notFound' : 'unavailable' };
   }
+
+  /** Falls back on the town: a hamlet or the name of a farm is often unknown to the providers. */
+  async geocodeOrTown(address: PostalAddress): Promise<GeocodingResult> {
+    const result = await this.geocode(address);
+    if (result.status !== 'notFound') return result;
+    return this.geocode({ ...address, address1: null, address2: null });
+  }
 }

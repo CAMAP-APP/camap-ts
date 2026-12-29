@@ -19,6 +19,13 @@ export type Scalars = {
   DateTime: any;
 };
 
+export type AddressSuggestion = {
+  __typename?: 'AddressSuggestion';
+  label: Scalars['String'];
+  lat: Scalars['Float'];
+  lng: Scalars['Float'];
+};
+
 export type AttachmentFileInput = {
   cid?: InputMaybe<Scalars['String']>;
   content: Scalars['String'];
@@ -229,10 +236,8 @@ export type CreateVendorInput = {
   country: Scalars['String'];
   desc?: InputMaybe<Scalars['String']>;
   email: Scalars['String'];
-  lat: Scalars['Float'];
   linkText?: InputMaybe<Scalars['String']>;
   linkUrl?: InputMaybe<Scalars['String']>;
-  lng: Scalars['Float'];
   name: Scalars['String'];
   peopleName?: InputMaybe<Scalars['String']>;
   phone?: InputMaybe<Scalars['String']>;
@@ -246,6 +251,7 @@ export type CreateVendorInput = {
 
 export type CreateVendorResult = {
   __typename?: 'CreateVendorResult';
+  addressProblem?: Maybe<VendorAddressProblem>;
   duplicate?: Maybe<VendorDuplicate>;
   vendorId?: Maybe<Scalars['Int']>;
 };
@@ -1175,6 +1181,7 @@ export type Query = {
   myGroups: Array<GroupPreview>;
   newCatalogForm: CatalogForm;
   place: Place;
+  searchAddresses: Array<AddressSuggestion>;
   searchVendors: Array<VendorSearchResult>;
   subscriptionContract: SubscriptionContractFile;
   subscriptionPayments: SubscriptionPayments;
@@ -1459,6 +1466,11 @@ export type QueryNewCatalogFormArgs = {
 
 export type QueryPlaceArgs = {
   id: Scalars['Int'];
+};
+
+
+export type QuerySearchAddressesArgs = {
+  search: Scalars['String'];
 };
 
 
@@ -1806,6 +1818,11 @@ export type VendorAllDistributionsArgs = {
   fromDate?: InputMaybe<Scalars['DateTime']>;
 };
 
+export enum VendorAddressProblem {
+  NOT_FOUND = 'NOT_FOUND',
+  UNAVAILABLE = 'UNAVAILABLE'
+}
+
 export enum VendorDisabledReason {
   Banned = 'Banned',
   Inactive = 'Inactive',
@@ -2095,6 +2112,13 @@ export type GroupDisabledQueryVariables = Exact<{
 export type GroupDisabledQuery = { __typename?: 'Query', canManageAllCatalogs: boolean, groupPreview: { __typename?: 'GroupPreview', id: number, disabled?: GroupDisabledReason | null, extUrl?: string | null } };
 
 export type PlaceFragment = { __typename?: 'Place', id: number, name: string, lat?: number | null, lng?: number | null, address1?: string | null, address2?: string | null, zipCode: string, city: string };
+
+export type SearchAddressesQueryVariables = Exact<{
+  search: Scalars['String'];
+}>;
+
+
+export type SearchAddressesQuery = { __typename?: 'Query', searchAddresses: Array<{ __typename?: 'AddressSuggestion', label: string, lat: number, lng: number }> };
 
 export type GetGroupsOnMapQueryVariables = Exact<{
   lat?: InputMaybe<Scalars['Float']>;
@@ -2561,7 +2585,7 @@ export type CreateVendorMutationVariables = Exact<{
 }>;
 
 
-export type CreateVendorMutation = { __typename?: 'Mutation', createVendor: { __typename?: 'CreateVendorResult', vendorId?: number | null, duplicate?: { __typename?: 'VendorDuplicate', field: VendorDuplicateField, vendor: { __typename?: 'VendorSearchResult', id: number, name: string, city: string, zipCode: string, disabled?: VendorDisabledReason | null } } | null } };
+export type CreateVendorMutation = { __typename?: 'Mutation', createVendor: { __typename?: 'CreateVendorResult', vendorId?: number | null, addressProblem?: VendorAddressProblem | null, duplicate?: { __typename?: 'VendorDuplicate', field: VendorDuplicateField, vendor: { __typename?: 'VendorSearchResult', id: number, name: string, city: string, zipCode: string, disabled?: VendorDisabledReason | null } } | null } };
 
 export type GetClaimableVendorsQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -4175,6 +4199,43 @@ export function useGroupDisabledLazyQuery(baseOptions?: ApolloReactHooks.LazyQue
 export type GroupDisabledQueryHookResult = ReturnType<typeof useGroupDisabledQuery>;
 export type GroupDisabledLazyQueryHookResult = ReturnType<typeof useGroupDisabledLazyQuery>;
 export type GroupDisabledQueryResult = Apollo.QueryResult<GroupDisabledQuery, GroupDisabledQueryVariables>;
+export const SearchAddressesDocument = gql`
+    query SearchAddresses($search: String!) {
+  searchAddresses(search: $search) {
+    label
+    lat
+    lng
+  }
+}
+    `;
+
+/**
+ * __useSearchAddressesQuery__
+ *
+ * To run a query within a React component, call `useSearchAddressesQuery` and pass it any options that fit your needs.
+ * When your component renders, `useSearchAddressesQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useSearchAddressesQuery({
+ *   variables: {
+ *      search: // value for 'search'
+ *   },
+ * });
+ */
+export function useSearchAddressesQuery(baseOptions: ApolloReactHooks.QueryHookOptions<SearchAddressesQuery, SearchAddressesQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<SearchAddressesQuery, SearchAddressesQueryVariables>(SearchAddressesDocument, options);
+      }
+export function useSearchAddressesLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<SearchAddressesQuery, SearchAddressesQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<SearchAddressesQuery, SearchAddressesQueryVariables>(SearchAddressesDocument, options);
+        }
+export type SearchAddressesQueryHookResult = ReturnType<typeof useSearchAddressesQuery>;
+export type SearchAddressesLazyQueryHookResult = ReturnType<typeof useSearchAddressesLazyQuery>;
+export type SearchAddressesQueryResult = Apollo.QueryResult<SearchAddressesQuery, SearchAddressesQueryVariables>;
 export const GetGroupsOnMapDocument = gql`
     query getGroupsOnMap($lat: Float, $lng: Float, $minLat: Float, $minLng: Float, $maxLat: Float, $maxLng: Float) {
   getGroupsOnMap(
@@ -6510,6 +6571,7 @@ export const CreateVendorDocument = gql`
         disabled
       }
     }
+    addressProblem
   }
 }
     `;

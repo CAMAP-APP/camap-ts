@@ -2,6 +2,12 @@
 # THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
 # ------------------------------------------------------
 
+type AddressSuggestion {
+  label: String!
+  lat: Float!
+  lng: Float!
+}
+
 type Contact {
   id: Int!
   firstName: String!
@@ -538,6 +544,12 @@ enum VendorDuplicateField {
 type CreateVendorResult {
   vendorId: Int
   duplicate: VendorDuplicate
+  addressProblem: VendorAddressProblem
+}
+
+enum VendorAddressProblem {
+  NOT_FOUND
+  UNAVAILABLE
 }
 
 type CatalogFormMember {
@@ -870,6 +882,7 @@ type Query {
   getActiveCatalogs(groupId: Int!): [Catalog!]!
   catalogProductsForExport(catalogId: Int!): [ExportedProduct!]!
   vendorProductsSample(vendorId: Int!): [Product!]!
+  searchAddresses(search: String!): [AddressSuggestion!]!
   group(id: Int!): Group!
   groupPreview(id: Int!): GroupPreview!
   groupPreviews: [GroupPreview!]!
@@ -1036,8 +1049,6 @@ input CreateVendorInput {
   desc: String
   linkText: String
   linkUrl: String
-  lat: Float!
-  lng: Float!
 }
 
 input UpdateCatalogInput {

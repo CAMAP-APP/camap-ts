@@ -1,3 +1,4 @@
+import { OSM_TILE_URL } from '@utils/map';
 import { icon, LeafletMouseEvent, Marker as LeafletMarker } from 'leaflet';
 import React from 'react';
 import { MapContainer, Marker, TileLayer, useMap, useMapEvent } from 'react-leaflet';
@@ -48,7 +49,7 @@ const PlaceMap = ({ position, onChange }: PlaceMapProps) => (
   >
     <TileLayer
       attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-      url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+      url={OSM_TILE_URL}
     />
     <PlaceMarker position={position} onChange={onChange} />
   </MapContainer>

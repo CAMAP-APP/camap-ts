@@ -18,7 +18,16 @@ export class VendorDuplicate {
   vendor: VendorSearchResult;
 }
 
-/** Soit le producteur est créé, soit une fiche existante l'en empêche. */
+/** Une fiche sans coordonnées n'apparaît pas sur la carte : l'adresse doit être localisée. */
+export enum VendorAddressProblem {
+  NOT_FOUND = 'NOT_FOUND',
+  /** la recherche d'adresses ne répond pas */
+  UNAVAILABLE = 'UNAVAILABLE',
+}
+
+registerEnumType(VendorAddressProblem, { name: 'VendorAddressProblem' });
+
+/** Soit le producteur est créé, soit une fiche existante ou son adresse l'en empêche. */
 @ObjectType()
 export class CreateVendorResult {
   @Field(() => Int, { nullable: true })
@@ -26,4 +35,7 @@ export class CreateVendorResult {
 
   @Field(() => VendorDuplicate, { nullable: true })
   duplicate: VendorDuplicate | null;
+
+  @Field(() => VendorAddressProblem, { nullable: true })
+  addressProblem: VendorAddressProblem | null;
 }

@@ -6,7 +6,6 @@ type Cfg = Partial<{
   CAMAP_BRIDGE_API: string;
   CAMAP_HOST: string;
   PUBLIC_PATH: string;
-  MAPBOX_KEY: string;
 }>;
 
 declare const __CACHE_KEY__: string;
@@ -25,11 +24,6 @@ export function getLocalesLoadPath(): string {
   const cfg = getRuntimeCfg();
   const base = cfg.CAMAP_HOST || '';
   return `${base}/locales/{{lng}}/{{ns}}.json?v=${__CACHE_KEY__}`;
-}
-
-export function getMapboxKey(): string | undefined {
-  const cfg = getRuntimeCfg();
-  return cfg.MAPBOX_KEY;
 }
 
 export function getFrontUrl(): string | undefined {
