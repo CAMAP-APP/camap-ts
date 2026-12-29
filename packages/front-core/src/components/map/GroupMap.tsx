@@ -6,7 +6,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { MapContainer } from 'react-leaflet';
 import AddressAutocomplete, { AddressSuggestion } from './AddressAutocomplete';
-import { locateGroups, sortGroups } from './groupMap.utils';
+import { getCamapLogoUrl, locateGroups, sortGroups } from './groupMap.utils';
 import GroupMapList from './GroupMapList';
 import GroupMapRoot from './GroupMapRoot';
 import { GroupOnMap } from './interfaces';
@@ -119,7 +119,7 @@ const GroupMap = ({ initLat, initLng, initAddress }: GroupMapProps) => {
       <HomeLink href="/home" title={t('backToHome')}>
         <Box
           component="img"
-          src={`/theme/${window._Camap.theme.id}/logo3.png`}
+          src={getCamapLogoUrl()}
           alt=""
           height={{ xs: 72, md: 88 }}
         />
