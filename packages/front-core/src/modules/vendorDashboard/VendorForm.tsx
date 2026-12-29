@@ -1,4 +1,5 @@
 import CircularProgressBox from '@components/utils/CircularProgressBox';
+import ApolloErrorAlert from '@components/utils/errors/ApolloErrorAlert';
 import { useGetVendorProfessionsQuery, useUpdateVendorMutation, useVendorQuery, Vendor } from '@gql';
 import {
   Alert,
@@ -15,11 +16,11 @@ import {
 } from '@mui/material';
 import { useCamapTranslation } from '@utils/hooks/use-camap-translation';
 import { Field, Form, Formik } from 'formik';
-import ImageUploader, { ImageUploaderContext } from 'modules/imageUploader/ImageUploader';
+import ImageUploader, { ImageUploaderContext } from '../imageUploader/ImageUploader';
 import React, { useState } from 'react';
 import * as yup from 'yup';
-import { vendorBaseSchema } from './vendorForm.schema';
-import { VendorAddressFields, VendorCompanyFields, VendorIdentityFields, VendorLinkFields } from './VendorFormFields';
+import { parseCoordinate, vendorBaseSchema, vendorPositionSchema } from './vendorForm.schema';
+import { VendorAddressFields, VendorCompanyFields, VendorIdentityFields, VendorLinkFields, VendorTextField } from './VendorFormFields';
 
 interface VendorFormProps {
   vendorId: Vendor["id"];
@@ -48,16 +49,16 @@ interface VendorFormData {
   production2?: number | null;
   production3?: number | null;
   peopleName?: string;
-  lat?: number | null,
-  lng?: number | null
+  /** Texte des champs */
+  lat: string;
+  lng: string;
 }
 
 const validationSchema = yup.object({
   ...vendorBaseSchema,
   linkUrl: yup.string().url('invalidUrl'),
   longDesc: yup.string(),
-  lat: yup.number().nullable(),
-  lng: yup.number().nullable(),
+  ...vendorPositionSchema,
 });
 
 const VendorForm: React.FC<VendorFormProps> = ({ vendorId, onSuccess, readOnly = false }) => {
@@ -92,8 +93,8 @@ const VendorForm: React.FC<VendorFormProps> = ({ vendorId, onSuccess, readOnly =
     production2: vendor?.production2 ?? null,
     production3: vendor?.production3 ?? null,
     peopleName: vendor?.peopleName || '',
-    lat: vendor?.lat || null,
-    lng: vendor?.lng || null,
+    lat: vendor?.lat?.toString() ?? '',
+    lng: vendor?.lng?.toString() ?? '',
   };
 
   const onSubmit = async (values: VendorFormData) => {
@@ -103,6 +104,8 @@ const VendorForm: React.FC<VendorFormProps> = ({ vendorId, onSuccess, readOnly =
         variables: {
           vendorId,
           ...values,
+          lat: parseCoordinate(values.lat),
+          lng: parseCoordinate(values.lng),
         },
       });
       onSuccess?.();
@@ -154,9 +157,9 @@ const VendorForm: React.FC<VendorFormProps> = ({ vendorId, onSuccess, readOnly =
       </Typography>
 
       {updateError && (
-        <Alert severity="error" sx={{ mb: 2 }}>
-          {updateError.message}
-        </Alert>
+        <Box mb={2}>
+          <ApolloErrorAlert error={updateError} />
+        </Box>
       )}
 
       <Box sx={{ mt: 2, mb: 2, display: 'flex', width: 'max-content', gap: '1px', flexDirection: 'column' }}>
@@ -198,35 +201,10 @@ const VendorForm: React.FC<VendorFormProps> = ({ vendorId, onSuccess, readOnly =
               </Grid>
 
               <Grid item xs={6}>
-                <Field name="lat">
-                  {({ field, meta }: any) => (
-                    <FormControl fullWidth disabled={readOnly} error={meta.touched && !!meta.error}>
-                      <TextField
-                        {...field}
-                        label={tVendorDash('lat')}
-                        fullWidth
-                        error={meta.touched && !!meta.error}
-                        helperText={meta.touched && meta.error ? meta.error : ''}
-                      />
-                    </FormControl>
-                  )}
-                </Field>
+                <VendorTextField name="lat" label={tVendorDash('lat')} helperText={tVendorDash('mapPointHelp')} />
               </Grid>
-
               <Grid item xs={6}>
-                <Field name="lng">
-                  {({ field, meta }: any) => (
-                    <FormControl fullWidth disabled={readOnly} error={meta.touched && !!meta.error}>
-                      <TextField
-                        {...field}
-                        label={tVendorDash('lng')}
-                        fullWidth
-                        error={meta.touched && !!meta.error}
-                        helperText={meta.touched && meta.error ? meta.error : ''}
-                      />
-                    </FormControl>
-                  )}
-                </Field>
+                <VendorTextField name="lng" label={tVendorDash('lng')} />
               </Grid>
 
               <VendorCompanyFields professions={professions} readOnly={readOnly} />

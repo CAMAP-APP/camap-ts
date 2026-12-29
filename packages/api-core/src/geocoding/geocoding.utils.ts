@@ -10,9 +10,16 @@ export const normalizeCountry = (country?: string | null): string => {
   return isFrenchCountryCode(code) ? FRANCE : code;
 };
 
+/** Whatever the spaces, the empty lines and the way France is written */
+export const isSameAddress = (a: PostalAddress, b: PostalAddress): boolean =>
+  normalizeCountry(a.country) === normalizeCountry(b.country) &&
+  (['address1', 'address2', 'zipCode', 'city'] as const).every(
+    (field) => (a[field]?.trim() || null) === (b[field]?.trim() || null),
+  );
+
 const normalizeZipCode = (zipCode: string): string => zipCode.replace(/\s/g, '').toUpperCase();
 
-const normalizeCity = (city: string): string =>
+export const normalizeCity = (city: string): string =>
   city
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')

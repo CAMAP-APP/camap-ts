@@ -1,6 +1,10 @@
 {
   "findAGroupCloseBy": "Trouvez un groupe {{theme.name}} près de chez vous",
   "enterAddress": "Saisissez une ville, un code postal, une adresse, etc",
+  "searchingAddress": "Recherche en cours…",
+  "noAddressFound": "Aucune adresse trouvée",
+  "addressSearchUnavailable": "La recherche d'adresses ne répond pas. Réessayez dans quelques instants, ou déplacez la carte.",
+  "addressSources": "Adresses : IGN – Base Adresse Nationale, Photon",
   "noGroupFound": "Aucun groupe trouvé",
   "searchZoneTooLarge": "Zone de recherche trop large",
   "tryToUnzoomOrUseSearchBar": "Essayez de dézoomer ou utilisez la barre de recherche",

@@ -36,7 +36,7 @@ module.exports = {
   plugins: [
     new WebpackManifestPlugin(),
     new webpack.DefinePlugin({
-      // On ne fige plus FRONT_URL / FRONT_GRAPHQL_URL / CAMAP_HOST / MAPBOX_KEY.
+      // On ne fige plus FRONT_URL / FRONT_GRAPHQL_URL / CAMAP_HOST.
       // La config front (URLs, clés) est désormais injectée AU RUNTIME via window.__APP_CONFIG__.
       'process.env.NODE_ENV': JSON.stringify(MODE),
       '__CACHE_KEY__': JSON.stringify(execSync('git rev-parse --short HEAD').toString()),

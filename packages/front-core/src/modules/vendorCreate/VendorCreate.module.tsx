@@ -1,6 +1,6 @@
 import CircularProgressBox from '@components/utils/CircularProgressBox';
 import ApolloErrorAlert from '@components/utils/errors/ApolloErrorAlert';
-import { useCreateVendorMutation, useGetVendorProfessionsQuery } from '@gql';
+import { useCreateVendorMutation, useGetVendorProfessionsQuery, VendorAddressProblem } from '@gql';
 import { LoadingButton } from '@mui/lab';
 import {
   Alert,
@@ -17,7 +17,6 @@ import { useCamapTranslation } from '@utils/hooks/use-camap-translation';
 import { Form, Formik } from 'formik';
 import React from 'react';
 import * as yup from 'yup';
-import mapboxApi from '../../utils/mapbox-geocoding';
 import { vendorBaseSchema } from '../vendorDashboard/vendorForm.schema';
 import {
   VendorAddressFields,
@@ -27,7 +26,6 @@ import {
   VendorTextField,
 } from '../vendorDashboard/VendorFormFields';
 import { getNewCatalogUrl, VENDOR_NAME_PARAM } from '../vendorSearch/vendorSearch.utils';
-import { formatPostalAddress } from './vendorCreate.utils';
 import VendorDuplicateAlert from './VendorDuplicateAlert';
 
 export interface VendorCreateProps {
@@ -35,6 +33,11 @@ export interface VendorCreateProps {
 }
 
 const DESCRIPTION_MAX_LENGTH = 1000;
+
+const ADDRESS_MESSAGES: Record<VendorAddressProblem, string> = {
+  [VendorAddressProblem.NOT_FOUND]: 'addressNotFound',
+  [VendorAddressProblem.UNAVAILABLE]: 'geocodingFailed',
+};
 
 const EMPTY_VALUES = {
   name: '',
@@ -76,7 +79,6 @@ const getInitialValues = (): VendorCreateValues => ({
 const VendorCreate = ({ groupId }: VendorCreateProps) => {
   const { t } = useCamapTranslation({ t: 'vendor-create', tVendorDash: 'vendorDashboard' });
   const [initialValues] = React.useState(getInitialValues);
-  const [addressError, setAddressError] = React.useState<string | null>(null);
   const {
     data: professionsData,
     loading: professionsLoading,
@@ -87,29 +89,14 @@ const VendorCreate = ({ groupId }: VendorCreateProps) => {
     onError: () => undefined,
   });
 
-  const geocode = async (values: VendorCreateValues): Promise<{ lat: number; lng: number } | null> => {
-    try {
-      const coordinates = await mapboxApi().geocodeAddress(formatPostalAddress(values));
-      if (!coordinates) setAddressError('addressNotFound');
-      return coordinates;
-    } catch (error) {
-      console.error('Vendor address geocoding failed', error);
-      setAddressError('geocodingFailed');
-      return null;
-    }
-  };
-
   const onSubmit = async (values: VendorCreateValues): Promise<void> => {
-    setAddressError(null);
     reset();
 
     const { gdprConsent, profession, ...input } = values;
     if (profession === null) return;
-    const coordinates = await geocode(values);
-    if (!coordinates) return;
 
     const result = await createVendor({
-      variables: { groupId, input: { ...input, profession, ...coordinates } },
+      variables: { groupId, input: { ...input, profession } },
     });
     const vendorId = result.data?.createVendor.vendorId;
     if (vendorId) window.location.assign(getNewCatalogUrl(vendorId));
@@ -119,6 +106,7 @@ const VendorCreate = ({ groupId }: VendorCreateProps) => {
   if (professionsError) return <ApolloErrorAlert error={professionsError} />;
 
   const duplicate = data?.createVendor.duplicate;
+  const addressProblem = data?.createVendor.addressProblem;
   const isCreated = !!data?.createVendor.vendorId;
 
   return (
@@ -171,7 +159,7 @@ const VendorCreate = ({ groupId }: VendorCreateProps) => {
 
               <Grid item xs={12} aria-live="polite">
                 {submitCount > 0 && !isValid && <Alert severity="error">{t('invalidForm')}</Alert>}
-                {addressError && <Alert severity="error">{t(addressError)}</Alert>}
+                {addressProblem && <Alert severity="error">{t(ADDRESS_MESSAGES[addressProblem])}</Alert>}
                 {createError && <ApolloErrorAlert error={createError} />}
                 {duplicate && <VendorDuplicateAlert duplicate={duplicate} />}
               </Grid>

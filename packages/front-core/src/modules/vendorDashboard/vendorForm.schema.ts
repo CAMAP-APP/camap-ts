@@ -25,6 +25,28 @@ export const getCountryOptions = (currentCountry?: string | null): string[] => {
   return [...COUNTRY_CODES, currentCountry];
 };
 
+/** Texte saisi, avec une virgule ou un point ; null si le champ est vide */
+export const parseCoordinate = (value: string): number | null => {
+  const text = value.trim().replace(',', '.');
+  return text === '' ? null : Number(text);
+};
+
+const coordinateSchema = (otherField: 'lat' | 'lng', max: number, invalidMessage: string) =>
+  yup.string().test('coordinate', invalidMessage, function (value?: string | null) {
+    const coordinate = parseCoordinate(value ?? '');
+    if (coordinate === null) {
+      const isAlone = parseCoordinate(this.parent[otherField] ?? '') !== null;
+      return isAlone ? this.createError({ message: 'coordinatesIncomplete' }) : true;
+    }
+    return Math.abs(coordinate) <= max;
+  });
+
+/** Point sur la carte : les deux coordonnées, ou aucune */
+export const vendorPositionSchema = {
+  lat: coordinateSchema('lng', 90, 'invalidLatitude'),
+  lng: coordinateSchema('lat', 180, 'invalidLongitude'),
+};
+
 /** Règles communes à la création et à la modification ; les messages sont des clés de vendorDashboard.json. */
 export const vendorBaseSchema = {
   name: yup.string().trim().required('nameRequired'),

@@ -6,6 +6,7 @@ import {
   getQuitGroupKey,
 } from '../src/common/link-keys';
 import { DatasetGenerators } from '../src/dev/dataset-generator';
+import { GeocodingService } from '../src/geocoding/geocoding.service';
 import { GroupEntity } from '../src/groups/entities/group.entity';
 import { MembershipEntity } from '../src/groups/entities/membership.entity';
 import { UserGroupEntity } from '../src/groups/entities/user-group.entity';
@@ -81,6 +82,10 @@ describe('Links of the mails, members and coordinators access (e2e)', () => {
 
   beforeAll(async () => {
     helper = await initTestApp();
+    // never calls the real providers
+    jest
+      .spyOn(helper.app.get(GeocodingService), 'geocodeOrTown')
+      .mockResolvedValue({ status: 'found', lat: 47.22, lng: -1.55 });
     generators = await helper.getGenerators();
     crypto = helper.app.get(CryptoService);
   });

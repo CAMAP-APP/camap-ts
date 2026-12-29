@@ -1,6 +1,7 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { FilesModule } from '../files/files.module';
+import { GeocodingModule } from '../geocoding/geocoding.module';
 import { VolunteerRoleEntity } from '../groups/entities/volunteer-role.entity';
 import { GroupsModule } from '../groups/groups.module';
 import { MailsModule } from '../mails/mails.module';
@@ -39,6 +40,7 @@ import { ProductDistributionStockEntity } from './entities/productDistributionSt
       UserOrderEntity,
       VolunteerRoleEntity,
     ]),
+    GeocodingModule,
     forwardRef(() => ToolsModule),
     forwardRef(() => FilesModule),
     forwardRef(() => GroupsModule),

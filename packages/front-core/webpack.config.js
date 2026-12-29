@@ -73,7 +73,7 @@ module.exports = {
     new CleanWebpackPlugin(),
     new WebpackManifestPlugin(),
     new webpack.DefinePlugin({
-      // On ne fige plus FRONT_URL / FRONT_GRAPHQL_URL / CAMAP_HOST / MAPBOX_KEY ici :
+      // On ne fige plus FRONT_URL / FRONT_GRAPHQL_URL / CAMAP_HOST ici :
       // tout ce qui est URL / tokens front est désormais lu via __APP_CONFIG__ côté browser.
       'process.env.NODE_ENV': JSON.stringify(MODE),
       '__CACHE_KEY__': JSON.stringify(getCacheKey()),

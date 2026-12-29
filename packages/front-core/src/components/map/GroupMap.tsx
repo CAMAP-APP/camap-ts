@@ -6,10 +6,9 @@ import { latLng, LatLng } from 'leaflet';
 import React, { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MapContainer } from 'react-leaflet';
-import GeoAutocomplete from '../../containers/geo/GeoAutocomplete';
-import { GeoAutocompleteOptionType } from '../../containers/geo/GeoAutocomplete.interface';
 import { Colors } from '../../theme/commonPalette';
 import { goTo } from '../../utils/url';
+import AddressAutocomplete, { AddressSuggestion } from './AddressAutocomplete';
 import GroupMapRoot from './GroupMapRoot';
 import { GroupOnMap } from './interfaces';
 
@@ -228,11 +227,8 @@ const GroupMap = ({ initLat, initLng, initAddress }: GroupMapProps) => {
     return `${distance} m`;
   }
 
-  async function onAutocompleteChange(v: GeoAutocompleteOptionType | null) {
-    if (v !== null) {
-      const coord = v.geometry.coordinates;
-      await fetchGroups(coord[1], coord[0]);
-    }
+  async function onAddressChange({ lat, lng }: AddressSuggestion) {
+    await fetchGroups(lat, lng);
   }
 
   function renderGroupMap() {
@@ -356,11 +352,10 @@ const GroupMap = ({ initLat, initLng, initAddress }: GroupMapProps) => {
         <Grid item sm={8} xs={12}>
           <Box pt={{ xs: 0, sm: 4 }} pb={{ xs: 4, sm: 0 }}>
             <Box width={{ xs: '100%', md: '55%' }} bgcolor="#fff" boxShadow={1}>
-              <GeoAutocomplete
+              <AddressAutocomplete
                 initialValue={initAddress}
                 label={t('findAGroupCloseBy')}
-                noOptionsText={t('enterAddress')}
-                onChange={onAutocompleteChange}
+                onChange={onAddressChange}
               />
             </Box>
           </Box>

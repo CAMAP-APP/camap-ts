@@ -47,7 +47,6 @@ module.exports = {
     const env = loadEnv(configType, path.resolve(__dirname, '../../..'), [
       'FRONT_',
       'CAMAP_',
-      'MAPBOX_KEY',
     ]);
 
     return mergeConfig(config, {
@@ -58,8 +57,7 @@ module.exports = {
       ],
       define: {
         'process.env.IS_STORY': true,
-        // On garde les FRONT_ / CAMAP_ pour la compat éventuelle,
-        // mais MAPBOX_KEY n'est plus consommée via process.env côté front.
+        // On garde les FRONT_ / CAMAP_ pour la compat éventuelle
         'process.env.FRONT_URL': JSON.stringify(env.FRONT_URL),
         'process.env.FRONT_GRAPHQL_URL': JSON.stringify(
           env.FRONT_GRAPHQL_URL,

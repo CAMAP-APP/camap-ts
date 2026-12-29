@@ -1,6 +1,7 @@
 import { MockedProvider, MockedResponse } from '@apollo/client/testing';
-import { GetGroupsOnMapDocument, GetGroupsOnMapQueryVariables } from '@gql';
-import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { GetGroupsOnMapDocument, GetGroupsOnMapQueryVariables, SearchAddressesDocument } from '@gql';
+import { act, cleanup, fireEvent, render, RenderResult, waitFor } from '@testing-library/react';
+import { GraphQLError } from 'graphql';
 import React from 'react';
 import GroupMap, { GroupMapProps } from './GroupMap.module';
 
@@ -11,17 +12,12 @@ type FetchGroupsInsideBox = (
   maxLng: number,
 ) => Promise<void>;
 
-const mockSearchAddress = jest.fn();
 let mockFetchGroupsInsideBox: FetchGroupsInsideBox;
 
 jest.mock('react-i18next', () => {
   const t = (key: string) => key;
   return { useTranslation: () => ({ t }) };
 });
-jest.mock('@utils/mapbox-geocoding', () => ({
-  __esModule: true,
-  default: () => ({ places: mockSearchAddress }),
-}));
 // The Leaflet map needs a real layout: only its search by zone is kept
 jest.mock('react-leaflet', () => ({
   MapContainer: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -63,23 +59,16 @@ const groupsMock = (
   result: { data: { getGroupsOnMap } },
 });
 
+const addressesMock = (search: string, label = 'Cayenne (97300)'): MockedResponse => ({
+  request: { query: SearchAddressesDocument, variables: { search } },
+  result: {
+    data: { searchAddresses: [{ __typename: 'AddressSuggestion', label, ...CAYENNE }] },
+  },
+});
+
 describe('GroupMap', () => {
   beforeAll(() => {
     window._Camap = { theme: { id: 'default' } } as typeof window._Camap;
-  });
-
-  beforeEach(() => {
-    mockSearchAddress.mockReset();
-    mockSearchAddress.mockResolvedValue({
-      // GeoJSON order: longitude first
-      features: [
-        {
-          id: 'cayenne',
-          place_name: 'Cayenne, Guyane française',
-          geometry: { coordinates: [CAYENNE.lng, CAYENNE.lat] },
-        },
-      ],
-    });
   });
 
   afterEach(cleanup);
@@ -119,23 +108,67 @@ describe('GroupMap', () => {
     expect(attributes.indexOf('loading')).toBeLessThan(attributes.indexOf('src'));
   });
 
-  it('searches the groups around the chosen address', async () => {
-    const view = renderMap([groupsMock(CAYENNE, [group(1, 'AMAP du Marché', 4.93, -52.32)])]);
-    const input = view.getByRole('combobox');
-
+  const type = (view: RenderResult, value: string) => {
+    const input = view.getByRole<HTMLInputElement>('combobox');
     act(() => input.focus());
-    fireEvent.change(input, { target: { value: 'cayenne' } });
+    fireEvent.change(input, { target: { value } });
+    return input;
+  };
+
+  it('searches the groups around the chosen address', async () => {
+    const view = renderMap([
+      addressesMock('cayenne'),
+      groupsMock(CAYENNE, [group(1, 'AMAP du Marché', 4.93, -52.32)]),
+    ]);
+    const input = type(view, 'cayenne');
     fireEvent.click(await view.findByRole('option'));
 
     await view.findByText('AMAP du Marché');
-    expect(mockSearchAddress).toHaveBeenCalledWith('cayenne');
+    expect(input.value).toBe('Cayenne (97300)');
+  });
+
+  it('searches once the typing pauses, and shows a label unlike the text', async () => {
+    // « cay » has no answer: it would show an error
+    const view = renderMap([addressesMock('st denis', 'Saint-Denis (97400)')]);
+    type(view, 'cay');
+    type(view, 'st denis');
+    expect((await view.findByRole('option')).textContent).toBe('Saint-Denis (97400)');
+  });
+
+  it('asks for more letters, and keeps the text when the field loses the focus', async () => {
+    const view = renderMap([]);
+    const input = type(view, 'ca');
+    await view.findByText('enterAddress');
+    act(() => input.blur());
+    expect(input.value).toBe('ca');
+  });
+
+  it('tells an unknown address from a search that does not answer', async () => {
+    const empty: MockedResponse = {
+      ...addressesMock('xxxx'),
+      result: { data: { searchAddresses: [] } },
+    };
+    const failure: MockedResponse = {
+      request: addressesMock('nantes').request,
+      result: { errors: [new GraphQLError('addressSearchUnavailable')] },
+    };
+    const view = renderMap([empty, failure]);
+    type(view, 'xxxx');
+    await view.findByText('noAddressFound');
+    type(view, 'nantes');
+    await view.findByText('addressSearchUnavailable');
   });
 
   it('takes the first result of the initial address', async () => {
-    const view = renderMap([groupsMock(CAYENNE, [group(1, 'AMAP du Marché', 4.93, -52.32)])], {
-      initAddress: 'Cayenne',
-    });
+    const view = renderMap(
+      [
+        addressesMock('Cayenne'),
+        groupsMock(CAYENNE, [group(1, 'AMAP du Marché', 4.93, -52.32)]),
+      ],
+      { initAddress: 'Cayenne' },
+    );
     await view.findByText('AMAP du Marché');
+    expect(view.getByRole<HTMLInputElement>('combobox').value).toBe('Cayenne');
   });
 
   it('searches the groups of the displayed zone', async () => {

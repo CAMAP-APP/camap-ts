@@ -11,6 +11,7 @@ import {
   styled,
   Typography,
 } from '@mui/material';
+import { OSM_TILE_URL } from '@utils/map';
 import { MapContainer, Marker, TileLayer } from 'react-leaflet';
 
 export interface PlaceDialogModuleProps {
@@ -84,7 +85,7 @@ const PlaceDialogModule = ({ placeId, onClose }: PlaceDialogModuleProps) => {
             <StyledMap center={center} zoom={13}>
               <TileLayer
                 attribution='&amp;copy <a href="http://osm.org/copyright">OpenStreetMap</a> contributors'
-                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                url={OSM_TILE_URL}
               />
               <Marker position={center} />
             </StyledMap>

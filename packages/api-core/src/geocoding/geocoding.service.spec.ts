@@ -152,6 +152,25 @@ describe('GeocodingService', () => {
     expect(await service.geocode(PARIS)).toEqual({ status: 'approximate', lat: 48.85, lng: 2.35 });
   });
 
+  it('falls back on the town of a vendor whose hamlet is unknown', async () => {
+    get.mockImplementation(async (url, config) => {
+      const { q } = config?.params as { q: string };
+      const isTown = url.includes('geopf') && q === '44140 Montbert';
+      return {
+        data: {
+          features: isTown ? [ign([-1.48, 47.05], '44140', 'Montbert', { type: 'municipality' })] : [],
+        },
+      };
+    });
+    const address = { address1: 'La Petite Lande', zipCode: '44140', city: 'Montbert' };
+    expect(await service.geocode(address)).toEqual({ status: 'notFound' });
+    expect(await service.geocodeOrTown(address)).toEqual({
+      status: 'approximate',
+      lat: 47.05,
+      lng: -1.48,
+    });
+  });
+
   it('asks Photon when the IGN does not answer', async () => {
     answer({
       ign: new Error('timeout'),
