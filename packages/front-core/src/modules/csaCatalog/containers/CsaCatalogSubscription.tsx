@@ -8,6 +8,7 @@ import { useCamapTranslation } from '../../../utils/hooks/use-camap-translation'
 import CsaCatalogCoordinatorBlock from '../components/CsaCatalogCoordinatorBlock';
 import CsaCatalogInformationBlock from '../components/CsaCatalogInformationBlock';
 import { CsaCatalogContext } from '../CsaCatalog.context';
+import { ABSENCES_ANCHOR, scrollToAbsences } from '../absences-anchor';
 import { useRestUpdateSubscriptionAbsencesPost } from '../requests';
 import CsaCatalogAbsences from './CsaCatalogAbsences';
 import CsaCatalogSubscriptionSold from './CsaCatalogSubscriptionSold';
@@ -62,6 +63,11 @@ const CsaCatalogSubscription = () => {
 
   const absentDistribIds = subscriptionAbsences?.absentDistribIds ?? subscription.absentDistribIds;
 
+  // shareOwner n'a pas d'id : l'autre membre est celui qui porte un autre nom
+  const shareOwnerName = subscription.shareOwner && formatUserName(subscription.shareOwner);
+  const memberNames = [subscription.user, subscription.user2].flatMap((member) => (member ? [formatUserName(member)] : []));
+  const otherName = memberNames.find((name) => name !== shareOwnerName) ?? shareOwnerName;
+
   const canEdit = subscription.canEdit && new Date(subscription.endDate) >= new Date();
 
   return (
@@ -99,7 +105,7 @@ const CsaCatalogSubscription = () => {
               </Typography>
             </SubBlock>
           </Grid>
-          <Grid item xs={12} md={6}>
+          <Grid item xs={12} md={6} id={ABSENCES_ANCHOR} ref={scrollToAbsences}>
             <SubBlock title={t('myAbsences')}>
               {(subscription.absentDistribIds.length > 0 || adminMode) ? (
                 <>
@@ -157,9 +163,9 @@ const CsaCatalogSubscription = () => {
               <Typography variant="h5">
                 <b>{formatCurrency(subscription.totalOrdered)}</b>
               </Typography>
-              {subscription.shareOwner && (
+              {shareOwnerName && (
                 <Typography variant="body2">
-                  {t('shareOf', { name: formatUserName(subscription.shareOwner) })}
+                  {t('shareOf', { name: shareOwnerName, otherName })}
                 </Typography>
               )}
             </SubBlock>

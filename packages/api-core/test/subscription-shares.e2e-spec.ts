@@ -25,6 +25,12 @@ const PAYMENTS = gql`
   }
 `;
 
+const TRANSFERS = gql`
+  query transfers($subscriptionId: Int!) {
+    subscriptionPayments(subscriptionId: $subscriptionId) { shares { userId canTransferBalance } }
+  }
+`;
+
 const MY_CONTRACTS = gql`
   query myContracts($groupId: Int!) {
     myContracts(groupId: $groupId) { contracts { id isSplit balance } }
@@ -234,6 +240,30 @@ describe('Subscription shares (e2e)', () => {
     // chaque membre ne voit que sa part
     expect(await getPayments(zoe)).toEqual({ isSplit: true, shares: [zoeShare] });
     expect(await getPayments(adam)).toEqual({ isSplit: true, shares: [adamShare] });
+  });
+
+  it('allows a transfer only to another running subscription of the same vendor, paid by the member', async () => {
+    const { group, catalog, zoe, adam, coordinator, subscription } = await genData();
+    const getUserIds = async () => {
+      const { data } = await query(coordinator, TRANSFERS, { subscriptionId: subscription.id });
+      return data.subscriptionPayments.shares.filter((s) => s.canTransferBalance).map((s) => s.userId);
+    };
+    const subscribe = async (vendorIdOrdEntity: number | undefined, endDate: Date) => {
+      const other = await generators.genCatalog({ groupIdOrdEntity: group, vendorIdOrdEntity });
+      return generators.genCsaSubscription({ catalogIdOrEntity: other, userIdOrEntity: zoe, endDate });
+    };
+    expect(await getUserIds()).toEqual([]);
+
+    await subscribe(undefined, addMonths(now, 1));
+    await subscribe(catalog.vendorId, subDays(now, 2));
+    expect(await getUserIds()).toEqual([]);
+
+    // le second membre ne paie que si les paiements sont partagés
+    const { id } = await subscribe(catalog.vendorId, addMonths(now, 1));
+    await subscriptionsRepo.update(id, { userId2: adam.id });
+    expect(await getUserIds()).toEqual([zoe.id]);
+    await subscriptionsRepo.update(id, { splitPayments: true });
+    expect(await getUserIds()).toEqual([zoe.id, adam.id]);
   });
 
   it('refuses the payments of a subscription to the other users', async () => {

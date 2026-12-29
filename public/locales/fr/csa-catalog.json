@@ -33,7 +33,7 @@
   "myAbsences": "Mes absences",
   "distributions": "Distributions",
   "totalOrdered": "Total commandé",
-  "shareOf": "Part de {{name}} : le contrat est alterné, chacun paie ses paniers.",
+  "shareOf": "Part de {{name}} : le contrat est alterné avec {{otherName}}, chacun paie ses paniers.",
   "paymentSold": "Solde paiement",
   "mySubscription": "Ma souscription",
   "subscription": "Souscription",

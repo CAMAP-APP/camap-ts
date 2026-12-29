@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, SelectQueryBuilder } from 'typeorm';
+import { arePaymentsClosed } from 'camap-common';
+import { In, Repository, SelectQueryBuilder } from 'typeorm';
 import { hasFlag } from '../../common/haxeCompat';
 import { CsaSubscriptionEntity } from '../../groups/entities/csa-subscription.entity';
 import { GroupEntity } from '../../groups/entities/group.entity';
@@ -8,13 +9,15 @@ import { UserGroupEntity } from '../../groups/entities/user-group.entity';
 import { FilesService } from '../../files/file.service';
 import { MembershipsService } from '../../groups/services/memberships.service';
 import { ManagedCatalogs, UserRight } from '../../groups/services/user-groups.service';
+import { hasAbsencesManagement, parseAbsentDistribIds } from '../../groups/subscription-contract/subscription-contract.builder';
+import { DistributionEntity } from '../../shop/entities/distribution.entity';
 import { CatalogType } from '../../vendors/catalog.interface';
 import { CatalogEntity, CatalogFlags } from '../../vendors/entities/catalog.entity';
 import { EndedContracts, MyContract, MyContracts, MyContractsMembership, MyContractsRight } from '../types/my-contracts.type';
+import { getOpenAccountsParams, OPEN_ACCOUNTS } from '../utils/open-accounts';
 import { toDay } from '../utils/to-day';
 import { PaymentsService } from './payments.service';
 import { SubscriptionSharesService } from './subscription-shares.service';
-import { FIRST_START_DATE } from './unsettled-subscriptions.service';
 
 const ENDED_CONTRACTS_PAGE_SIZE = 10;
 
@@ -22,12 +25,20 @@ interface ContractRow {
   id: number;
   userId: number;
   splitPayments: number;
+  absentDistribIds: string | null;
   startDate: Date;
   endDate: Date;
   catalogId: number;
   catalogName: string;
   catalogType: CatalogType;
   catalogFlags: number;
+  catalogEndDate: Date;
+  /** tinyint, null pour la clôture automatique */
+  paymentsClosed: number | null;
+  absencesStartDate: Date | null;
+  absencesEndDate: Date | null;
+  absentDistribsMaxNb: number;
+  distribMinOrdersTotal: number;
   vendorName: string;
   vendorImageId: number | null;
   firstName: string;
@@ -44,6 +55,8 @@ export class MyContractsService {
     private readonly subscriptionsRepo: Repository<CsaSubscriptionEntity>,
     @InjectRepository(CatalogEntity)
     private readonly catalogsRepo: Repository<CatalogEntity>,
+    @InjectRepository(DistributionEntity)
+    private readonly distributionsRepo: Repository<DistributionEntity>,
     private readonly membershipsService: MembershipsService,
     private readonly paymentsService: PaymentsService,
     private readonly subscriptionSharesService: SubscriptionSharesService,
@@ -103,12 +116,12 @@ export class MyContractsService {
       .addOrderBy('catalog.name', 'ASC')
       .addOrderBy('subscription.startDate', 'ASC')
       .getRawMany<ContractRow>();
-    return this.toContracts(rows, userId, managedCatalogs);
+    return this.toContracts(rows, userId, managedCatalogs, now);
   }
 
   /**
-   * Une page des contrats terminés d'un membre, commencés à partir de 2023, du plus récent au plus ancien.
-   * La première page est 0. Le solde n'est pas en base : le filtre sur les soldes calcule ceux de tous les contrats.
+   * Une page des contrats terminés d'un membre, du plus récent au plus ancien. La première page est 0.
+   * Le filtre sur les soldes écarte les contrats dont les comptes sont clos ; le solde n'est pas en base, il calcule ceux de tous les autres.
    */
   async getEndedContracts(
     userId: number,
@@ -121,19 +134,19 @@ export class MyContractsService {
     const offset = Math.max(page, 0) * pageSize;
     const query = this.createQuery(userId, groupId)
       .andWhere('subscription.endDate < :now', { now })
-      .andWhere('subscription.startDate >= :firstStartDate', { firstStartDate: FIRST_START_DATE })
       .orderBy('subscription.endDate', 'DESC')
       .addOrderBy('subscription.id', 'DESC');
 
     if (onlyUnbalanced) {
-      const contracts = await this.toContracts(await query.getRawMany<ContractRow>(), userId, managedCatalogs);
+      const rows = await query.andWhere(OPEN_ACCOUNTS, getOpenAccountsParams(now)).getRawMany<ContractRow>();
+      const contracts = await this.toContracts(rows, userId, managedCatalogs, now);
       const unbalanced = contracts.filter(({ balance }) => balance !== 0);
       return { total: unbalanced.length, pageSize, contracts: unbalanced.slice(offset, offset + pageSize) };
     }
 
     const total = await query.getCount();
     const rows = await query.offset(offset).limit(pageSize).getRawMany<ContractRow>();
-    return { total, pageSize, contracts: await this.toContracts(rows, userId, managedCatalogs) };
+    return { total, pageSize, contracts: await this.toContracts(rows, userId, managedCatalogs, now) };
   }
 
   private createQuery(userId: number, groupId: number): SelectQueryBuilder<CsaSubscriptionEntity> {
@@ -142,12 +155,19 @@ export class MyContractsService {
       .select('subscription.id', 'id')
       .addSelect('subscription.userId', 'userId')
       .addSelect('subscription.splitPayments', 'splitPayments')
+      .addSelect('subscription.absentDistribIds', 'absentDistribIds')
       .addSelect('subscription.startDate', 'startDate')
       .addSelect('subscription.endDate', 'endDate')
       .addSelect('catalog.id', 'catalogId')
       .addSelect('catalog.name', 'catalogName')
       .addSelect('catalog.type', 'catalogType')
       .addSelect('catalog.flags', 'catalogFlags')
+      .addSelect('catalog.endDate', 'catalogEndDate')
+      .addSelect('catalog.paymentsClosed', 'paymentsClosed')
+      .addSelect('catalog.absencesStartDate', 'absencesStartDate')
+      .addSelect('catalog.absencesEndDate', 'absencesEndDate')
+      .addSelect('catalog.absentDistribsMaxNb', 'absentDistribsMaxNb')
+      .addSelect('catalog.distribMinOrdersTotal', 'distribMinOrdersTotal')
       .addSelect('vendor.name', 'vendorName')
       .addSelect('vendor.imageId', 'vendorImageId')
       .addSelect('user.firstName', 'firstName')
@@ -162,12 +182,29 @@ export class MyContractsService {
       .andWhere('(subscription.userId = :userId OR subscription.userId2 = :userId)', { userId });
   }
 
+  /** Souscriptions du membre avec une absence à déplacer : comme sur la page de détail, jusqu'à la clôture des commandes */
+  private async getMovableAbsences(rows: ContractRow[], userId: number, now: Date): Promise<Set<number>> {
+    const absences = rows
+      .filter((row) => row.userId === userId && hasAbsencesManagement({ ...row, type: row.catalogType }))
+      .map((row) => ({ id: row.id, distribIds: parseAbsentDistribIds(row.absentDistribIds, row.absentDistribsMaxNb) }));
+    const ids = absences.flatMap(({ distribIds }) => distribIds);
+    if (ids.length === 0) return new Set();
+
+    const distributions = await this.distributionsRepo.find({ id: In(ids) });
+    const openIds = new Set(distributions.filter(({ orderEndDate }) => orderEndDate > now).map(({ id }) => id));
+    return new Set(absences.filter(({ distribIds }) => distribIds.some((id) => openIds.has(id))).map(({ id }) => id));
+  }
+
   private async toContracts(
     rows: ContractRow[],
     userId: number,
     managedCatalogs: ManagedCatalogs,
+    now: Date,
   ): Promise<MyContract[]> {
-    const shares = await this.subscriptionSharesService.getShares(rows.map(({ id }) => id));
+    const [shares, movableAbsences] = await Promise.all([
+      this.subscriptionSharesService.getShares(rows.map(({ id }) => id)),
+      this.getMovableAbsences(rows, userId, now),
+    ]);
     const getBalance = (row: ContractRow): number => {
       const payerId = row.splitPayments ? userId : row.userId;
       return shares.get(row.id)?.find((share) => share.userId === payerId)?.balance ?? 0;
@@ -189,6 +226,11 @@ export class MyContractsService {
       user2: row.lastName2 === null ? null : { firstName: row.firstName2 ?? '', lastName: row.lastName2 },
       isSplit: Boolean(row.splitPayments) && row.lastName2 !== null,
       balance: getBalance(row),
+      paymentsClosed: arePaymentsClosed(
+        { paymentsClosed: row.paymentsClosed === null ? null : Boolean(row.paymentsClosed), endDate: row.catalogEndDate },
+        now,
+      ),
+      canMoveAbsences: movableAbsences.has(row.id),
     }));
   }
 }

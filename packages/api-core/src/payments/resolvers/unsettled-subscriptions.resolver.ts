@@ -15,7 +15,7 @@ export class UnsettledSubscriptionsResolver {
     private readonly userGroupsService: UserGroupsService,
   ) {}
 
-  /** Catalogues terminés du groupe ayant des soldes négatifs, parmi ceux que l'utilisateur gère */
+  /** Catalogues terminés du groupe, aux comptes non clos, ayant des soldes négatifs, parmi ceux que l'utilisateur gère */
   @Query(() => [UnsettledCatalog])
   async unsettledCatalogs(
     @Args('groupId', { type: () => Int }) groupId: number,

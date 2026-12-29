@@ -32,7 +32,7 @@ const MyContracts = ({ groupId }: MyContractsProps) => {
           {t('title')}
         </Typography>
         {contracts.length === 0 && <Typography>{t('noContract')}</Typography>}
-        <ContractCards contracts={contracts} />
+        <ContractCards contracts={contracts} isOwnPage />
         <Box mt={4}>
           <EndedContracts groupId={groupId} userId={userId} isOwnPage />
         </Box>
@@ -42,7 +42,7 @@ const MyContracts = ({ groupId }: MyContractsProps) => {
           <Block title={t('globalBalance')}>
             <Balance amount={balance} variant="h4" />
             <Typography variant="body2" color="text.secondary">
-              {t('since2023')}
+              {t('globalBalanceHelp')}
             </Typography>
           </Block>
           {membership && (

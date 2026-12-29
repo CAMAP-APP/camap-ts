@@ -5,7 +5,8 @@ import { RestCsaSubscription } from '../interfaces';
 import CsaCatalogSubscription from './CsaCatalogSubscription';
 
 jest.mock('@utils/hooks/use-camap-translation', () => {
-  const t = (key: string) => key;
+  const t = (key: string, options?: { name?: string; otherName?: string }) =>
+    options?.otherName ? `${key} ${options.name} / ${options.otherName}` : key;
   return { useCamapTranslation: () => ({ t, tCommon: t }) };
 });
 
@@ -25,6 +26,8 @@ const subscription: RestCsaSubscription = {
   totalOrdered: 30,
   balance: -30,
   shareOwner: { firstName: 'Zoé', lastName: 'Zola' },
+  user: { firstName: 'Adam', lastName: 'Durand' },
+  user2: { firstName: 'Zoé', lastName: 'Zola' },
   defaultOrder: [],
   minSubscriptionOrder: 0,
   canEdit: true,
@@ -35,10 +38,12 @@ const ContextDefaults = ({
   canEdit,
   endDate = '2099-12-31',
   hasAbsences = true,
+  shareOwner = subscription.shareOwner,
 }: {
   canEdit: boolean;
   endDate?: string;
   hasAbsences?: boolean;
+  shareOwner?: RestCsaSubscription['shareOwner'];
 }) => {
   const context = React.useContext(CsaCatalogContext);
   const subscriptionAbsences = {
@@ -53,7 +58,7 @@ const ContextDefaults = ({
     <CsaCatalogContext.Provider
       value={{
         ...context,
-        subscription: { ...subscription, canEdit, endDate },
+        subscription: { ...subscription, canEdit, endDate, shareOwner },
         subscriptionAbsences: hasAbsences ? subscriptionAbsences : undefined,
       }}
     >
@@ -71,9 +76,28 @@ describe('CsaCatalogSubscription', () => {
     expect(view.getByText('cancelSubscription')).toBeTruthy();
   });
 
+  it('names the second member next to the share of the holder', () => {
+    const view = render(<ContextDefaults canEdit shareOwner={subscription.user} />);
+    expect(view.getByText('shareOf DURAND Adam / ZOLA Zoé')).toBeTruthy();
+  });
+
+  it('scrolls to the absences when the link asks for it', () => {
+    const scrollIntoView = jest.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    render(<ContextDefaults canEdit />);
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    cleanup();
+
+    window.location.hash = '#absences';
+    render(<ContextDefaults canEdit />);
+    window.location.hash = '';
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView.mock.instances[0].textContent).toContain('myAbsences');
+  });
+
   it('is read-only for the second member', () => {
     const view = render(<ContextDefaults canEdit={false} />);
-    expect(view.getByText('shareOf')).toBeTruthy();
+    expect(view.getByText('shareOf ZOLA Zoé / DURAND Adam')).toBeTruthy();
     expect(view.getByText('payments')).toBeTruthy();
     expect(view.queryByText('change')).toBeNull();
     expect(view.queryByText('cancelSubscription')).toBeNull();

@@ -91,4 +91,10 @@ export class UpdateCatalogInput {
   @IsNumber()
   @Min(0)
   readonly catalogMinOrdersTotal?: number | null;
+
+  /** Comptes clos ; null = clôture automatique après la fin du catalogue, absent = inchangé */
+  @Field(() => Boolean, { nullable: true })
+  @IsOptional()
+  @IsBoolean()
+  readonly paymentsClosed?: boolean | null;
 }

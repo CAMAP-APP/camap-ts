@@ -1,4 +1,4 @@
-import { CatalogFormValues, isFutureDay, joinHours, splitHours, toCatalogInput } from './catalogForm.utils';
+import { CatalogFormValues, getPaymentsClosing, isFutureDay, joinHours, splitHours, toCatalogInput } from './catalogForm.utils';
 
 describe('catalogForm.utils', () => {
   it.each([
@@ -35,6 +35,7 @@ describe('catalogForm.utils', () => {
       orderEndHoursBeforeDistrib: 60,
       distribMinOrdersTotal: 0,
       catalogMinOrdersTotal: '',
+      paymentsClosed: null,
       distributorNum: 3,
     };
     const input = toCatalogInput(values);
@@ -48,6 +49,19 @@ describe('catalogForm.utils', () => {
     });
     expect(input).not.toHaveProperty('distributorNum');
     expect(toCatalogInput({ ...values, contactId: null })).toBeNull();
+  });
+
+  it('getPaymentsClosing follows the end date, unless the group made a choice', () => {
+    const now = new Date(2026, 11, 27);
+    const recent = new Date(2026, 11, 1);
+    const old = new Date(2026, 0, 1);
+    expect(getPaymentsClosing({ endDate: null, paymentsClosed: null }, now)).toBeNull();
+    expect(getPaymentsClosing({ endDate: recent, paymentsClosed: null }, now)).toMatchObject({ isClosed: false });
+    expect(getPaymentsClosing({ endDate: old, paymentsClosed: null }, now)).toMatchObject({ isClosed: true });
+    expect(getPaymentsClosing({ endDate: old, paymentsClosed: false }, now)).toMatchObject({
+      isClosed: false,
+      isClosedByDefault: true,
+    });
   });
 
   it('isFutureDay compares days, not times', () => {

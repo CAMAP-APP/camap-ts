@@ -10,6 +10,7 @@ import {
   Grid,
   Link,
   MenuItem,
+  Switch,
   TextField,
   TextFieldProps,
   Typography,
@@ -20,7 +21,7 @@ import { parseISO } from 'date-fns';
 import { useField, useFormikContext } from 'formik';
 import React from 'react';
 import { CATALOG_NAME_MAX_LENGTH, MAX_VOLUNTEERS } from './catalogForm.schema';
-import { CatalogFormValues, DOC_CLASSIC, DOC_VARIABLE, formatDay, getSelectableDistribs, isFutureDay } from './catalogForm.utils';
+import { CatalogFormValues, DOC_CLASSIC, DOC_VARIABLE, formatDay, getPaymentsClosing, getSelectableDistribs, isFutureDay } from './catalogForm.utils';
 import DaysHoursField from './DaysHoursField';
 import DelayFieldset, { DELAY_INPUT_SX } from './DelayFieldset';
 import HtmlEditor from './HtmlEditor';
@@ -331,6 +332,37 @@ export const CatalogOptionsFields = ({ catalog }: CatalogProps) => {
           <OptionCheckbox name="contractPdfEnabled" />
         </FormGroup>
         {isVariable && <FormHelperText>{t('vendorAlwaysNotified')}</FormHelperText>}
+      </Grid>
+    </>
+  );
+};
+
+/** L'interrupteur montre l'état réel ; revenir à l'état automatique efface le choix de l'AMAP */
+export const CatalogPaymentsField = () => {
+  const t = useFormTranslation();
+  const { values, setFieldValue } = useFormikContext<CatalogFormValues>();
+  const closing = getPaymentsClosing(values);
+  if (!closing) return null;
+
+  const { isClosed, isClosedByDefault, day } = closing;
+  const automaticStatus = isClosedByDefault ? 'autoClosed' : 'auto';
+  const chosenStatus = isClosed ? 'forcedClosed' : 'keptOpen';
+  const status = isClosed === isClosedByDefault ? automaticStatus : chosenStatus;
+  const onChange = (_: React.ChangeEvent<HTMLInputElement>, checked: boolean) =>
+    setFieldValue('paymentsClosed', checked === isClosedByDefault ? null : checked);
+
+  return (
+    <>
+      <SectionTitle>{t('payments')}</SectionTitle>
+      <Grid item xs={12}>
+        <FormControlLabel
+          control={<Switch name="paymentsClosed" checked={isClosed} onChange={onChange} />}
+          label={t('paymentsClosed')}
+        />
+        <FormHelperText>{t('paymentsClosedHelper')}</FormHelperText>
+        <FormHelperText aria-live="polite">
+          {t(`paymentsClosing_${status}`, { date: formatDateFr(day, LONG_DAY_FORMAT) })}
+        </FormHelperText>
       </Grid>
     </>
   );

@@ -19,6 +19,7 @@ fragment CatalogFormFields on CatalogForm {
   orderEndHoursBeforeDistrib
   distribMinOrdersTotal
   catalogMinOrdersTotal
+  paymentsClosed
   firstDistributionDay
   lastDistributionDay
   members {

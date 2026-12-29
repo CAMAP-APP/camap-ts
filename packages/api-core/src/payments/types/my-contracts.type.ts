@@ -84,6 +84,14 @@ export class MyContract {
   /** Paiements moins commandes : part de l'utilisateur si la souscription est partagée, sinon solde du contrat */
   @Field(() => Float)
   balance: number;
+
+  /** Comptes clos : le solde n'est plus compté dans le solde global */
+  @Field()
+  paymentsClosed: boolean;
+
+  /** L'utilisateur est le titulaire et a au moins une absence qu'il peut encore déplacer */
+  @Field()
+  canMoveAbsences: boolean;
 }
 
 /** Une page des contrats terminés d'un membre */
@@ -106,7 +114,7 @@ export class MyContracts {
   @Field(() => Int)
   userId: number;
 
-  /** Solde global dans le groupe : souscriptions commencées à partir de 2023 */
+  /** Solde global dans le groupe : contrats dont les comptes ne sont pas clos */
   @Field(() => Float)
   balance: number;
 

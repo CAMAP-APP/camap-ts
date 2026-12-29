@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Brackets, Repository } from 'typeorm';
 import { CsaSubscriptionEntity } from '../../groups/entities/csa-subscription.entity';
 import { UserEntity } from '../../users/models/user.entity';
+import { CatalogEntity } from '../../vendors/entities/catalog.entity';
 import { OperationEntity, PaymentOperationTypeData } from '../entities/operation.entity';
 import { OperationType } from '../OperationType';
 import { SubscriptionPayment, SubscriptionPayments } from '../types/subscription-payments.type';
@@ -27,7 +28,11 @@ export class SubscriptionPaymentsService {
   }
 
   /** @param onlyUserId limite une souscription partagée à la part de ce membre */
-  async getPayments(subscription: CsaSubscriptionEntity, onlyUserId: number | null): Promise<SubscriptionPayments> {
+  async getPayments(
+    subscription: CsaSubscriptionEntity,
+    onlyUserId: number | null,
+    now: Date,
+  ): Promise<SubscriptionPayments> {
     const catalog = await subscription.catalog;
     const isSplit = subscription.splitPayments && subscription.userId2 !== null;
     const allShares = (await this.subscriptionSharesService.getShares([subscription.id])).get(subscription.id) ?? [];
@@ -36,9 +41,9 @@ export class SubscriptionPaymentsService {
         ? allShares.filter(({ userId }) => userId === onlyUserId)
         : allShares;
 
-    const users = new Map(
-      (await this.usersRepo.findByIds(shares.map(({ userId }) => userId))).map((user) => [user.id, user]),
-    );
+    const userIds = shares.map(({ userId }) => userId);
+    const users = new Map((await this.usersRepo.findByIds(userIds)).map((user) => [user.id, user]));
+    const transferUserIds = await this.findTransferUserIds(subscription.id, catalog, userIds, now);
     const operations = await this.operationsRepo.find({
       where: { subscriptionId: subscription.id, type: OperationType.Payment },
       order: { date: 'DESC', id: 'DESC' },
@@ -55,9 +60,37 @@ export class SubscriptionPaymentsService {
         const payments = operations
           .filter((operation) => !subscription.splitPayments || operation.userId === userId)
           .map(toSubscriptionPayment);
-        return [{ userId, user, ordersTotal, balance, payments }];
+        return [{ userId, user, ordersTotal, balance, canTransferBalance: transferUserIds.has(userId), payments }];
       }),
     };
+  }
+
+  /**
+   * Membres qui peuvent transférer leur solde : ils paient une autre souscription non terminée du même producteur.
+   * Même règle que la page de transfert (SubscriptionService.getUserVendorNotClosedSubscriptions de camap-hx).
+   */
+  private async findTransferUserIds(
+    subscriptionId: number,
+    { vendorId }: CatalogEntity,
+    userIds: number[],
+    now: Date,
+  ): Promise<Set<number>> {
+    if (userIds.length === 0) return new Set();
+    const others = await this.subscriptionsRepo
+      .createQueryBuilder('subscription')
+      .innerJoin('subscription.catalog', 'catalog')
+      .where('subscription.id != :subscriptionId', { subscriptionId })
+      .andWhere('catalog.vendorId = :vendorId', { vendorId })
+      .andWhere('subscription.endDate >= :now', { now })
+      .andWhere(
+        new Brackets((payer) =>
+          payer
+            .where('subscription.userId IN (:...userIds)', { userIds })
+            .orWhere('(subscription.userId2 IN (:...userIds) AND subscription.splitPayments = 1)', { userIds }),
+        ),
+      )
+      .getMany();
+    return new Set(others.flatMap(({ userId, userId2, splitPayments }) => (splitPayments ? [userId, userId2] : [userId])));
   }
 }
 

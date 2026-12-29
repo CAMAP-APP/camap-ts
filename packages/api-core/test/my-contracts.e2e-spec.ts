@@ -1,5 +1,5 @@
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { addMonths, subDays, subMonths } from 'date-fns';
+import { addDays, addMonths, subDays, subMonths } from 'date-fns';
 import { gql } from 'graphql-tag';
 import { Repository } from 'typeorm';
 import { DatasetGenerators } from '../src/dev/dataset-generator';
@@ -23,7 +23,7 @@ const MY_CONTRACTS = gql`
       membership { isValid periodName }
       rights { right catalogId catalogName }
       contracts {
-        id catalogId catalogName vendorImage isConstantOrders contractPdfEnabled isHolder balance
+        id catalogId catalogName vendorImage isConstantOrders contractPdfEnabled isHolder balance canMoveAbsences
         user { lastName }
         user2 { lastName }
       }
@@ -40,7 +40,7 @@ const MEMBER_CONTRACTS = gql`
 const ENDED_CONTRACTS = gql`
   query endedContracts($groupId: Int!, $userId: Int!, $page: Int!, $onlyUnbalanced: Boolean) {
     endedContracts(groupId: $groupId, userId: $userId, page: $page, onlyUnbalanced: $onlyUnbalanced) {
-      total pageSize contracts { id balance canManagePayments }
+      total pageSize contracts { id balance canManagePayments paymentsClosed }
     }
   }
 `;
@@ -156,6 +156,36 @@ describe('My contracts (e2e)', () => {
     expect(data.myContracts.membership).toBeNull();
   });
 
+  it('says when the holder can still move an absence', async () => {
+    const { group, zoe, adam, classicSubscription, variableSubscription } = await genData();
+    const subscriptionsRepo = testHelper.app.get<Repository<CsaSubscriptionEntity>>(getRepositoryToken(CsaSubscriptionEntity));
+    const catalogsRepo = testHelper.app.get<Repository<CatalogEntity>>(getRepositoryToken(CatalogEntity));
+    const absences = { absencesStartDate: subMonths(now, 1), absencesEndDate: addMonths(now, 1), absentDistribsMaxNb: 2 };
+    const genAbsence = async ({ catalogId }: CsaSubscriptionEntity, orderEndDate: Date) =>
+      (await generators.genDistribution({ catalogIdOrEntity: catalogId, orderEndDate, date: addDays(now, 5) })).id;
+    const setAbsences = ({ id }: CsaSubscriptionEntity, ids: number[]) =>
+      subscriptionsRepo.update(id, { absentDistribIds: ids.join() });
+    const getMovable = async (user: UserEntity) =>
+      (await queryMyContracts(user, group.id)).data.myContracts.contracts.filter((c) => c.canMoveAbsences).map((c) => c.id);
+
+    // commandes closes, même si la distribution est à venir
+    const closed = await genAbsence(classicSubscription, subDays(now, 1));
+    await setAbsences(classicSubscription, [closed]);
+    await catalogsRepo.update(classicSubscription.catalogId, absences);
+    expect(await getMovable(zoe)).toEqual([]);
+
+    await setAbsences(classicSubscription, [closed, await genAbsence(classicSubscription, addDays(now, 1))]);
+    expect(await getMovable(zoe)).toEqual([classicSubscription.id]);
+
+    // contrat variable : pas d'absences sans minimum par distribution, et le second membre ne peut pas les déplacer
+    await setAbsences(variableSubscription, [await genAbsence(variableSubscription, addDays(now, 1))]);
+    await catalogsRepo.update(variableSubscription.catalogId, absences);
+    expect(await getMovable(adam)).toEqual([]);
+    await catalogsRepo.update(variableSubscription.catalogId, { distribMinOrdersTotal: 10 });
+    expect(await getMovable(adam)).toEqual([variableSubscription.id]);
+    expect(await getMovable(zoe)).toEqual([classicSubscription.id]);
+  });
+
   it('gives the logo of the vendor, if there is one', async () => {
     const { group, zoe, classicSubscription, variableSubscription } = await genData();
     const file = await testHelper.app
@@ -216,21 +246,26 @@ describe('My contracts (e2e)', () => {
     const { group, zoe, recentSubscription, oldSubscription } = await genData();
     const catalog = await recentSubscription.catalog;
     for (let i = 0; i < 10; i++) await subscribe(catalog, zoe);
-    // commencé avant 2023 : jamais listé
-    const veryOld = await subscribe(catalog, zoe);
-    await testHelper.app
-      .get<Repository<CsaSubscriptionEntity>>(getRepositoryToken(CsaSubscriptionEntity))
-      .update(veryOld.id, { startDate: new Date('2022-01-01') });
+    // comptes clos : listé avec son solde, sauf avec le filtre sur les soldes
+    const closedCatalog = await generators.genCatalog({
+      groupIdOrdEntity: group,
+      startDate: new Date('2021-01-01'),
+      endDate: new Date('2021-12-31'),
+    });
+    const closed = await subscribe(closedCatalog, zoe);
 
     const first = (await queryEnded(zoe, group.id, zoe.id)).data.endedContracts;
     const second = (await queryEnded(zoe, group.id, zoe.id, 1)).data.endedContracts;
 
-    expect(first).toMatchObject({ total: 12, pageSize: 10 });
+    expect(first).toMatchObject({ total: 13, pageSize: 10 });
     expect(first.contracts).toHaveLength(10);
-    expect(second.total).toBe(12);
+    const unbalanced = (await queryEnded(zoe, group.id, zoe.id, 0, true)).data.endedContracts;
+    expect(unbalanced.total).toBe(12);
+    expect(second.total).toBe(13);
     expect(second.contracts).toMatchObject([
-      { id: recentSubscription.id, balance: -30 },
-      { id: oldSubscription.id, balance: -30 },
+      { id: recentSubscription.id, balance: -30, paymentsClosed: false },
+      { id: oldSubscription.id, balance: -30, paymentsClosed: false },
+      { id: closed.id, balance: -30, paymentsClosed: true },
     ]);
   });
 

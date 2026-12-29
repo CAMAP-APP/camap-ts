@@ -5,16 +5,18 @@ import React from 'react';
 import SubscriptionPayments from './SubscriptionPayments.module';
 
 jest.mock('@utils/hooks/use-camap-translation', () => {
-  const t = (key: string, options?: { amount?: string }) => (options?.amount ? `${key} ${options.amount}` : key);
+  const t = (key: string, options?: { amount?: string; subscriptionId?: string }) =>
+    [key, options?.amount ?? options?.subscriptionId].filter(Boolean).join(' ');
   return { useCamapTranslation: () => ({ t }) };
 });
 
-const share = (userId: number, lastName: string, ordersTotal: number, paid: number) => ({
+const share = (userId: number, lastName: string, ordersTotal: number, paid: number, canTransferBalance = false) => ({
   __typename: 'SubscriptionPaymentsShare',
   userId,
   user: { __typename: 'MassPaymentsMember', firstName: 'Zoé', lastName },
   ordersTotal,
   balance: paid - ordersTotal,
+  canTransferBalance,
   payments: paid
     ? [
         {
@@ -59,7 +61,7 @@ describe('SubscriptionPayments', () => {
   afterEach(cleanup);
 
   it('shows the share of each member, with the actions of the manager for each of them', async () => {
-    const view = renderPage([share(1, 'Zola', 60, 60), share(2, 'Adam', 40, 0)], 'abc');
+    const view = renderPage([share(1, 'Zola', 60, 60), share(2, 'Adam', 40, 0, true)], 'abc');
 
     await view.findByText('splitHelp');
     expect(view.getByText('chèque Zola')).toBeTruthy();
@@ -69,7 +71,8 @@ describe('SubscriptionPayments', () => {
       '/contractAdmin/subscriptions/insertPayment/5/1',
       '/contractAdmin/subscriptions/insertPayment/5/2',
     ]);
-    expect(view.getAllByText('transfer')[1].getAttribute('href')).toBe('/contractAdmin/subscriptions/balanceTransfer/5/2');
+    // seulement pour le membre qui a une autre souscription du même producteur
+    expect(view.getByText('transfer').getAttribute('href')).toBe('/contractAdmin/subscriptions/balanceTransfer/5/2');
     expect(view.getByText('back').getAttribute('href')).toBe('/contractAdmin/subscriptions/7');
   });
 
@@ -77,7 +80,22 @@ describe('SubscriptionPayments', () => {
     const view = renderPage([share(1, 'Zola', 60, 60)], 'abc');
 
     fireEvent.click(await view.findByText('delete'));
+    expect(view.getByText('edit').getAttribute('href')).toBe('/transaction/edit/100');
     await view.findByText('deleteConfirm');
+  });
+
+  it('does not let edit a balance transfer, and warns that its other half is not deleted', async () => {
+    for (const direction of ['sur', 'de']) {
+      const transfer = share(1, 'Zola', 60, 60);
+      transfer.payments[0].label = `Transfert du solde ${direction} la souscription #382333 de Pain - copie`;
+      const view = renderPage([transfer], 'abc');
+
+      fireEvent.click(await view.findByText('delete'));
+      expect(view.queryByText('edit')).toBeNull();
+      await view.findByText('deleteTransferConfirm 382333');
+      expect(view.queryByText('deleteConfirm')).toBeNull();
+      cleanup();
+    }
   });
 
   it('is read-only for a member', async () => {
@@ -88,19 +106,41 @@ describe('SubscriptionPayments', () => {
     expect(view.getByText('back').getAttribute('href')).toBe('/history');
   });
 
-  it('goes back to the member sheet the manager comes from', async () => {
-    const referrer = jest.spyOn(document, 'referrer', 'get');
-    const getBackUrl = async (from: string) => {
-      referrer.mockReturnValue(from);
-      const view = renderPage([share(1, 'Zola', 60, 60)]);
+  describe('back button', () => {
+    let referrer: jest.SpyInstance;
+    beforeEach(() => {
+      sessionStorage.clear();
+      referrer = jest.spyOn(document, 'referrer', 'get');
+    });
+    afterEach(() => referrer.mockRestore());
+
+    const getBackUrl = async (path: string, token?: string, origin = window.location.origin) => {
+      referrer.mockReturnValue(`${origin}${path}`);
+      const view = renderPage([share(1, 'Zola', 60, 60)], token);
       const url = (await view.findByText('back')).getAttribute('href');
       cleanup();
       return url;
     };
 
-    expect(await getBackUrl(`${window.location.origin}/member/view/12`)).toBe('/member/view/12');
-    expect(await getBackUrl(`${window.location.origin}/home`)).toBe('/history');
-    expect(await getBackUrl('https://example.org/member/view/12')).toBe('/history');
-    referrer.mockRestore();
+    it('goes back to the page the user comes from', async () => {
+      for (const page of ['/history?endedPage=2', '/member/view/12', '/member/view/12?endedPage=2&endedAll=1', '/contractAdmin/unsettled', '/subscriptions/contract/7', '/subscriptions/contract/7/5']) {
+        expect(await getBackUrl(page, 'abc')).toBe(page);
+        expect(await getBackUrl(page)).toBe(page);
+      }
+    });
+
+    it('goes back to the default page otherwise', async () => {
+      expect(await getBackUrl('/home')).toBe('/history');
+      expect(await getBackUrl('/home', 'abc')).toBe('/contractAdmin/subscriptions/7');
+      expect(await getBackUrl('/member/view/12', undefined, 'https://example.org')).toBe('/history');
+    });
+
+    it('remembers the page while payments are recorded, until the user comes from elsewhere', async () => {
+      await getBackUrl('/member/view/12', 'abc');
+      expect(await getBackUrl('/contractAdmin/subscriptions/insertPayment/5/1', 'abc')).toBe('/member/view/12');
+      expect(await getBackUrl('/transaction/edit/100', 'abc')).toBe('/member/view/12');
+      expect(await getBackUrl('/contractAdmin/subscriptions/7', 'abc')).toBe('/contractAdmin/subscriptions/7');
+      expect(await getBackUrl('/contractAdmin/subscriptions/insertPayment/5/1', 'abc')).toBe('/contractAdmin/subscriptions/7');
+    });
   });
 });

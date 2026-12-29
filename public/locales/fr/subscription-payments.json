@@ -18,6 +18,7 @@
   "edit": "Modifier",
   "delete": "Supprimer",
   "deleteConfirm": "Voulez-vous vraiment supprimer ce paiement ?",
+  "deleteTransferConfirm": "Voulez-vous vraiment supprimer ce transfert de solde ? L'autre moitié du transfert, sur la souscription #{{subscriptionId}}, ne sera pas supprimée : pensez à la supprimer aussi, sinon son solde sera faux.",
   "cancel": "Annuler",
   "back": "Retour"
 }

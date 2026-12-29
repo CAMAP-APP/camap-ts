@@ -69,7 +69,7 @@
   "inviteNewMember": "Inviter un nouveau membre",
   "emailhasBeenSentToExistingAccounts": "Cette personne était déjà inscrite sur {{theme.name}}, nous lui avons envoyé un email afin qu'elle puisse rejoindre votre groupe.",
   "existingAccountHasBeenAdded": "Cette personne était déjà inscrite sur {{theme.name}}, elle a été ajouté à votre groupe.",
-  "emailhasBeenSentToPersonToImport": "Un email a été envoyée à cette personne afin qu'elle puisse créer un compte et rejoindre votre groupe automatiquement.",
+  "emailhasBeenSentToPersonToImport": "Un email a été envoyé à cette personne afin qu'elle puisse créer un compte et rejoindre votre groupe automatiquement.",
   "anAccountHasBeenCreated": "Un compte a été créé pour cette personne et elle est maintenant membre de votre groupe.",
   "emailWillBeSentToNewMember": "Un email sera envoyé à cette personne afin qu'elle puisse créer un compte s'il elle n'en a pas déjà un et rejoindre votre groupe automatiquement.",
   "accountWillBeCreatedToNewMember": "Un compte sera créé pour cette personne à importer et elle sera automatiquement ajoutée à votre groupe.",

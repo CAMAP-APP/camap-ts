@@ -93,6 +93,10 @@ export class CatalogEntity {
   // @Column('tinyint', { width: 1 })
   // hasPayments: boolean;
 
+  /** Comptes clos : choix de l'AMAP, null pour la clôture automatique (voir arePaymentsClosed() de camap-common) */
+  @Column('boolean', { nullable: true })
+  paymentsClosed: boolean | null;
+
   /**
    * =========
    * RELATIONS

@@ -23,7 +23,7 @@ export type MapBoxFeatureCollection<
 };
 
 const GEOCODING_COUNTRIES =
-  'fr%2Cbe%2Cre%2Cnc%2Cgp%2Cgy%2Cmq%2Cyt%2Cbl%2Cmf%2Cpf%2Cpm%2Cwf';
+  'fr%2Cbe%2Cre%2Cnc%2Cgp%2Cgf%2Cgy%2Cmq%2Cyt%2Cbl%2Cmf%2Cpf%2Cpm%2Cwf';
 
 export const places = async (
   accessToken: string,

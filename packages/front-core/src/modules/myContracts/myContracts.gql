@@ -20,6 +20,8 @@ fragment MyContractFields on MyContract {
     lastName
   }
   balance
+  paymentsClosed
+  canMoveAbsences
 }
 
 query MyContracts($groupId: Int!) {
