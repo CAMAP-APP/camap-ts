@@ -36,11 +36,11 @@ jest.mock('@components/map/GroupMapRoot', () => ({
 
 const CAYENNE = { lat: 4.9224, lng: -52.3135 };
 
-const group = (id: number, name: string, lat: number, lng: number) => ({
+const group = (id: number, name: string, lat: number, lng: number, image: string | null = null) => ({
   __typename: 'GroupPreviewMap',
   id,
   name,
-  image: null,
+  image,
   placeId: id * 10,
   place: {
     __typename: 'Place',
@@ -103,6 +103,20 @@ describe('GroupMap', () => {
     expect(link?.textContent).toContain('97300 Cayenne');
     // about 1.1 km from the position
     expect(link?.textContent).toMatch(/1\.1 km$/);
+  });
+
+  it('requests the logo of a group only when it is visible in the list', async () => {
+    const view = renderMap(
+      [groupsMock(CAYENNE, [group(1, 'AMAP du Marché', 4.93, -52.32, '/file/1_logo')])],
+      { initLat: CAYENNE.lat, initLng: CAYENNE.lng },
+    );
+
+    const logo = await view.findByRole('img', { name: 'AMAP du Marché' });
+    expect(logo.getAttribute('src')).toBe('/file/1_logo');
+    // `loading` has no effect in some browsers when it is set after `src`
+    const attributes = logo.getAttributeNames();
+    expect(logo.getAttribute('loading')).toBe('lazy');
+    expect(attributes.indexOf('loading')).toBeLessThan(attributes.indexOf('src'));
   });
 
   it('searches the groups around the chosen address', async () => {

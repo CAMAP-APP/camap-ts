@@ -1,0 +1,616 @@
+{
+  "source": "camap-hx 003d626 (staging, 2026-12-29)",
+  "create": [
+    {
+      "name": "adresse complète",
+      "input": {
+        "name": "Salle",
+        "address1": "1 rue de la Paix",
+        "address2": "",
+        "zipCode": "44000",
+        "city": "Nantes",
+        "country": "FR",
+        "lat": "",
+        "lng": ""
+      },
+      "saved": {
+        "lat": null,
+        "lng": null,
+        "city": "Nantes",
+        "name": "Salle",
+        "country": "FR",
+        "zipCode": "44000",
+        "address1": "1 rue de la Paix",
+        "address2": null
+      }
+    },
+    {
+      "name": "nom absent",
+      "input": {
+        "name": "",
+        "address1": "1 rue de la Paix",
+        "address2": "",
+        "zipCode": "44000",
+        "city": "Nantes",
+        "country": "FR",
+        "lat": "",
+        "lng": ""
+      },
+      "saved": null
+    },
+    {
+      "name": "commune absente",
+      "input": {
+        "name": "Salle",
+        "address1": "1 rue de la Paix",
+        "address2": "",
+        "zipCode": "44000",
+        "city": "",
+        "country": "FR",
+        "lat": "",
+        "lng": ""
+      },
+      "saved": null
+    },
+    {
+      "name": "code postal absent",
+      "input": {
+        "name": "Salle",
+        "address1": "1 rue de la Paix",
+        "address2": "",
+        "zipCode": "",
+        "city": "Nantes",
+        "country": "FR",
+        "lat": "",
+        "lng": ""
+      },
+      "saved": null
+    },
+    {
+      "name": "nom fait d’espaces",
+      "input": {
+        "name": "   ",
+        "address1": "1 rue de la Paix",
+        "address2": "",
+        "zipCode": "44000",
+        "city": "Nantes",
+        "country": "FR",
+        "lat": "",
+        "lng": ""
+      },
+      "saved": null
+    },
+    {
+      "name": "espaces autour du nom",
+      "input": {
+        "name": "  Salle  ",
+        "address1": "1 rue de la Paix",
+        "address2": "",
+        "zipCode": "44000",
+        "city": "Nantes",
+        "country": "FR",
+        "lat": "",
+        "lng": ""
+      },
+      "saved": {
+        "lat": null,
+        "lng": null,
+        "city": "Nantes",
+        "name": "Salle",
+        "country": "FR",
+        "zipCode": "44000",
+        "address1": "1 rue de la Paix",
+        "address2": null
+      }
+    },
+    {
+      "name": "adresse absente",
+      "input": {
+        "name": "Salle",
+        "address1": "",
+        "address2": "",
+        "zipCode": "44000",
+        "city": "Nantes",
+        "country": "FR",
+        "lat": "",
+        "lng": ""
+      },
+      "saved": {
+        "lat": null,
+        "lng": null,
+        "city": "Nantes",
+        "name": "Salle",
+        "country": "FR",
+        "zipCode": "44000",
+        "address1": null,
+        "address2": null
+      }
+    },
+    {
+      "name": "Belgique",
+      "input": {
+        "name": "Salle",
+        "address1": "1 rue de la Paix",
+        "address2": "",
+        "zipCode": "1030",
+        "city": "Schaerbeek",
+        "country": "BE",
+        "lat": "",
+        "lng": ""
+      },
+      "saved": {
+        "lat": null,
+        "lng": null,
+        "city": "Schaerbeek",
+        "name": "Salle",
+        "country": "BE",
+        "zipCode": "1030",
+        "address1": "1 rue de la Paix",
+        "address2": null
+      }
+    },
+    {
+      "name": "Espagne",
+      "input": {
+        "name": "Salle",
+        "address1": "1 rue de la Paix",
+        "address2": "",
+        "zipCode": "44000",
+        "city": "Nantes",
+        "country": "ES",
+        "lat": "",
+        "lng": ""
+      },
+      "saved": null
+    },
+    {
+      "name": "autre pays",
+      "input": {
+        "name": "Salle",
+        "address1": "1 rue de la Paix",
+        "address2": "",
+        "zipCode": "44000",
+        "city": "Nantes",
+        "country": "-",
+        "lat": "",
+        "lng": ""
+      },
+      "saved": null
+    },
+    {
+      "name": "coordonnées",
+      "input": {
+        "name": "Salle",
+        "address1": "1 rue de la Paix",
+        "address2": "",
+        "zipCode": "44000",
+        "city": "Nantes",
+        "country": "FR",
+        "lat": "47.2184",
+        "lng": "-1.5536"
+      },
+      "saved": {
+        "lat": 47.2184,
+        "lng": -1.5536,
+        "city": "Nantes",
+        "name": "Salle",
+        "country": "FR",
+        "zipCode": "44000",
+        "address1": "1 rue de la Paix",
+        "address2": null
+      }
+    },
+    {
+      "name": "coordonnées de La Réunion",
+      "input": {
+        "name": "Salle",
+        "address1": "1 rue de la Paix",
+        "address2": "",
+        "zipCode": "44000",
+        "city": "Nantes",
+        "country": "FR",
+        "lat": "-20.8789",
+        "lng": "55.4481"
+      },
+      "saved": {
+        "lat": -20.8789,
+        "lng": 55.4481,
+        "city": "Nantes",
+        "name": "Salle",
+        "country": "FR",
+        "zipCode": "44000",
+        "address1": "1 rue de la Paix",
+        "address2": null
+      }
+    },
+    {
+      "name": "latitude seule",
+      "input": {
+        "name": "Salle",
+        "address1": "1 rue de la Paix",
+        "address2": "",
+        "zipCode": "44000",
+        "city": "Nantes",
+        "country": "FR",
+        "lat": "47.2184",
+        "lng": ""
+      },
+      "saved": {
+        "lat": null,
+        "lng": null,
+        "city": "Nantes",
+        "name": "Salle",
+        "country": "FR",
+        "zipCode": "44000",
+        "address1": "1 rue de la Paix",
+        "address2": null
+      }
+    },
+    {
+      "name": "longitude seule",
+      "input": {
+        "name": "Salle",
+        "address1": "1 rue de la Paix",
+        "address2": "",
+        "zipCode": "44000",
+        "city": "Nantes",
+        "country": "FR",
+        "lat": "",
+        "lng": "-1.5536"
+      },
+      "saved": {
+        "lat": null,
+        "lng": null,
+        "city": "Nantes",
+        "name": "Salle",
+        "country": "FR",
+        "zipCode": "44000",
+        "address1": "1 rue de la Paix",
+        "address2": null
+      }
+    },
+    {
+      "name": "coordonnées hors limites",
+      "input": {
+        "name": "Salle",
+        "address1": "1 rue de la Paix",
+        "address2": "",
+        "zipCode": "44000",
+        "city": "Nantes",
+        "country": "FR",
+        "lat": "95",
+        "lng": "-200"
+      },
+      "saved": {
+        "lat": 90,
+        "lng": -180,
+        "city": "Nantes",
+        "name": "Salle",
+        "country": "FR",
+        "zipCode": "44000",
+        "address1": "1 rue de la Paix",
+        "address2": null
+      }
+    },
+    {
+      "name": "coordonnées 0, 0",
+      "input": {
+        "name": "Salle",
+        "address1": "1 rue de la Paix",
+        "address2": "",
+        "zipCode": "44000",
+        "city": "Nantes",
+        "country": "FR",
+        "lat": "0",
+        "lng": "0"
+      },
+      "saved": {
+        "lat": 0,
+        "lng": 0,
+        "city": "Nantes",
+        "name": "Salle",
+        "country": "FR",
+        "zipCode": "44000",
+        "address1": "1 rue de la Paix",
+        "address2": null
+      }
+    },
+    {
+      "name": "nom de 64 caractères",
+      "input": {
+        "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "address1": "1 rue de la Paix",
+        "address2": "",
+        "zipCode": "44000",
+        "city": "Nantes",
+        "country": "FR",
+        "lat": "",
+        "lng": ""
+      },
+      "saved": {
+        "lat": null,
+        "lng": null,
+        "city": "Nantes",
+        "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "country": "FR",
+        "zipCode": "44000",
+        "address1": "1 rue de la Paix",
+        "address2": null
+      }
+    },
+    {
+      "name": "nom de 65 caractères",
+      "input": {
+        "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "address1": "1 rue de la Paix",
+        "address2": "",
+        "zipCode": "44000",
+        "city": "Nantes",
+        "country": "FR",
+        "lat": "",
+        "lng": ""
+      },
+      "saved": {
+        "lat": null,
+        "lng": null,
+        "city": "Nantes",
+        "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "country": "FR",
+        "zipCode": "44000",
+        "address1": "1 rue de la Paix",
+        "address2": null
+      }
+    }
+  ],
+  "update": [
+    {
+      "name": "nom seul",
+      "before": {
+        "lat": 47.2184,
+        "lng": -1.5536,
+        "city": "Nantes",
+        "name": "Salle",
+        "country": "FR",
+        "zipCode": "44000",
+        "address1": "1 rue de la Paix",
+        "address2": null
+      },
+      "input": {
+        "name": "Halle",
+        "address1": "1 rue de la Paix",
+        "address2": "",
+        "zipCode": "44000",
+        "city": "Nantes",
+        "country": "FR",
+        "lat": "47.2184",
+        "lng": "-1.5536"
+      },
+      "saved": {
+        "lat": 47.2184,
+        "lng": -1.5536,
+        "city": "Nantes",
+        "name": "Halle",
+        "country": "FR",
+        "zipCode": "44000",
+        "address1": "1 rue de la Paix",
+        "address2": null
+      }
+    },
+    {
+      "name": "nom absent",
+      "before": {
+        "lat": 47.2184,
+        "lng": -1.5536,
+        "city": "Nantes",
+        "name": "Salle",
+        "country": "FR",
+        "zipCode": "44000",
+        "address1": "1 rue de la Paix",
+        "address2": null
+      },
+      "input": {
+        "name": "",
+        "address1": "1 rue de la Paix",
+        "address2": "",
+        "zipCode": "44000",
+        "city": "Nantes",
+        "country": "FR",
+        "lat": "47.2184",
+        "lng": "-1.5536"
+      },
+      "saved": {
+        "lat": 47.2184,
+        "lng": -1.5536,
+        "city": "Nantes",
+        "name": "Salle",
+        "country": "FR",
+        "zipCode": "44000",
+        "address1": "1 rue de la Paix",
+        "address2": null
+      }
+    },
+    {
+      "name": "pays passé à Espagne",
+      "before": {
+        "lat": 47.2184,
+        "lng": -1.5536,
+        "city": "Nantes",
+        "name": "Salle",
+        "country": "FR",
+        "zipCode": "44000",
+        "address1": "1 rue de la Paix",
+        "address2": null
+      },
+      "input": {
+        "name": "Salle",
+        "address1": "1 rue de la Paix",
+        "address2": "",
+        "zipCode": "44000",
+        "city": "Nantes",
+        "country": "ES",
+        "lat": "47.2184",
+        "lng": "-1.5536"
+      },
+      "saved": {
+        "lat": 47.2184,
+        "lng": -1.5536,
+        "city": "Nantes",
+        "name": "Salle",
+        "country": "ES",
+        "zipCode": "44000",
+        "address1": "1 rue de la Paix",
+        "address2": null
+      }
+    },
+    {
+      "name": "coordonnées modifiées, même adresse",
+      "before": {
+        "lat": 47.2184,
+        "lng": -1.5536,
+        "city": "Nantes",
+        "name": "Salle",
+        "country": "FR",
+        "zipCode": "44000",
+        "address1": "1 rue de la Paix",
+        "address2": null
+      },
+      "input": {
+        "name": "Salle",
+        "address1": "1 rue de la Paix",
+        "address2": "",
+        "zipCode": "44000",
+        "city": "Nantes",
+        "country": "FR",
+        "lat": "48.8566",
+        "lng": "2.3522"
+      },
+      "saved": {
+        "lat": 48.8566,
+        "lng": 2.3522,
+        "city": "Nantes",
+        "name": "Salle",
+        "country": "FR",
+        "zipCode": "44000",
+        "address1": "1 rue de la Paix",
+        "address2": null
+      }
+    },
+    {
+      "name": "coordonnées effacées",
+      "before": {
+        "lat": 47.2184,
+        "lng": -1.5536,
+        "city": "Nantes",
+        "name": "Salle",
+        "country": "FR",
+        "zipCode": "44000",
+        "address1": "1 rue de la Paix",
+        "address2": null
+      },
+      "input": {
+        "name": "Salle",
+        "address1": "1 rue de la Paix",
+        "address2": "",
+        "zipCode": "44000",
+        "city": "Nantes",
+        "country": "FR",
+        "lat": "",
+        "lng": ""
+      },
+      "saved": {
+        "lat": null,
+        "lng": null,
+        "city": "Nantes",
+        "name": "Salle",
+        "country": "FR",
+        "zipCode": "44000",
+        "address1": "1 rue de la Paix",
+        "address2": null
+      }
+    },
+    {
+      "name": "adresse modifiée, géocodage en panne",
+      "before": {
+        "lat": 47.2184,
+        "lng": -1.5536,
+        "city": "Nantes",
+        "name": "Salle",
+        "country": "FR",
+        "zipCode": "44000",
+        "address1": "1 rue de la Paix",
+        "address2": null
+      },
+      "input": {
+        "name": "Salle",
+        "address1": "2 rue de la Paix",
+        "address2": "",
+        "zipCode": "44000",
+        "city": "Nantes",
+        "country": "FR",
+        "lat": "47.2184",
+        "lng": "-1.5536"
+      },
+      "saved": {
+        "lat": 47.2184,
+        "lng": -1.5536,
+        "city": "Nantes",
+        "name": "Salle",
+        "country": "FR",
+        "zipCode": "44000",
+        "address1": "2 rue de la Paix",
+        "address2": null
+      }
+    },
+    {
+      "name": "adresse et coordonnées modifiées, géocodage en panne",
+      "before": {
+        "lat": 47.2184,
+        "lng": -1.5536,
+        "city": "Nantes",
+        "name": "Salle",
+        "country": "FR",
+        "zipCode": "44000",
+        "address1": "1 rue de la Paix",
+        "address2": null
+      },
+      "input": {
+        "name": "Salle",
+        "address1": "2 rue de la Paix",
+        "address2": "",
+        "zipCode": "44000",
+        "city": "Nantes",
+        "country": "FR",
+        "lat": "48.8566",
+        "lng": "2.3522"
+      },
+      "saved": {
+        "lat": 48.8566,
+        "lng": 2.3522,
+        "city": "Nantes",
+        "name": "Salle",
+        "country": "FR",
+        "zipCode": "44000",
+        "address1": "2 rue de la Paix",
+        "address2": null
+      }
+    }
+  ],
+  "delete": [
+    {
+      "name": "aucun",
+      "deleted": true
+    },
+    {
+      "name": "distribution générale",
+      "deleted": false
+    },
+    {
+      "name": "cycle",
+      "deleted": false
+    },
+    {
+      "name": "lieu principal du groupe",
+      "deleted": true
+    }
+  ]
+}
