@@ -755,6 +755,7 @@ const genMigrations = async (app: INestApplication) => {
       `INSERT INTO migrations (timestamp,name) VALUES ('${timestamp}', '${migration}${timestamp}')`,
     );
   }
+  await queryRunner.release();
 };
 
 const genBaseConfig = async (app: INestApplication) => {
@@ -802,6 +803,7 @@ export const datasetGenerators = async (app: INestApplication) => {
       await queryRunner.query(`TRUNCATE TABLE db.${meta.tableName};`);
     }
     await queryRunner.query('SET FOREIGN_KEY_CHECKS = 1');
+    await queryRunner.release();
 
     await genMigrations(app);
     await genBaseConfig(app);

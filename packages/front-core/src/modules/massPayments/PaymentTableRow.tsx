@@ -24,12 +24,12 @@ const PaymentTableRow = ({ index, subscription, paymentTypes }: Props) => {
   return (
     <TableRow>
       <TableCell>
-        <Link href={`/contractAdmin/subscriptions/payments/${subscription.id}`} target="_blank" rel="noopener">
+        <Link href={`/contractAdmin/subscriptions/payments/${subscription.subscriptionId}`} target="_blank" rel="noopener">
           {name}
         </Link>
         {user2 && (
           <Typography variant="body2" color="text.secondary">
-            {t('alternatedWith', { name: formatUserName(user2) })}
+            {t(subscription.isSplit ? 'splitWith' : 'alternatedWith', { name: formatUserName(user2) })}
           </Typography>
         )}
       </TableCell>

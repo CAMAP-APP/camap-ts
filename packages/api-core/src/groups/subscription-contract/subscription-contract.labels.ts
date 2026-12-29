@@ -58,6 +58,8 @@ export const CONTRACT_LABELS = {
   settlement: 'Règlement',
   alreadyPaid: 'Déjà versé',
   remaining: 'Reste à régler',
+  shareOf: (name: string): string => `Part de ${name}`,
+  shareRemaining: (amount: string): string => `reste ${amount}`,
   checkOrder: "Chèques à l'ordre de :",
   paymentDate: 'Date',
   paymentType: 'Moyen',

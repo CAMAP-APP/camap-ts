@@ -4,7 +4,8 @@ import { Repository } from 'typeorm';
 import { CsaSubscriptionEntity } from '../../groups/entities/csa-subscription.entity';
 import { CsaSubscriptionsService } from '../../groups/services/csa-subscriptions.service';
 import { OperationType } from '../OperationType';
-import { PaymentsService } from './payments.service';
+import { BALANCE_TOLERANCE, PaymentsService, WrongBalance } from './payments.service';
+import { SubscriptionSharesService } from './subscription-shares.service';
 
 export interface BalancesCheckSummary {
   /** subscription total operations fixed */
@@ -14,21 +15,13 @@ export interface BalancesCheckSummary {
   errors: number;
 }
 
-interface WrongBalance {
-  userId: number;
-  groupId: number;
-  storedBalance: number;
-  expectedBalance: number;
-}
-
 /** Below one cent and a half, the difference comes from the rounding of the orders */
 const TOTAL_TOLERANCE = 0.015;
-const BALANCE_TOLERANCE = 0.005;
 
 /**
  * Fixes the stored amounts that do not match the orders and the operations any more:
  * - the total operation of the subscriptions, for the running catalogs only (the amounts due of the past are left as is);
- * - the balance of the members.
+ * - the balance of the members, which also changes when the accounts of a catalog get closed some time after its end.
  * camap-hx still writes orders and operations: this is the safety net until they are all handled here.
  */
 @Injectable()
@@ -41,12 +34,14 @@ export class BalancesCheckService {
     @Inject(forwardRef(() => CsaSubscriptionsService))
     private readonly csaSubscriptionsService: CsaSubscriptionsService,
     private readonly paymentsService: PaymentsService,
+    private readonly subscriptionSharesService: SubscriptionSharesService,
   ) {}
 
   async run(now: Date): Promise<BalancesCheckSummary> {
     const summary: BalancesCheckSummary = { totals: 0, balances: 0, errors: 0 };
 
-    for (const { id } of await this.findWrongTotals(now)) {
+    const wrongTotals = [...(await this.findWrongTotals(now)), ...(await this.findWrongSplitTotals(now))];
+    for (const { id } of wrongTotals) {
       const isFixed = await this.fix(`subscription ${id}: total operation`, async () => {
         const subscription = await this.subscriptionsRepo.findOne(id);
         // deleted in the meantime
@@ -91,28 +86,44 @@ export class BalancesCheckService {
         FROM UserOrder uo
         INNER JOIN Subscription s2 ON s2.id = uo.subscriptionId
         INNER JOIN Catalog c2 ON c2.id = s2.catalogId
-        WHERE c2.endDate >= ?
+        WHERE c2.endDate >= ? AND s2.splitPayments = 0
         GROUP BY uo.subscriptionId
       ) orders ON orders.subscriptionId = s.id
-      WHERE c.endDate >= ? AND ABS(IFNULL(o.amount, 0) + IFNULL(orders.total, 0)) > ?`,
+      WHERE c.endDate >= ? AND s.splitPayments = 0 AND ABS(IFNULL(o.amount, 0) + IFNULL(orders.total, 0)) > ?`,
       [OperationType.SubscriptionTotal, now, now, TOTAL_TOLERANCE],
     );
   }
 
-  /** Same rule as PaymentsService.getGroupBalances(), for all the groups */
-  private findWrongBalances(): Promise<WrongBalance[]> {
-    return this.subscriptionsRepo.query(
-      `SELECT ug.userId, ug.groupId, ug.balance AS storedBalance, ROUND(IFNULL(computed.balance, 0), 2) AS expectedBalance
-      FROM UserGroup ug
-      LEFT JOIN (
-        SELECT o.userId, o.groupId, SUM(o.amount) AS balance
-        FROM Operation o
-        INNER JOIN Subscription s ON s.id = o.subscriptionId
-        WHERE YEAR(s.startDate) > 2022
-        GROUP BY o.userId, o.groupId
-      ) computed ON computed.userId = ug.userId AND computed.groupId = ug.groupId
-      WHERE ABS(ug.balance - ROUND(IFNULL(computed.balance, 0), 2)) > ?`,
-      [BALANCE_TOLERANCE],
+  /** Subscriptions with a total per member: moving a distribution is enough to change who gets the next baskets */
+  private async findWrongSplitTotals(now: Date): Promise<{ id: number }[]> {
+    const rows: { id: number; userId: number | null; amount: number | null }[] = await this.subscriptionsRepo.query(
+      `SELECT s.id, o.userId, o.amount
+      FROM Subscription s
+      INNER JOIN Catalog c ON c.id = s.catalogId
+      LEFT JOIN Operation o ON o.subscriptionId = s.id AND o.type = ?
+      WHERE c.endDate >= ? AND s.splitPayments = 1`,
+      [OperationType.SubscriptionTotal, now],
     );
+    const shares = await this.subscriptionSharesService.getShares([...new Set(rows.map(({ id }) => id))]);
+    return [...shares].flatMap(([id, subscriptionShares]) => {
+      const operations = rows.filter((row) => row.id === id && row.userId !== null);
+      const userIds = new Set([...subscriptionShares, ...operations].map(({ userId }) => userId));
+      const isWrong = [...userIds].some((userId) => {
+        const ordersTotal = subscriptionShares.find((share) => share.userId === userId)?.ordersTotal ?? 0;
+        const recorded = operations.filter((o) => o.userId === userId).reduce((total, o) => total + o.amount, 0);
+        return Math.abs(recorded + ordersTotal) > BALANCE_TOLERANCE;
+      });
+      return isWrong ? [{ id }] : [];
+    });
+  }
+
+  /** Group by group: the orders of all the open catalogs are too many for a single query */
+  private async findWrongBalances(): Promise<WrongBalance[]> {
+    const groups: { groupId: number }[] = await this.subscriptionsRepo.query('SELECT DISTINCT groupId FROM UserGroup');
+    const wrongBalances: WrongBalance[] = [];
+    for (const { groupId } of groups) {
+      wrongBalances.push(...(await this.paymentsService.findWrongBalances(groupId)));
+    }
+    return wrongBalances;
   }
 }

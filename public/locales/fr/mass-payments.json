@@ -5,6 +5,7 @@
   "prefillAll": "Pré-remplir tous les montants",
   "member": "Membre",
   "alternatedWith": "alterné avec {{name}}",
+  "splitWith": "alterné avec {{name}}, chacun paie sa part",
   "subscription": "Souscription",
   "period": "du {{startDate}} au {{endDate}}",
   "balance": "Solde",

@@ -220,7 +220,7 @@ const CsaCatalogRouter = ({ userId }: CsaCatalogRouterProps) => {
         )}
 
         {/* This is the end of the flow once subscribed */}
-        {step === 'review' && !isConstOrders && (
+        {step === 'review' && !isConstOrders && subscription?.canEdit !== false && (
           <CsaCatalogOrdersMobile onNext={onOrderNext} />
         )}
         {step === 'review' && isConstOrders && !!subscription?.canMemberEditConstOrders && (

@@ -1,6 +1,6 @@
 {
   "title": "Soldes des membres",
-  "since2023": "Les soldes tiennent compte uniquement des souscriptions qui ont commencé à partir du 1er janvier 2023.",
+  "help": "Les soldes ne comptent pas les contrats dont les comptes sont clos : par défaut, 180 jours après la fin du contrat.",
   "balanced": "À l'équilibre",
   "inDebt": "Débiteurs",
   "inCredit": "Créditeurs",

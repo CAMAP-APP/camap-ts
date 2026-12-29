@@ -1,5 +1,6 @@
 import { CatalogFormFieldsFragment, CatalogType, UpdateCatalogInput } from '@gql';
-import { format, isValid, parseISO, startOfDay } from 'date-fns';
+import { isPaymentsClosedByDefault, PAYMENTS_CLOSING_DAYS } from 'camap-common';
+import { addDays, endOfDay, format, isValid, parseISO, startOfDay } from 'date-fns';
 
 export const DOC_CLASSIC = 'https://wiki.amap44.org/fr/app/admin-contrat-classique';
 export const DOC_VARIABLE = 'https://wiki.amap44.org/fr/app/admin-contrat-variable';
@@ -54,9 +55,33 @@ export interface CatalogFormValues {
   orderEndHoursBeforeDistrib: number | null;
   distribMinOrdersTotal: number | '';
   catalogMinOrdersTotal: number | '';
+  /** null : clôture automatique après la fin du catalogue */
+  paymentsClosed: boolean | null;
   /** À la création seulement */
   distributorNum: number | '';
 }
+
+export interface PaymentsClosing {
+  isClosed: boolean;
+  /** Sans choix de l'AMAP, à la date de fin saisie dans le formulaire */
+  isClosedByDefault: boolean;
+  /** Jour de la clôture automatique */
+  day: Date;
+}
+
+/** null sans date de fin valide */
+export const getPaymentsClosing = (
+  { endDate, paymentsClosed }: Pick<CatalogFormValues, 'endDate' | 'paymentsClosed'>,
+  now = new Date(),
+): PaymentsClosing | null => {
+  if (!endDate || !isValid(endDate)) return null;
+  const isClosedByDefault = isPaymentsClosedByDefault(endOfDay(endDate), now);
+  return {
+    isClosed: paymentsClosed ?? isClosedByDefault,
+    isClosedByDefault,
+    day: addDays(endDate, PAYMENTS_CLOSING_DAYS),
+  };
+};
 
 type MultiDistrib = CatalogFormFieldsFragment['multiDistribs'][number];
 
@@ -91,6 +116,7 @@ export const toFormValues = (catalog: CatalogFormFieldsFragment): CatalogFormVal
   orderEndHoursBeforeDistrib: catalog.orderEndHoursBeforeDistrib ?? null,
   distribMinOrdersTotal: catalog.distribMinOrdersTotal,
   catalogMinOrdersTotal: catalog.catalogMinOrdersTotal,
+  paymentsClosed: catalog.paymentsClosed ?? null,
   distributorNum: 0,
 });
 

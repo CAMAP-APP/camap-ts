@@ -3,11 +3,12 @@ import { formatCurrency } from 'camap-common';
 import React from 'react';
 import SubBlock from '../../../components/utils/Block/SubBlock';
 import CircularProgressBox from '../../../components/utils/CircularProgressBox';
-import { formatAbsoluteDate } from '../../../utils/fomat';
+import { formatAbsoluteDate, formatUserName } from '../../../utils/fomat';
 import { useCamapTranslation } from '../../../utils/hooks/use-camap-translation';
 import CsaCatalogCoordinatorBlock from '../components/CsaCatalogCoordinatorBlock';
 import CsaCatalogInformationBlock from '../components/CsaCatalogInformationBlock';
 import { CsaCatalogContext } from '../CsaCatalog.context';
+import { ABSENCES_ANCHOR, scrollToAbsences } from '../absences-anchor';
 import { useRestUpdateSubscriptionAbsencesPost } from '../requests';
 import CsaCatalogAbsences from './CsaCatalogAbsences';
 import CsaCatalogSubscriptionSold from './CsaCatalogSubscriptionSold';
@@ -58,12 +59,16 @@ const CsaCatalogSubscription = () => {
     onCloseAbsencesModal();
   };
 
-  if (
-    !subscription ||
-    !distributions ||
-    (subscription.absentDistribIds.length > 0 && !subscriptionAbsences)
-  )
-    return <CircularProgressBox />;
+  if (!subscription || !distributions) return <CircularProgressBox />;
+
+  const absentDistribIds = subscriptionAbsences?.absentDistribIds ?? subscription.absentDistribIds;
+
+  // shareOwner n'a pas d'id : l'autre membre est celui qui porte un autre nom
+  const shareOwnerName = subscription.shareOwner && formatUserName(subscription.shareOwner);
+  const memberNames = [subscription.user, subscription.user2].flatMap((member) => (member ? [formatUserName(member)] : []));
+  const otherName = memberNames.find((name) => name !== shareOwnerName) ?? shareOwnerName;
+
+  const canEdit = subscription.canEdit && new Date(subscription.endDate) >= new Date();
 
   return (
       <Box>
@@ -100,14 +105,14 @@ const CsaCatalogSubscription = () => {
               </Typography>
             </SubBlock>
           </Grid>
-          <Grid item xs={12} md={6}>
+          <Grid item xs={12} md={6} id={ABSENCES_ANCHOR} ref={scrollToAbsences}>
             <SubBlock title={t('myAbsences')}>
               {(subscription.absentDistribIds.length > 0 || adminMode) ? (
                 <>
                   {postAbsencesError && (
                     <Alert severity="error">{postAbsencesError}</Alert>
                   )}
-                  {subscriptionAbsences?.absentDistribIds.map((id) => {
+                  {absentDistribIds.map((id) => {
                     const distribution = distributions.find((d) => d.id === id);
                     if (!distribution) return null;
                     return (
@@ -121,13 +126,15 @@ const CsaCatalogSubscription = () => {
                       </Typography>
                     );
                   })}
-                  <Button
-                    variant="outlined"
-                    sx={{ mt: 1 }}
-                    onClick={onAbsencesChangeClick}
-                  >
-                    {tCommon('change')}
-                  </Button>
+                  {canEdit && (
+                    <Button
+                      variant="outlined"
+                      sx={{ mt: 1 }}
+                      onClick={onAbsencesChangeClick}
+                    >
+                      {tCommon('change')}
+                    </Button>
+                  )}
                 </>
               ) : (
                 <Typography>{t('noAbsencePossible')}</Typography>
@@ -143,10 +150,10 @@ const CsaCatalogSubscription = () => {
                     })} ${t('onYourEngagementPeriod')}`
                   : t('numberOfDistributionsWithAbsences', {
                       distributions: subscription.distributions.length,
-                      absences: subscriptionAbsences!.absentDistribIds.length,
+                      absences: absentDistribIds.length,
                       effectiveDistributions:
                         subscription.distributions.length -
-                        subscriptionAbsences!.absentDistribIds.length,
+                        absentDistribIds.length,
                     })}
               </Typography>
             </SubBlock>
@@ -156,6 +163,11 @@ const CsaCatalogSubscription = () => {
               <Typography variant="h5">
                 <b>{formatCurrency(subscription.totalOrdered)}</b>
               </Typography>
+              {shareOwnerName && (
+                <Typography variant="body2">
+                  {t('shareOf', { name: shareOwnerName, otherName })}
+                </Typography>
+              )}
             </SubBlock>
           </Grid>
           <Grid item xs={12} md={6}>
@@ -195,13 +207,15 @@ const CsaCatalogSubscription = () => {
               <SubscriptionContractButton subscriptionId={subscription.id} />
             </Box>
           )}
-          <Button
-            variant="outlined"
-            startIcon={<CamapIcon id={CamapIconId.delete} />}
-            href={`/subscriptions/delete/${subscription.id}`}
-          >
-            {t('cancelSubscription')}
-          </Button>
+          {canEdit && (
+            <Button
+              variant="outlined"
+              startIcon={<CamapIcon id={CamapIconId.delete} />}
+              href={`/subscriptions/delete/${subscription.id}`}
+            >
+              {t('cancelSubscription')}
+            </Button>
+          )}
         </Box>
 
         <Modal

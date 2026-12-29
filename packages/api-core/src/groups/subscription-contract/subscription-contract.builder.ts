@@ -13,6 +13,7 @@ import {
   ContractKind,
   ContractParty,
   ContractPayment,
+  ContractShare,
   ContractProductLine,
   ContractProductsSource,
   ContractTotals,
@@ -119,6 +120,8 @@ export interface SubscriptionContractInput {
   orders: ContractOrderInput[];
   realOrdersTotal: number;
   payments: ContractPaymentInput[];
+  /** only for a subscription whose members share the payments */
+  shares?: ContractShare[];
   groupLogo: string | null;
   vendorLogo: string | null;
 }
@@ -171,7 +174,12 @@ const toVendor = (vendor: ContractVendorInput): ContractVendor => ({
  * Port of Catalog.hasAbsencesManagement() (camap-hx): absences only exist for classic contracts
  * and variable contracts with a minimum per distribution, when an absence period is configured.
  */
-export const hasAbsencesManagement = (catalog: SubscriptionContractInput['catalog']): boolean => {
+export const hasAbsencesManagement = (
+  catalog: Pick<
+    SubscriptionContractInput['catalog'],
+    'type' | 'distribMinOrdersTotal' | 'absentDistribsMaxNb' | 'absencesStartDate' | 'absencesEndDate'
+  >,
+): boolean => {
   if (catalog.type !== CatalogType.TYPE_CONSTORDERS && !(catalog.distribMinOrdersTotal > 0)) return false;
   return catalog.absentDistribsMaxNb > 0 && !!catalog.absencesStartDate && !!catalog.absencesEndDate;
 };
@@ -445,6 +453,7 @@ export const buildSubscriptionContractData = (input: SubscriptionContractInput):
       contractTotal: totals.contractTotal,
       paidTotal,
       remaining: roundPrice(Math.max(totals.contractTotal - paidTotal, 0)),
+      shares: input.shares ?? [],
       payments,
       checkOrder: input.vendor.name,
     },

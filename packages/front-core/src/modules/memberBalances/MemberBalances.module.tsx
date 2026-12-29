@@ -30,7 +30,7 @@ const BalancesCard = ({ title, color, members }: BalancesCardProps) => (
           {members.map((member) => (
             <TableRow key={member.userId}>
               <TableCell>
-                <Link href={`/member/payments/${member.userId}`}>{formatUserName(member)}</Link>
+                <Link href={`/member/view/${member.userId}`}>{formatUserName(member)}</Link>
               </TableCell>
               <TableCell align="right" sx={{ color, fontWeight: 'bold', whiteSpace: 'nowrap' }}>
                 {formatCurrency(member.balance)}
@@ -58,7 +58,7 @@ const MemberBalances = ({ groupId }: MemberBalancesProps) => {
         {t('title')}
       </Typography>
       <Alert severity="info" variant="standard" sx={{ mb: 2 }}>
-        {t('since2023')}
+        {t('help')}
       </Alert>
       <Grid container spacing={2}>
         <BalancesCard title={t('balanced')} color="text.primary" members={members.filter((m) => m.balance === 0)} />

@@ -20,7 +20,12 @@ module.exports = {
   // collectCoverage: false,
 
   // An array of glob patterns indicating a set of files for which coverage information should be collected
-  // collectCoverageFrom: undefined,
+  collectCoverageFrom: [
+    'src/**/*.{ts,tsx}',
+    '!src/**/*.{spec,stories}.{ts,tsx}',
+    '!src/**/*.d.ts',
+    '!src/{gql,mocks,dev-tools}/**',
+  ],
 
   // The directory where Jest should output its coverage files
   // coverageDirectory: undefined,
@@ -79,6 +84,7 @@ module.exports = {
     '^@gql$': '<rootDir>/src/gql/index.tsx',
     '^@components/(.*)$': '<rootDir>/src/components/$1',
     '^@utils/(.*)$': '<rootDir>/src/utils/$1',
+    '^lib/(.*)$': '<rootDir>/src/lib/$1',
   },
 
   // An array of regexp pattern strings, matched against all module paths before considered 'visible' to the module loader

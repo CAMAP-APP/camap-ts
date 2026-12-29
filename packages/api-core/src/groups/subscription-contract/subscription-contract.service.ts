@@ -1,10 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { computeUserOrdersAmount } from 'camap-common';
+import { computeUserOrdersAmount, formatUserName } from 'camap-common';
 import { In, LessThanOrEqual, MoreThanOrEqual, Repository } from 'typeorm';
 import { hasFlag } from '../../common/haxeCompat';
 import { OperationEntity, PaymentOperationTypeData } from '../../payments/entities/operation.entity';
 import { OperationType } from '../../payments/OperationType';
+import { SubscriptionSharesService } from '../../payments/services/subscription-shares.service';
 import { DistributionEntity } from '../../shop/entities/distribution.entity';
 import { FileEntity } from '../../tools/models/file.entity';
 import { UserEntity } from '../../users/models/user.entity';
@@ -20,7 +21,7 @@ import {
   ContractUserInput,
   parseDefaultOrders,
 } from './subscription-contract.builder';
-import { SubscriptionContractData } from './subscription-contract.interface';
+import { ContractShare, SubscriptionContractData } from './subscription-contract.interface';
 import sharp = require('sharp');
 
 const LOGO_MAX_SIZE_PX = 240;
@@ -42,6 +43,7 @@ export class SubscriptionContractService {
     private readonly filesRepo: Repository<FileEntity>,
     private readonly csaSubscriptionsService: CsaSubscriptionsService,
     private readonly userGroupsService: UserGroupsService,
+    private readonly subscriptionSharesService: SubscriptionSharesService,
   ) {}
 
   findSubscription(subscriptionId: number): Promise<CsaSubscriptionEntity | undefined> {
@@ -49,11 +51,13 @@ export class SubscriptionContractService {
   }
 
   /**
-   * The subscriber(s) and the catalog managers can download the contract
+   * The subscriber(s), the catalog managers and the members managers can download the contract
    */
   async canAccess(user: UserEntity, subscription: CsaSubscriptionEntity): Promise<boolean> {
     if (subscription.userId === user.id || subscription.userId2 === user.id) return true;
-    return this.userGroupsService.canManageCatalog(user, await subscription.catalog);
+    const catalog = await subscription.catalog;
+    if (await this.userGroupsService.canManageCatalog(user, catalog)) return true;
+    return this.userGroupsService.canManageMembers(user, catalog.groupId);
   }
 
   /**
@@ -156,8 +160,23 @@ export class SubscriptionContractService {
       // same computation as CsaSubscriptionsService.getTotalPrice (fees included)
       realOrdersTotal: computeUserOrdersAmount(orders),
       payments,
+      shares: await this.findShares(subscription, [member, member2]),
       groupLogo,
       vendorLogo,
+    });
+  }
+
+  private async findShares(
+    subscription: CsaSubscriptionEntity,
+    members: (UserEntity | undefined)[],
+  ): Promise<ContractShare[]> {
+    if (!subscription.splitPayments || !subscription.userId2) return [];
+
+    const shares = (await this.subscriptionSharesService.getShares([subscription.id])).get(subscription.id) ?? [];
+    return shares.flatMap(({ userId, ordersTotal, balance }) => {
+      const member = members.find((user) => user?.id === userId);
+      if (!member) return [];
+      return [{ name: formatUserName(member), total: ordersTotal, remaining: Math.max(-balance, 0) }];
     });
   }
 

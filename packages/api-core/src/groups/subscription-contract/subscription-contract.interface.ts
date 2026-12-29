@@ -107,9 +107,17 @@ export interface ContractSettlement {
   contractTotal: number;
   paidTotal: number;
   remaining: number;
+  /** amount due by each member, when they share the payments of the subscription */
+  shares: ContractShare[];
   payments: ContractPayment[];
   /** checks are made out to the vendor */
   checkOrder: string;
+}
+
+export interface ContractShare {
+  name: string;
+  total: number;
+  remaining: number;
 }
 
 export interface ContractPayment {

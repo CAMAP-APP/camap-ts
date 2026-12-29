@@ -9,3 +9,4 @@ export * from "./UserLists";
 export * from "./utils";
 export * from "./validators";
 export * from "./siret";
+export * from "./payments-closing";

@@ -42,11 +42,47 @@ Le champs `data` permet de stocker des informations additionnelles en JSON en fo
 
 ## Solde enregistré et solde calculé
 
-Le solde d'un membre est enregistré dans `UserGroup.balance`. Il ne compte que les opérations **rattachées à une souscription** (`Operation.subscriptionId`) commencée à partir de 2023. Il doit donc être recalculé (`PaymentsService.updateUserBalance()`) **après** toute création, modification, suppression ou réattribution d'opération, une fois l'opération rattachée à sa souscription. De même, toute modification de commandes doit être suivie de `createOrUpdateTotalOperation()`, qui met à jour l'opération « Total Commandes » puis le solde.
+Le solde d'un membre est enregistré dans `UserGroup.balance`. C'est la somme, pour les catalogues dont les comptes ne sont pas clos, de ses paiements moins ses **commandes réelles**, et non de l'opération « Total Commandes ». Il doit donc être recalculé (`PaymentsService.updateUserBalance()`) **après** toute création, modification, suppression ou réattribution d'opération, une fois l'opération rattachée à sa souscription. De même, toute modification de commandes doit être suivie de `createOrUpdateTotalOperation()`, qui met à jour l'opération « Total Commandes » puis le solde.
 
 La page des soldes des membres (NeoModule `memberBalances`) n'utilise pas la valeur enregistrée : elle recalcule les soldes de tout le groupe en une requête (`PaymentsService.getGroupBalances()`).
 
 Un cron corrige chaque nuit les écarts restants : voir [Vérification des soldes](crons.md#vérification-des-soldes).
+
+## Clôture des comptes d'un catalogue
+
+Les comptes d'un catalogue sont clos **180 jours après sa fin** (`Catalog.endDate`). Ses soldes, dettes et avoirs, ne comptent alors plus dans le solde des membres ni dans les listes de contrats non soldés. Ils restent consultables, avec la mention « comptes clos », et la saisie de paiements reste possible.
+
+L'AMAP peut clore plus tôt (paiements non suivis) ou garder les comptes ouverts, avec l'interrupteur « Comptes clos » du formulaire du catalogue. `Catalog.paymentsClosed` vaut :
+
+-   `NULL` : clôture automatique ;
+-   `1` : clos par l'AMAP ;
+-   `0` : gardé ouvert par l'AMAP.
+
+Un choix égal à l'état automatique est enregistré comme `NULL`. Il n'est pas copié à la duplication d'un catalogue. Les soldes sont recalculés à l'enregistrement du catalogue ; pour une clôture automatique, c'est la vérification de nuit qui s'en charge.
+
+La règle est écrite dans `arePaymentsClosed()` (camap-common), `OPEN_ACCOUNTS` (api-core) et `PaymentService.updateUserBalance()` (camap-hx) : **toute modification doit être faite partout**.
+
+## Contrats alternés : chaque membre paie sa part
+
+Une souscription alternée a un titulaire (`Subscription.userId`) et un second membre (`userId2`). Depuis l'ajout de `Subscription.splitPayments`, chacun doit et paie **les paniers qui lui reviennent** :
+
+-   `splitPayments` est mis à `true` par camap-hx à la **création** de toute souscription (sans effet tant qu'il n'y a pas de second membre). Les souscriptions plus anciennes gardent `false` : leur titulaire porte tout le montant ;
+-   le panier d'une distribution revient au titulaire ou au second membre selon le rang de la distribution dans le catalogue (`UserOrder.getWhosTurn()` de camap-hx), en tenant compte de l'inversion de chaque produit (`OrderFlags.InvertSharedOrder`). Une absence réduit la part du membre dont c'était le tour ;
+-   il y a une opération « Total Commandes » **par membre**, et les paiements sont au nom du membre qui paie. Le solde global de chacun ne compte donc que sa part ;
+-   ajouter, déplacer ou supprimer une distribution change le tour des suivantes, donc les parts : elles sont recalculées à la prochaine mise à jour des commandes, à l'ouverture de la page des paiements, ou par le cron de nuit.
+
+Les parts sont calculées par `SubscriptionSharesService.getShares()` en TS, et par `Subscription.getShares()` et `PaymentService.updateUserBalance()` en Haxe : **toute modification de la règle doit être faite des deux côtés**. Le calcul reste nécessaire en Haxe, car le total est écrit dans la même transaction que les commandes.
+
+La page des paiements d'une souscription (NeoModule `subscriptionPayments`) montre la part de chaque membre au gestionnaire, et seulement la sienne à un membre. La saisie en masse a une ligne par membre.
+
+## Contrats non soldés
+
+Les souscriptions dont le solde n'est pas nul se retrouvent à deux endroits :
+
+-   NeoModule `unsettledCatalogs` (`/contractAdmin/unsettled`, bouton « Catalogues non soldés » de la page Catalogues) : les catalogues **terminés** du groupe dont les comptes ne sont pas clos, limités à ceux que l'utilisateur gère. Les trop-perçus ne sont ni affichés ni déduits du total ;
+-   bloc « Contrats terminés » de la page « Mes contrats » (NeoModule `myContracts`) et de la fiche d'un membre (NeoModule `memberContracts`) : tous les contrats terminés du membre, page par page (`endedContracts`), avec un interrupteur « Soldes non nuls », activé par défaut (dettes et trop-perçus des contrats dont les comptes ne sont pas clos). Une souscription alternée montre à chacun sa part si les paiements sont partagés, sinon le solde du contrat aux deux membres. Sur la fiche, le lien vers les paiements n'est affiché que si l'utilisateur gère le catalogue.
+
+Le solde d'une souscription est calculé à partir de ses paiements et de ses commandes (`SubscriptionSharesService.getShares()`), et non de l'opération « Total Commandes ». Le solde global est calculé de la même façon.
 
 ## Code
 

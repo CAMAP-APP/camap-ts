@@ -1,5 +1,5 @@
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { addMonths, subMonths, subYears } from 'date-fns';
+import { addMonths, subMonths } from 'date-fns';
 import { gql } from 'graphql-tag';
 import { Repository } from 'typeorm';
 import { DatasetGenerators } from '../src/dev/dataset-generator';
@@ -10,13 +10,14 @@ import { OperationEntity } from '../src/payments/entities/operation.entity';
 import { OperationType } from '../src/payments/OperationType';
 import { BalancesCheckService } from '../src/payments/services/balances-check.service';
 import { UserEntity } from '../src/users/models/user.entity';
+import { CatalogEntity } from '../src/vendors/entities/catalog.entity';
 import { closeTestApp, createApolloClient, initTestApp, TestContextHelper } from './utils';
 
 const FORM = gql`
   query massPaymentsForm($catalogId: Int!) {
     massPaymentsForm(catalogId: $catalogId) {
       paymentTypes
-      subscriptions { id user { lastName } user2 { lastName } startDate endDate balance }
+      subscriptions { subscriptionId userId isSplit user { lastName } user2 { lastName } startDate endDate balance }
     }
   }
 `;
@@ -128,8 +129,8 @@ describe('Balances (e2e)', () => {
       expect(errors).toBeUndefined();
       expect(data.massPaymentsForm.paymentTypes).toEqual(['cash', 'check', 'transfer', 'cardTerminal']);
       expect(data.massPaymentsForm.subscriptions).toMatchObject([
-        { id: adamSubscription.id, user: { lastName: 'adam' }, user2: null, balance: -30 },
-        { id: zoeSubscription.id, user: { lastName: 'Zola' }, user2: null, balance: -30 },
+        { subscriptionId: adamSubscription.id, userId: adamSubscription.userId, isSplit: false, user: { lastName: 'adam' }, user2: null, balance: -30 },
+        { subscriptionId: zoeSubscription.id, userId: zoeSubscription.userId, isSplit: false, user: { lastName: 'Zola' }, user2: null, balance: -30 },
       ]);
     });
 
@@ -137,8 +138,8 @@ describe('Balances (e2e)', () => {
       const { group, catalog, coordinator, zoe, adam, zoeSubscription, adamSubscription } = await genData();
 
       const { data, errors } = await record(coordinator, catalog.id, [
-        { subscriptionId: zoeSubscription.id, amount: 30, type: 'check', label: 'Chèque 123' },
-        { subscriptionId: adamSubscription.id, amount: 12.35, type: 'cardTerminal', label: '' },
+        { subscriptionId: zoeSubscription.id, userId: zoeSubscription.userId, amount: 30, type: 'check', label: 'Chèque 123' },
+        { subscriptionId: adamSubscription.id, userId: adamSubscription.userId, amount: 12.35, type: 'cardTerminal', label: '' },
       ]);
 
       expect(errors).toBeUndefined();
@@ -158,8 +159,19 @@ describe('Balances (e2e)', () => {
       const other = await genData();
 
       const { errors } = await record(coordinator, catalog.id, [
-        { subscriptionId: zoeSubscription.id, amount: 30, type: 'check', label: '' },
-        { subscriptionId: other.zoeSubscription.id, amount: 30, type: 'check', label: '' },
+        { subscriptionId: zoeSubscription.id, userId: zoeSubscription.userId, amount: 30, type: 'check', label: '' },
+        { subscriptionId: other.zoeSubscription.id, userId: other.zoeSubscription.userId, amount: 30, type: 'check', label: '' },
+      ]);
+
+      expect(errors).toHaveLength(1);
+      expect(await operationsRepo.count({ groupId: group.id, type: OperationType.Payment })).toBe(0);
+    });
+
+    it('records nothing for a member who does not pay the subscription', async () => {
+      const { group, catalog, coordinator, adam, zoeSubscription } = await genData();
+
+      const { errors } = await record(coordinator, catalog.id, [
+        { subscriptionId: zoeSubscription.id, userId: adam.id, amount: 30, type: 'check', label: '' },
       ]);
 
       expect(errors).toHaveLength(1);
@@ -175,7 +187,7 @@ describe('Balances (e2e)', () => {
       const { group, catalog, coordinator, zoeSubscription } = await genData();
 
       const { errors } = await record(coordinator, catalog.id, [
-        { subscriptionId: zoeSubscription.id, amount: 30, type: 'check', label: '', ...change },
+        { subscriptionId: zoeSubscription.id, userId: zoeSubscription.userId, amount: 30, type: 'check', label: '', ...change },
       ]);
 
       expect(errors).toHaveLength(1);
@@ -188,7 +200,7 @@ describe('Balances (e2e)', () => {
 
       for (const user of [zoe, membersManager, other.coordinator, undefined]) {
         const { errors } = await record(user, catalog.id, [
-          { subscriptionId: zoeSubscription.id, amount: 30, type: 'check', label: '' },
+          { subscriptionId: zoeSubscription.id, userId: zoeSubscription.userId, amount: 30, type: 'check', label: '' },
         ]);
         expect(errors).toHaveLength(1);
         const { query } = createApolloClient(testHelper, user);
@@ -199,7 +211,7 @@ describe('Balances (e2e)', () => {
   });
 
   describe('member balances', () => {
-    it('are computed from the operations, not from the stored balance', async () => {
+    it('are computed from the orders and the payments, not from the stored balance', async () => {
       const { group, zoe, adam, coordinator, membersManager, zoeSubscription } = await genData();
       await userGroupsRepo.update({ userId: zoe.id, groupId: group.id }, { balance: 999 });
       await generators.genOperation({
@@ -273,20 +285,31 @@ describe('Balances (e2e)', () => {
       expect(await getStoredBalance(zoe, group.id)).toBe(0);
     });
 
-    it('leaves the totals of the ended catalogs, and the subscriptions started before 2023 out of the balance', async () => {
-      const { group, zoe, adam, zoeSubscription, adamSubscription } = await genData({ catalogEndDate: subMonths(new Date(), 1) });
+    it('leaves the totals of the ended catalogs, but counts their orders in the balance', async () => {
+      const { group, zoe, zoeSubscription } = await genData({ catalogEndDate: subMonths(new Date(), 1) });
       await operationsRepo.update({ subscriptionId: zoeSubscription.id }, { amount: -10 });
-      const subscriptionsRepo = testHelper.moduleFixture.get<Repository<CsaSubscriptionEntity>>(
-        getRepositoryToken(CsaSubscriptionEntity),
-      );
-      await subscriptionsRepo.update(adamSubscription.id, { startDate: subYears(new Date(2023, 5, 1), 1) });
 
       const summary = await balancesCheckService.run(new Date());
 
       expect(summary.totals).toBe(0);
       expect((await findTotal(zoeSubscription)).amount).toBe(-10);
-      expect(await getStoredBalance(zoe, group.id)).toBe(-10);
-      expect(await getStoredBalance(adam, group.id)).toBe(0);
+      expect(await getStoredBalance(zoe, group.id)).toBe(-30);
+    });
+
+    it('leaves the closed accounts out of the balance: 180 days after the end, or as chosen by the group', async () => {
+      const catalogsRepo = testHelper.moduleFixture.get<Repository<CatalogEntity>>(getRepositoryToken(CatalogEntity));
+      const getBalanceOnceChecked = async (endDate: Date, paymentsClosed: boolean | null) => {
+        const { group, catalog, zoe } = await genData({ catalogEndDate: endDate });
+        await catalogsRepo.update(catalog.id, { paymentsClosed });
+        await userGroupsRepo.update({ groupId: group.id, userId: zoe.id }, { balance: 999 });
+        await balancesCheckService.run(new Date());
+        return getStoredBalance(zoe, group.id);
+      };
+
+      expect(await getBalanceOnceChecked(subMonths(new Date(), 5), null)).toBe(-30);
+      expect(await getBalanceOnceChecked(subMonths(new Date(), 7), null)).toBe(0);
+      expect(await getBalanceOnceChecked(subMonths(new Date(), 7), false)).toBe(-30);
+      expect(await getBalanceOnceChecked(addMonths(new Date(), 5), true)).toBe(0);
     });
   });
 });

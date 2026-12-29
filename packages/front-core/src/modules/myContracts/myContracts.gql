@@ -1,0 +1,64 @@
+fragment MyContractFields on MyContract {
+  id
+  catalogId
+  catalogName
+  vendorName
+  vendorImage
+  isConstantOrders
+  contractPdfEnabled
+  canManagePayments
+  startDate
+  endDate
+  isHolder
+  isSplit
+  user {
+    firstName
+    lastName
+  }
+  user2 {
+    firstName
+    lastName
+  }
+  balance
+  paymentsClosed
+  canMoveAbsences
+}
+
+query MyContracts($groupId: Int!) {
+  me {
+    id
+    ...NotificationsUser
+  }
+  myContracts(groupId: $groupId) {
+    userId
+    balance
+    membership {
+      isValid
+      periodName
+    }
+    rights {
+      right
+      catalogId
+      catalogName
+    }
+    contracts {
+      ...MyContractFields
+    }
+  }
+}
+
+query MemberContracts($groupId: Int!, $userId: Int!) {
+  memberContracts(groupId: $groupId, userId: $userId) {
+    ...MyContractFields
+  }
+}
+
+query EndedContracts($groupId: Int!, $userId: Int!, $page: Int!, $onlyUnbalanced: Boolean!) {
+  endedContracts(groupId: $groupId, userId: $userId, page: $page, onlyUnbalanced: $onlyUnbalanced) {
+    total
+    pageSize
+    contracts {
+      ...MyContractFields
+    }
+  }
+}

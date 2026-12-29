@@ -384,6 +384,13 @@ const buildSettlement = (data: SubscriptionContractData): Content => {
             { text: CONTRACT_LABELS.remaining, bold: true },
             { text: formatPrice(settlement.remaining), alignment: 'right', bold: true },
           ],
+          ...settlement.shares.map((share): TableCell[] => [
+            CONTRACT_LABELS.shareOf(share.name),
+            {
+              text: `${formatPrice(share.total)} (${CONTRACT_LABELS.shareRemaining(formatPrice(share.remaining))})`,
+              alignment: 'right',
+            },
+          ]),
         ],
       },
       layout: 'noBorders',

@@ -16,7 +16,7 @@ export class MemberBalancesResolver {
     private readonly userGroupsService: UserGroupsService,
   ) {}
 
-  /** Soldes de tous les membres du groupe, calculés à partir des opérations et non du solde enregistré */
+  /** Soldes de tous les membres du groupe, calculés à partir des commandes et des paiements, et non du solde enregistré */
   @Query(() => [MemberBalance])
   async memberBalances(
     @Args('groupId', { type: () => Int }) groupId: number,

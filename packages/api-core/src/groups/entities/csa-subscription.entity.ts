@@ -37,6 +37,10 @@ export class CsaSubscriptionEntity {
   @Column('mediumtext', { nullable: true })
   defaultOrders: string | null;
 
+  /** Chaque membre de l'alternance doit et paie ses propres paniers. Fixé à la création, faux pour les anciennes. */
+  @Column('tinyint', { width: 1, default: 0, transformer: { from: Boolean, to: (value?: boolean) => value } })
+  splitPayments: boolean;
+
   /**
    * =========
    * RELATIONS

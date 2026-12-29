@@ -9,6 +9,7 @@ import { OperationEntity } from '../entities/operation.entity';
 import { PaymentTypeId } from '../interfaces';
 import { OperationType } from '../OperationType';
 import { PaymentsService } from './payments.service';
+import { SubscriptionSharesService } from './subscription-shares.service';
 
 // should be place somewhere else to be available to all tests?
 jest.mock('typeorm-transactional-cls-hooked', () => ({
@@ -30,6 +31,7 @@ describe('PaymentsService', () => {
         { provide: UserGroupsService, useValue: mockUserGroupService },
         { provide: CsaSubscriptionsService, useValue: {} },
         { provide: getRepositoryToken(CsaSubscriptionEntity), useClass: Repository },
+        { provide: SubscriptionSharesService, useValue: {} },
       ],
     }).compile();
 
