@@ -20,7 +20,7 @@ import { CacheEntity } from '../src/tools/models/cache.entity';
 import { RightSite, UserEntity } from '../src/users/models/user.entity';
 import { CatalogType } from '../src/vendors/catalog.interface';
 import { CatalogEntity } from '../src/vendors/entities/catalog.entity';
-import { VendorEntity } from '../src/vendors/entities/vendor.entity';
+import { VendorDisabledReason, VendorEntity } from '../src/vendors/entities/vendor.entity';
 import { closeTestApp, initTestApp, TestContextHelper } from './utils';
 
 type Rights = Array<{ right: string; params?: string[] | null }>;
@@ -308,6 +308,37 @@ describe('Links of the mails, members and coordinators access (e2e)', () => {
       const stranger = await userIn(await generators.genGroup({}), [{ right: 'ContractAdmin' }]);
       expect((await update(stranger, other.email, 'Rennes')).errors).toHaveLength(1);
       expect((await read()).city).toBe('Nantes');
+    });
+
+    describe('disabled', () => {
+      const SET_IMAGE = `mutation($vendorId: Int!, $image: String!) {
+        setVendorImage(
+          vendorId: $vendorId, base64EncodedImage: $image, mimeType: "image/png", fileName: "a.png", maxWidth: 10
+        ) { id }
+      }`;
+      const disable = (raw_disabled: VendorDisabledReason) =>
+        repository(VendorEntity).update(vendor.id, { raw_disabled });
+
+      it('is read only for a coordinator, even without owner', async () => {
+        await disable(VendorDisabledReason.Inactive);
+        const { errors } = await update(coordinator, vendor.email, 'Nantes');
+        expect(errors?.[0]?.message).toMatch(/Ce producteur est désactivé/);
+        const image = await send(coordinator, SET_IMAGE, { vendorId: vendor.id, image: 'x' });
+        expect(image.errors?.[0]?.message).toMatch(/Ce producteur est désactivé/);
+        expect(await read()).toMatchObject({ city: vendor.city, imageId: vendor.imageId });
+      });
+
+      it('can still be completed when its legal information is missing', async () => {
+        await disable(VendorDisabledReason.IncompleteLegalInfos);
+        await expectAllowed(update(coordinator, vendor.email, 'Nantes'));
+        expect((await read()).city).toBe('Nantes');
+      });
+
+      it('can still be changed by a super admin', async () => {
+        await disable(VendorDisabledReason.Inactive);
+        const admin = await generators.genUser({ rights: [RightSite.SuperAdmin] });
+        await expectAllowed(update(admin, vendor.email, 'Nantes'));
+      });
     });
 
     it('is changed by a super admin', async () => {

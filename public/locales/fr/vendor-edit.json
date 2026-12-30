@@ -3,5 +3,6 @@
   "claim": "Un producteur peut prendre le contrôle de sa fiche : pour cela, l'email de la fiche doit être celui de son compte CAMAP.",
   "emailLocked": "Seul un administrateur de CAMAP peut changer l'email d'une fiche producteur : s'il est faux, contactez le support.",
   "disabled": "Ce producteur est désactivé. {{reason}}",
+  "readOnly": "Cette fiche ne peut plus être modifiée. Si le producteur a repris son activité, contactez le support.",
   "back": "Retour aux catalogues"
 }

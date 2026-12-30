@@ -158,5 +158,15 @@ describe('VendorForm', () => {
       const view = render(<VendorEdit vendorId={3} canEditEmail disabledReason="Contactez le support." />);
       view.getByText('disabled');
     });
+
+    it('is read only for a disabled vendor', () => {
+      const view = render(<VendorEdit vendorId={3} canEditEmail={false} readOnly disabledReason="Désactivé." />);
+      view.getByText('disabled');
+      view.getByText('readOnly');
+      ['shared', 'claim', 'emailLocked', 'saveChanges', 'uploadMedia', 'locate'].forEach((text) =>
+        expect(view.queryByText(text)).toBeNull(),
+      );
+      expect(view.container.querySelector('fieldset')?.disabled).toBe(true);
+    });
   });
 });

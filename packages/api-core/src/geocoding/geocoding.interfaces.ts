@@ -19,6 +19,8 @@ export interface GeocodedAddress extends Coordinates {
   countryCode?: string;
   /** street or house number, as opposed to a whole town */
   isPrecise: boolean;
+  /** names of the street or of the place found, when precise */
+  names: string[];
 }
 
 /** Address suggested while typing */

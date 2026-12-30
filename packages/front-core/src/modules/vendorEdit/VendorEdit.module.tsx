@@ -8,20 +8,28 @@ export interface VendorEditProps {
   canEditEmail: boolean;
   /** Seulement pour un producteur désactivé */
   disabledReason?: string | null;
+  /** Producteur désactivé : fiche consultable mais plus modifiable */
+  readOnly?: boolean;
 }
 
 /** Modification d'une fiche producteur par un groupe qui travaille avec lui */
-const VendorEdit = ({ vendorId, canEditEmail, disabledReason }: VendorEditProps) => {
+const VendorEdit = ({ vendorId, canEditEmail, disabledReason, readOnly = false }: VendorEditProps) => {
   const { t } = useCamapTranslation({ t: 'vendor-edit' });
   return (
     <Box maxWidth={1000} mx="auto" mb={4}>
       <Stack spacing={1} mb={2}>
         {disabledReason && <Alert severity="error">{t('disabled', { reason: disabledReason })}</Alert>}
-        <Alert severity="warning">{t('shared')}</Alert>
-        <Alert severity="info">{t('claim')}</Alert>
-        {!canEditEmail && <Alert severity="info">{t('emailLocked')}</Alert>}
+        {readOnly ? (
+          <Alert severity="info">{t('readOnly')}</Alert>
+        ) : (
+          <>
+            <Alert severity="warning">{t('shared')}</Alert>
+            <Alert severity="info">{t('claim')}</Alert>
+            {!canEditEmail && <Alert severity="info">{t('emailLocked')}</Alert>}
+          </>
+        )}
       </Stack>
-      <VendorForm vendorId={vendorId} isEmailLocked={!canEditEmail} professionRequired />
+      <VendorForm vendorId={vendorId} isEmailLocked={!canEditEmail} readOnly={readOnly} professionRequired />
       <Button variant="outlined" href="/contractAdmin" sx={{ mt: 2 }}>
         {t('back')}
       </Button>
