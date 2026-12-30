@@ -187,6 +187,50 @@ describe('GeocodingService', () => {
     });
   });
 
+  it('locates a foreign town with its zip code', async () => {
+    const properties = { type: 'other', osm_key: 'place', osm_value: 'postcode', name: '1204', city: 'Genève', countrycode: 'CH' };
+    answer({ photon: [feature([6.14, 46.2], properties)] });
+    expect(await service.geocode({ zipCode: '1204', city: 'Genève', country: 'CH' })).toEqual({
+      status: 'approximate',
+      lat: 46.2,
+      lng: 6.14,
+    });
+  });
+
+  describe('with a hamlet unknown to the IGN', () => {
+    const VIGNEUX = { postcode: '44360', city: 'Vigneux-de-Bretagne' };
+    const place = (point: Point, name: string, properties: Properties = {}) =>
+      feature(point, { type: 'district', osm_key: 'place', osm_value: 'hamlet', name, countrycode: 'FR', ...VIGNEUX, ...properties });
+    const hamlets = [
+      place([-1.767, 47.346], 'Saint-Jean-du-Tertre'),
+      place([-1.768, 47.341], 'Le Gué de la Haie', { type: 'locality', osm_value: 'locality' }),
+      place([-1.77, 47.33], 'Ruisseau du Gué', { type: 'other', osm_key: 'waterway', osm_value: 'stream' }),
+    ];
+    const locate = (address1: string) =>
+      service.geocodeOrTown({ address1, address2: '', zipCode: '44360', city: 'VIGNEUX-DE-BRETAGNE', country: 'FR' });
+
+    beforeEach(() =>
+      get.mockImplementation(async (url, config) => {
+        const { q } = config?.params as { q: string };
+        if (!url.includes('geopf')) return { data: { features: hamlets } };
+        const isTown = q === '44360 VIGNEUX-DE-BRETAGNE';
+        const properties = isTown
+          ? { type: 'municipality', name: VIGNEUX.city }
+          : { type: 'street', name: 'le Pré Saint Martin', score: 0.55 };
+        const point: Point = isTown ? [-1.718, 47.317] : [-1.739, 47.325];
+        return { data: { features: [ign(point, VIGNEUX.postcode, VIGNEUX.city, properties)] } };
+      }),
+    );
+
+    it('finds it with Photon', async () => {
+      expect(await locate('Saint Jean du Tertre')).toEqual({ status: 'found', lat: 47.346, lng: -1.767 });
+    });
+
+    it('chooses the town rather than another hamlet or a river', async () => {
+      expect(await locate('La Petite Lande')).toEqual({ status: 'approximate', lat: 47.317, lng: -1.718 });
+    });
+  });
+
   it('asks Photon when the IGN does not answer', async () => {
     answer({
       ign: new Error('timeout'),

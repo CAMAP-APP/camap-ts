@@ -37,7 +37,7 @@ export class IgnProvider implements GeocodingProvider {
       lng: coordinates[0],
       zipCode: properties.postcode,
       city: properties.city,
-      isPrecise: properties.type !== TOWN,
+      precision: properties.type === TOWN ? 'town' : 'street',
       names: [properties.name],
     }));
   }
