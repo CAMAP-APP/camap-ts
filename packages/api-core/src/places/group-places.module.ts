@@ -11,5 +11,6 @@ import { GroupPlacesService } from './services/group-places.service';
 @Module({
   imports: [TypeOrmModule.forFeature([PlaceEntity]), GeocodingModule, GroupsModule, UsersModule],
   providers: [GroupPlacesService, GroupPlacesResolver],
+  exports: [GroupPlacesService],
 })
 export class GroupPlacesModule {}

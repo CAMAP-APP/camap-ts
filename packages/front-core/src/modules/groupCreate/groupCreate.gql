@@ -1,0 +1,6 @@
+mutation CreateGroup($input: CreateGroupInput!) {
+  createGroup(input: $input) {
+    groupId
+    location
+  }
+}

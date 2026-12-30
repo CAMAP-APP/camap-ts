@@ -786,37 +786,6 @@ type SubscriptionContractFile {
   contentBase64: String!
 }
 
-type Message {
-  id: Int!
-  title: String!
-  body: String!
-  date: DateTime!
-  amapId: Int
-  senderId: Int!
-  recipients: [String!]!
-  recipientListId: String
-  attachments: [AttachmentUnion!]
-  slateContent: String!
-  sender: User!
-  group: Group
-}
-
-union AttachmentUnion = EmbeddedImageAttachment | OtherAttachment
-
-type EmbeddedImageAttachment {
-  cid: String!
-  content: String!
-  contentType: String
-  filename: String
-}
-
-type OtherAttachment {
-  fileName: String!
-  content: String!
-  contentType: String
-  encoding: String
-}
-
 type GroupPlace {
   id: Int!
   name: String!
@@ -847,6 +816,42 @@ type LocatedAddress {
   location: PlaceLocation!
   lat: Float
   lng: Float
+}
+
+type CreateGroupResult {
+  groupId: Int!
+  location: PlaceLocation!
+}
+
+type Message {
+  id: Int!
+  title: String!
+  body: String!
+  date: DateTime!
+  amapId: Int
+  senderId: Int!
+  recipients: [String!]!
+  recipientListId: String
+  attachments: [AttachmentUnion!]
+  slateContent: String!
+  sender: User!
+  group: Group
+}
+
+union AttachmentUnion = EmbeddedImageAttachment | OtherAttachment
+
+type EmbeddedImageAttachment {
+  cid: String!
+  content: String!
+  contentType: String
+  filename: String
+}
+
+type OtherAttachment {
+  fileName: String!
+  content: String!
+  contentType: String
+  encoding: String
 }
 
 type Query {
@@ -991,6 +996,7 @@ type Mutation {
   createPlace(groupId: Int!, input: PlaceInput!): SavePlaceResult!
   updatePlace(id: Int!, input: PlaceInput!): SavePlaceResult!
   deletePlace(id: Int!): Int!
+  createGroup(input: CreateGroupInput!): CreateGroupResult!
 }
 
 union UpdateUserResult = User | MailAlreadyInUseError
@@ -1235,4 +1241,9 @@ input PlaceInput {
   name: String!
   lat: Float
   lng: Float
+}
+
+input CreateGroupInput {
+  name: String!
+  place: PlaceInput!
 }
