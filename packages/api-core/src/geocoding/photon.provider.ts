@@ -11,6 +11,7 @@ interface PhotonResponse {
     properties: {
       type: string;
       osm_key?: string;
+      osm_value?: string;
       name?: string;
       housenumber?: string;
       street?: string;
@@ -24,7 +25,21 @@ interface PhotonResponse {
 
 type PhotonFeature = PhotonResponse['features'][number];
 
-const PRECISE_TYPES = ['house', 'street'];
+/** Values of the « place » key of OpenStreetMap */
+const HAMLETS = ['hamlet', 'isolated_dwelling', 'farm', 'locality'];
+const TOWN_AREAS = ['postcode', 'administrative'];
+
+/** Nothing for a river, a park, a county… */
+const getPrecision = ({
+  type,
+  osm_key: key,
+  osm_value: value,
+}: PhotonFeature['properties']): GeocodedAddress['precision'] | null => {
+  if (type === 'house' || type === 'street') return 'street';
+  if (key === 'place' && value && HAMLETS.includes(value)) return 'hamlet';
+  const isTown = type === 'city' || type === 'district' || (!!value && TOWN_AREAS.includes(value));
+  return isTown ? 'town' : null;
+};
 
 /** Without the counties, states and countries */
 const SUGGESTED_LAYERS = ['city', 'district', 'locality', 'street', 'house', 'other'];
@@ -69,16 +84,22 @@ export class PhotonProvider implements GeocodingProvider {
     // the overseas territories may have their own code: the country is checked on the answer
     const countrycode = [FRANCE, OTHER_COUNTRY].includes(country) ? undefined : country;
     const features = await this.fetchFeatures({ q: query, limit: 3, countrycode });
-    return features.map(({ geometry: { coordinates }, properties }) => ({
-      lat: coordinates[1],
-      lng: coordinates[0],
-      zipCode: properties.postcode,
-      // a town has a name, and no city
-      city: properties.city ?? (properties.type === 'city' ? properties.name : undefined),
-      countryCode: properties.countrycode,
-      isPrecise: PRECISE_TYPES.includes(properties.type),
-      names: [properties.street, properties.name].filter((name): name is string => !!name),
-    }));
+    return features.flatMap(({ geometry: { coordinates }, properties }) => {
+      const precision = getPrecision(properties);
+      if (!precision) return [];
+      return [
+        {
+          lat: coordinates[1],
+          lng: coordinates[0],
+          zipCode: properties.postcode,
+          // a town has a name, and no city
+          city: properties.city ?? (properties.type === 'city' ? properties.name : undefined),
+          countryCode: properties.countrycode,
+          precision,
+          names: [properties.street, properties.name].filter((name): name is string => !!name),
+        },
+      ];
+    });
   }
 
   /** While typing: the last word may be incomplete. */

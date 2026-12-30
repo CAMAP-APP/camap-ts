@@ -17,9 +17,9 @@ export interface GeocodedAddress extends Coordinates {
   zipCode?: string;
   city?: string;
   countryCode?: string;
-  /** street or house number, as opposed to a whole town */
-  isPrecise: boolean;
-  /** names of the street or of the place found, when precise */
+  /** the street with or without its number, the hamlet, or only the town */
+  precision: 'street' | 'hamlet' | 'town';
+  /** names of the street or of the place found */
   names: string[];
 }
 

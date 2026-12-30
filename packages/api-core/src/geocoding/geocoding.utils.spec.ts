@@ -1,9 +1,9 @@
-import { isSameStreet } from './geocoding.utils';
+import { isSameHamlet, isSameStreet } from './geocoding.utils';
 
 const isSame = (line: string, ...names: string[]): boolean =>
   isSameStreet(
     { address1: line, zipCode: '44000', city: 'Nantes' },
-    { lat: 47, lng: -1, isPrecise: true, names },
+    { lat: 47, lng: -1, precision: 'street', names },
   );
 
 describe('isSameStreet', () => {
@@ -44,5 +44,38 @@ describe('isSameStreet', () => {
   it('accepts the name of a place, or its street', () => {
     expect(isSame('Salle Paul Fort', 'Rue Basse', 'Salle Paul Fort')).toBe(true);
     expect(isSame('Salle Paul Fort')).toBe(false);
+  });
+});
+
+describe('isSameHamlet', () => {
+  const isSameName = (address1: string, name: string, address2?: string): boolean =>
+    isSameHamlet({ address1, address2, zipCode: '44000', city: 'Nantes' }, { names: [name] });
+
+  it.each([
+    ['Saint Jean du Tertre', 'Saint-Jean-du-Tertre'],
+    ['ST JEAN DU TERTRE', 'Saint-Jean-du-Tertre'],
+    ['41 les croix', 'Les Croix'],
+    ['4 bis les Ridelières', 'Les Ridelières'],
+    ['Lieu-dit la Chevalerie', 'La Chevalerie'],
+    ['LD LA CHEVALERIE', 'La Chevalerie'],
+    ['Ferme de Bel Air, route de Nantes', 'Bel-Air'],
+  ])('accepts « %s » for « %s »', (line, name) => {
+    expect(isSameName(line, name)).toBe(true);
+  });
+
+  it.each([
+    ['La Petite Lande', 'La Grand Lande'],
+    ['La Petite Lande', 'La Lande'],
+    ['La Lande Basse', 'La Lande'],
+    ['La Lande', 'La Petite Lande'],
+    ['12 rue de la Lande', 'La Lande'],
+    ['Saint Jean du Tertre', 'Le Gué de la Haie'],
+    ['', 'La Lande'],
+  ])('refuses « %s » for « %s »', (line, name) => {
+    expect(isSameName(line, name)).toBe(false);
+  });
+
+  it('reads each line apart', () => {
+    expect(isSameName('GAEC Dupont', 'La Lande', 'La Lande')).toBe(true);
   });
 });

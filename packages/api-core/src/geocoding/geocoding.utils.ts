@@ -130,6 +130,40 @@ export const isSameStreet = (
   return names.map(getWords).some((words) => words.length > 0 && hasStreet(lineWords, words));
 };
 
+/** « Lieu-dit Bel Air », « Ferme de Bel Air », « 4 bis Bel Air » */
+const HAMLET_PREFIXES = new Set('bis ter ld dit lieudit ferme hameau village'.split(' '));
+
+/**
+ * The whole name of the hamlet must be in a line: « La Lande » is not « La Petite Lande », and
+ * « rue de la Lande » may be anywhere in the town.
+ */
+export const isSameHamlet = (
+  { address1, address2 }: PostalAddress,
+  { names }: Pick<GeocodedAddress, 'names'>,
+): boolean => {
+  const lines = [address1, address2].map((line) => getWords(line ?? ''));
+  return names.map(getWords).some(
+    (words) =>
+      words.length > 0 &&
+      lines.some((line) =>
+        line.some((_, start) => {
+          const previous = line[start - 1];
+          const next = line[start + words.length];
+          return (
+            words.every((word, index) => isSameWord(line[start + index] ?? '', word)) &&
+            (!previous || HAMLET_PREFIXES.has(previous)) &&
+            (!next || STREET_TYPES.has(next))
+          );
+        }),
+      ),
+  );
+};
+
+/** The street or the hamlet of the address, as opposed to its town */
+export const isSamePlace = (address: PostalAddress, result: GeocodedAddress): boolean =>
+  (result.precision === 'street' && isSameStreet(address, result)) ||
+  (result.precision === 'hamlet' && isSameHamlet(address, result));
+
 /**
  * Searches to try, in order. The name of a hall or of a building often takes one of
  * the two lines of the address, and misleads the providers.
