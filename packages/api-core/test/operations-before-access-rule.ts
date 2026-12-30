@@ -55,11 +55,9 @@ export const CALLED_BY_OTHER_TESTS = [
   'updateCatalog',
   'updateUserNotifications',
   'updateUserNotificationsByControlKey',
-  'updateVendor',
   'user',
   'userGroup',
   'validateOperation',
-  'vendor',
 ];
 
 /** Never called by an e2e test: to cover first, module by module, before each migration. */
@@ -100,7 +98,6 @@ export const NEVER_CALLED = [
   'recordBadLogin',
   'removeUsersFromGroup',
   'setProductImage',
-  'setVendorImage',
   'subscriptionContract',
   'updateUser',
   'vendorProductsSample',
