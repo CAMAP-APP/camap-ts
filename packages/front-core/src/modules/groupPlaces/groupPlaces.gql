@@ -9,6 +9,8 @@ fragment GroupPlace on GroupPlace {
   lat
   lng
   isDeletable
+  distributionsCount
+  upcomingDistributionsCount
 }
 
 query GroupPlaces($groupId: Int!) {
@@ -35,6 +37,6 @@ mutation UpdatePlace($id: Int!, $input: PlaceInput!) {
   }
 }
 
-mutation DeletePlace($id: Int!) {
-  deletePlace(id: $id)
+mutation DeletePlace($id: Int!, $moveToPlaceId: Int) {
+  deletePlace(id: $id, moveToPlaceId: $moveToPlaceId)
 }

@@ -1,4 +1,4 @@
-import { Field, Float, ObjectType, OmitType, registerEnumType } from '@nestjs/graphql';
+import { Field, Float, Int, ObjectType, OmitType, registerEnumType } from '@nestjs/graphql';
 import { Place } from './place.type';
 
 /** How the position of a place was found when it was saved */
@@ -19,6 +19,13 @@ export class GroupPlace extends OmitType(Place, ['group'] as const) {
   /** false when a distribution or a cycle uses the place: it would be deleted along with it */
   @Field()
   isDeletable: boolean;
+
+  @Field(() => Int)
+  distributionsCount: number;
+
+  /** among distributionsCount */
+  @Field(() => Int)
+  upcomingDistributionsCount: number;
 }
 
 @ObjectType()

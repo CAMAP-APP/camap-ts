@@ -416,11 +416,13 @@ export type GroupPlace = {
   address2?: Maybe<Scalars['String']>;
   city: Scalars['String'];
   country?: Maybe<Scalars['String']>;
+  distributionsCount: Scalars['Int'];
   id: Scalars['Int'];
   isDeletable: Scalars['Boolean'];
   lat?: Maybe<Scalars['Float']>;
   lng?: Maybe<Scalars['Float']>;
   name: Scalars['String'];
+  upcomingDistributionsCount: Scalars['Int'];
   zipCode: Scalars['String'];
 };
 
@@ -790,6 +792,7 @@ export type MutationDeleteOperationArgs = {
 
 export type MutationDeletePlaceArgs = {
   id: Scalars['Int'];
+  moveToPlaceId?: InputMaybe<Scalars['Int']>;
 };
 
 
@@ -2148,14 +2151,14 @@ export type GroupsOnMapQueryVariables = Exact<{ [key: string]: never; }>;
 
 export type GroupsOnMapQuery = { __typename?: 'Query', groupsOnMap: Array<{ __typename?: 'GroupPreviewMap', id: number, name: string, image?: string | null, placeId: number, place: { __typename?: 'Place', id: number, name: string, lat?: number | null, lng?: number | null, address1?: string | null, address2?: string | null, zipCode: string, city: string } }> };
 
-export type GroupPlaceFragment = { __typename?: 'GroupPlace', id: number, name: string, address1?: string | null, address2?: string | null, zipCode: string, city: string, country?: string | null, lat?: number | null, lng?: number | null, isDeletable: boolean };
+export type GroupPlaceFragment = { __typename?: 'GroupPlace', id: number, name: string, address1?: string | null, address2?: string | null, zipCode: string, city: string, country?: string | null, lat?: number | null, lng?: number | null, isDeletable: boolean, distributionsCount: number, upcomingDistributionsCount: number };
 
 export type GroupPlacesQueryVariables = Exact<{
   groupId: Scalars['Int'];
 }>;
 
 
-export type GroupPlacesQuery = { __typename?: 'Query', groupPlaces: Array<{ __typename?: 'GroupPlace', id: number, name: string, address1?: string | null, address2?: string | null, zipCode: string, city: string, country?: string | null, lat?: number | null, lng?: number | null, isDeletable: boolean }> };
+export type GroupPlacesQuery = { __typename?: 'Query', groupPlaces: Array<{ __typename?: 'GroupPlace', id: number, name: string, address1?: string | null, address2?: string | null, zipCode: string, city: string, country?: string | null, lat?: number | null, lng?: number | null, isDeletable: boolean, distributionsCount: number, upcomingDistributionsCount: number }> };
 
 export type CreatePlaceMutationVariables = Exact<{
   groupId: Scalars['Int'];
@@ -2163,7 +2166,7 @@ export type CreatePlaceMutationVariables = Exact<{
 }>;
 
 
-export type CreatePlaceMutation = { __typename?: 'Mutation', createPlace: { __typename?: 'SavePlaceResult', location: PlaceLocation, place: { __typename?: 'GroupPlace', id: number, name: string, address1?: string | null, address2?: string | null, zipCode: string, city: string, country?: string | null, lat?: number | null, lng?: number | null, isDeletable: boolean } } };
+export type CreatePlaceMutation = { __typename?: 'Mutation', createPlace: { __typename?: 'SavePlaceResult', location: PlaceLocation, place: { __typename?: 'GroupPlace', id: number, name: string, address1?: string | null, address2?: string | null, zipCode: string, city: string, country?: string | null, lat?: number | null, lng?: number | null, isDeletable: boolean, distributionsCount: number, upcomingDistributionsCount: number } } };
 
 export type UpdatePlaceMutationVariables = Exact<{
   id: Scalars['Int'];
@@ -2171,10 +2174,11 @@ export type UpdatePlaceMutationVariables = Exact<{
 }>;
 
 
-export type UpdatePlaceMutation = { __typename?: 'Mutation', updatePlace: { __typename?: 'SavePlaceResult', location: PlaceLocation, place: { __typename?: 'GroupPlace', id: number, name: string, address1?: string | null, address2?: string | null, zipCode: string, city: string, country?: string | null, lat?: number | null, lng?: number | null, isDeletable: boolean } } };
+export type UpdatePlaceMutation = { __typename?: 'Mutation', updatePlace: { __typename?: 'SavePlaceResult', location: PlaceLocation, place: { __typename?: 'GroupPlace', id: number, name: string, address1?: string | null, address2?: string | null, zipCode: string, city: string, country?: string | null, lat?: number | null, lng?: number | null, isDeletable: boolean, distributionsCount: number, upcomingDistributionsCount: number } } };
 
 export type DeletePlaceMutationVariables = Exact<{
   id: Scalars['Int'];
+  moveToPlaceId?: InputMaybe<Scalars['Int']>;
 }>;
 
 
@@ -2787,6 +2791,8 @@ export const GroupPlaceFragmentDoc = gql`
   lat
   lng
   isDeletable
+  distributionsCount
+  upcomingDistributionsCount
 }
     `;
 export const MyContractFieldsFragmentDoc = gql`
@@ -4464,8 +4470,8 @@ export type UpdatePlaceMutationHookResult = ReturnType<typeof useUpdatePlaceMuta
 export type UpdatePlaceMutationResult = Apollo.MutationResult<UpdatePlaceMutation>;
 export type UpdatePlaceMutationOptions = Apollo.BaseMutationOptions<UpdatePlaceMutation, UpdatePlaceMutationVariables>;
 export const DeletePlaceDocument = gql`
-    mutation DeletePlace($id: Int!) {
-  deletePlace(id: $id)
+    mutation DeletePlace($id: Int!, $moveToPlaceId: Int) {
+  deletePlace(id: $id, moveToPlaceId: $moveToPlaceId)
 }
     `;
 export type DeletePlaceMutationFn = Apollo.MutationFunction<DeletePlaceMutation, DeletePlaceMutationVariables>;
@@ -4484,6 +4490,7 @@ export type DeletePlaceMutationFn = Apollo.MutationFunction<DeletePlaceMutation,
  * const [deletePlaceMutation, { data, loading, error }] = useDeletePlaceMutation({
  *   variables: {
  *      id: // value for 'id'
+ *      moveToPlaceId: // value for 'moveToPlaceId'
  *   },
  * });
  */

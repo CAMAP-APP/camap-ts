@@ -1,10 +1,13 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { utcToZonedTime } from 'date-fns-tz';
 import { Repository } from 'typeorm';
 import { Transactional } from 'typeorm-transactional-cls-hooked';
 import { Coordinates, GeocodingResult, PostalAddress } from '../../geocoding/geocoding.interfaces';
 import { GeocodingService } from '../../geocoding/geocoding.service';
 import { isSameAddress } from '../../geocoding/geocoding.utils';
+import { TZ_PARIS } from '../../common/constants';
+import { GroupEntity } from '../../groups/entities/group.entity';
 import { DistributionCycleEntity } from '../../shop/entities/distribution-cycle.entity';
 import { DistributionEntity } from '../../shop/entities/distribution.entity';
 import { MultiDistribEntity } from '../../shop/entities/multi-distrib.entity';
@@ -29,6 +32,9 @@ const toLocatedAddress = ({ status, ...coordinates }: GeocodingResult): LocatedA
   location: LOCATIONS[status],
   ...coordinates,
 });
+
+/** Dates given to explain why the distributions cannot be moved */
+const MAX_CONFLICTING_DATES = 5;
 
 const NO_COORDINATES = { lat: null, lng: null };
 
@@ -55,8 +61,7 @@ export class GroupPlacesService {
 
   async findByGroup(groupId: number): Promise<GroupPlace[]> {
     const places = await this.placesRepo.find({ where: { groupId }, order: { name: 'ASC', id: 'ASC' } });
-    const usedIds = await this.findUsedIds(places.map(({ id }) => id));
-    return places.map((place) => ({ ...place, isDeletable: !usedIds.has(place.id) }));
+    return this.addUsage(places);
   }
 
   /** For a map, where the position can be corrected: the town is better than nothing */
@@ -83,13 +88,65 @@ export class GroupPlacesService {
     return this.save(place, input, isMoved || isSameAddress(place, input) ? given : null);
   }
 
+  /** All or nothing: the distributions, past ones included, may be moved to another place first. */
   @Transactional()
-  async delete(id: number): Promise<void> {
-    // no distribution can be added to the place meanwhile
-    await this.placesRepo.findOne(id, { lock: { mode: 'pessimistic_write' } });
+  async delete(id: number, moveToPlaceId?: number | null): Promise<void> {
+    // no distribution can be added to the places meanwhile
+    const places = await this.placesRepo
+      .createQueryBuilder('p')
+      .setLock('pessimistic_write')
+      .where('p.id IN (:...ids)', { ids: [id, moveToPlaceId ?? id] })
+      .orderBy('p.id')
+      .getMany();
+    if (typeof moveToPlaceId === 'number') {
+      const [place, target] = [id, moveToPlaceId].map((placeId) => places.find((p) => p.id === placeId));
+      if (!place || !target || place === target || place.groupId !== target.groupId) {
+        throw new BadRequestException('placeMoveInvalid');
+      }
+      await this.moveDistributions(id, moveToPlaceId);
+    }
     const usedIds = await this.findUsedIds([id]);
     if (usedIds.has(id)) throw new BadRequestException('placeUsedByDistributions');
     await this.placesRepo.delete(id);
+  }
+
+  private async moveDistributions(placeId: number, targetId: number): Promise<void> {
+    await this.checkNoSameDate(placeId, targetId);
+    const { manager } = this.placesRepo;
+    for (const entity of ENTITIES_USING_PLACES) {
+      await manager.update(entity, { placeId }, { placeId: targetId });
+    }
+    // otherwise the main place would be emptied along with the deletion
+    await manager.update(GroupEntity, { placeId }, { placeId: targetId });
+  }
+
+  /** As when a distribution is edited: a place has only one distribution at a time. */
+  private async checkNoSameDate(placeId: number, targetId: number): Promise<void> {
+    const rows = await this.placesRepo.manager
+      .createQueryBuilder(MultiDistribEntity, 'm')
+      .select("DATE_FORMAT(m.raw_distribStartDate, '%d/%m/%Y %H:%i')", 'date')
+      .innerJoin(
+        MultiDistribEntity,
+        'other',
+        'other.raw_distribStartDate = m.raw_distribStartDate AND other.placeId = :targetId',
+        { targetId },
+      )
+      .where('m.placeId = :placeId', { placeId })
+      .orderBy('m.raw_distribStartDate', 'DESC')
+      .getRawMany<{ date: string }>();
+    if (rows.length === 0) return;
+
+    const dates = [...new Set(rows.map(({ date }) => date))];
+    throw new BadRequestException({
+      // without it, @nestjs/apollo does not send the options
+      statusCode: HttpStatus.BAD_REQUEST,
+      message: 'placeMoveSameDate',
+      options: {
+        dates:
+          dates.slice(0, MAX_CONFLICTING_DATES).join(', ') +
+          (dates.length > MAX_CONFLICTING_DATES ? '…' : ''),
+      },
+    });
   }
 
   /** The address is geocoded unless its coordinates are known. */
@@ -108,15 +165,39 @@ export class GroupPlacesService {
     const saved = await this.placesRepo.save(
       this.placesRepo.merge(place, { name, ...address, ...coordinates }),
     );
-    const usedIds = await this.findUsedIds([saved.id]);
-    return {
-      place: { ...saved, isDeletable: !usedIds.has(saved.id) },
-      location: located.location,
-    };
+    const [savedPlace] = await this.addUsage([saved]);
+    return { place: savedPlace, location: located.location };
   }
 
   private checkCountry(country: string): void {
     if (!COUNTRY_CODE.test(country)) throw new BadRequestException('placeCountryInvalid');
+  }
+
+  private async addUsage(places: PlaceEntity[]): Promise<GroupPlace[]> {
+    if (places.length === 0) return [];
+    const ids = places.map(({ id }) => id);
+    const [usedIds, rows] = await Promise.all([
+      this.findUsedIds(ids),
+      this.placesRepo.manager
+        .createQueryBuilder(MultiDistribEntity, 'm')
+        .select('m.placeId', 'placeId')
+        .addSelect('COUNT(*)', 'total')
+        .addSelect('SUM(m.raw_distribStartDate > :now)', 'upcoming')
+        // the database has the time of Paris
+        .setParameter('now', utcToZonedTime(new Date(), TZ_PARIS))
+        .where('m.placeId IN (:...ids)', { ids })
+        .groupBy('m.placeId')
+        .getRawMany<{ placeId: number; total: string; upcoming: string }>(),
+    ]);
+    return places.map((place) => {
+      const counts = rows.find(({ placeId }) => placeId === place.id);
+      return {
+        ...place,
+        isDeletable: !usedIds.has(place.id),
+        distributionsCount: Number(counts?.total ?? 0),
+        upcomingDistributionsCount: Number(counts?.upcoming ?? 0),
+      };
+    });
   }
 
   private async findUsedIds(ids: number[]): Promise<Set<number>> {

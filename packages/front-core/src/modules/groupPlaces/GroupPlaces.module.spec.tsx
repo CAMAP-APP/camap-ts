@@ -44,6 +44,8 @@ const HALL: GroupPlaceFragment = {
   address2: null,
   ...NANTES,
   isDeletable: true,
+  distributionsCount: 0,
+  upcomingDistributionsCount: 0,
 };
 const MARKET: GroupPlaceFragment = {
   ...HALL,
@@ -52,6 +54,8 @@ const MARKET: GroupPlaceFragment = {
   lat: null,
   lng: null,
   isDeletable: false,
+  distributionsCount: 12,
+  upcomingDistributionsCount: 3,
 };
 
 const listMock = (groupPlaces: GroupPlaceFragment[]): MockedResponse => ({
@@ -99,7 +103,7 @@ describe('GroupPlaces', () => {
     expect(hall?.textContent).not.toContain('notDeletable');
     expect(market?.textContent).toContain('noPosition');
     expect(market?.textContent).toContain('notDeletable');
-    expect(view.getAllByRole('button', { name: 'delete' })).toHaveLength(1);
+    expect(view.getAllByRole('button', { name: 'delete' })).toHaveLength(2);
   });
 
   it('says when there is no place', async () => {
@@ -212,7 +216,7 @@ describe('GroupPlaces', () => {
     const deleted = jest.fn(() => ({ data: { deletePlace: 1 } }));
     const view = renderPlaces([
       listMock([HALL]),
-      { request: { query: DeletePlaceDocument, variables: { id: 1 } }, result: deleted },
+      { request: { query: DeletePlaceDocument, variables: { id: 1, moveToPlaceId: null } }, result: deleted },
       listMock([]),
     ]);
     fireEvent.click(await view.findByRole('button', { name: 'delete' }));
@@ -228,11 +232,52 @@ describe('GroupPlaces', () => {
     await view.findByText('noPlace');
   });
 
+  describe('with a place used by distributions', () => {
+    const openDialog = async (mocks: MockedResponse[], places = [MARKET, HALL]) => {
+      const view = renderPlaces([listMock(places), ...mocks]);
+      fireEvent.click((await view.findAllByRole('button', { name: 'delete' }))[0]);
+      await view.findByText(/usedMessage/);
+      return view;
+    };
+    const confirm = async (view: RenderResult) => {
+      expect(view.getByRole('button', { name: 'moveAndDelete' }).hasAttribute('disabled')).toBe(true);
+      fireEvent.mouseDown(view.getByLabelText(/moveTo/));
+      expect(view.getAllByRole('option').map(({ textContent }) => textContent)).toEqual(['Salle (Nantes)']);
+      fireEvent.click(view.getByRole('option'));
+      click(view, 'moveAndDelete');
+    };
+    const moveMock = (result: MockedResponse['result']): MockedResponse => ({
+      request: { query: DeletePlaceDocument, variables: { id: 2, moveToPlaceId: 1 } },
+      result,
+    });
+
+    it('moves them to the chosen place', async () => {
+      const view = await openDialog([moveMock({ data: { deletePlace: 2 } }), listMock([HALL])]);
+      await confirm(view);
+      await view.findByText('movedAndDeleted');
+      await waitFor(() => expect(view.queryByText('Halle')).toBeNull());
+    });
+
+    it('says why they cannot be moved', async () => {
+      const errors = [new GraphQLError('placeMoveSameDate')];
+      const view = await openDialog([moveMock({ errors }), listMock([MARKET, HALL])]);
+      await confirm(view);
+      await view.findByText('errors:placeMoveSameDate');
+      expect(view.getByText('Halle')).toBeTruthy();
+    });
+
+    it('asks for another place when there is none', async () => {
+      const view = await openDialog([], [MARKET]);
+      await view.findByText(/noOtherPlace/);
+      expect(view.queryByRole('button', { name: 'moveAndDelete' })).toBeNull();
+    });
+  });
+
   it('says why a place cannot be deleted', async () => {
     const view = renderPlaces([
       listMock([HALL]),
       {
-        request: { query: DeletePlaceDocument, variables: { id: 1 } },
+        request: { query: DeletePlaceDocument, variables: { id: 1, moveToPlaceId: null } },
         result: { errors: [new GraphQLError('placeUsedByDistributions')] },
       },
       listMock([{ ...HALL, isDeletable: false }]),
