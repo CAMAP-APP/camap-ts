@@ -1,3 +1,4 @@
+import HtmlEditor from '@components/htmlEditor/HtmlEditor';
 import AddressPosition from '@components/map/AddressPosition';
 import { VendorProfession } from '@gql';
 import {
@@ -16,6 +17,7 @@ import {
 import { useCamapTranslation } from '@utils/hooks/use-camap-translation';
 import { useField } from 'formik';
 import React from 'react';
+import VendorDescription from '../vendorProfile/VendorDescription';
 import { getCountryOptions, VENDOR_MAX_LENGTHS } from './vendorForm.schema';
 
 const useVendorTranslation = () => useCamapTranslation({ tVendorDash: 'vendorDashboard' }).tVendorDash;
@@ -255,6 +257,23 @@ const VendorLinkFields = () => {
   );
 };
 
+const VendorDescriptionField = ({ readOnly }: { readOnly: boolean }) => {
+  const tVendorDash = useVendorTranslation();
+  const [{ value }, , { setValue }] = useField<string>('longDesc');
+  return (
+    <>
+      <SectionTitle>{tVendorDash('description')}</SectionTitle>
+      <Grid item xs={12}>
+        {readOnly ? (
+          <VendorDescription vendor={{ longDesc: value }} />
+        ) : (
+          <HtmlEditor id="vendor-long-desc" label={tVendorDash('longDescription')} value={value} onChange={setValue} />
+        )}
+      </Grid>
+    </>
+  );
+};
+
 interface VendorFormFieldsProps {
   professions: Array<Pick<VendorProfession, 'id' | 'name'>>;
   professionRequired?: boolean;
@@ -272,16 +291,12 @@ const VendorFormFields = ({
   isEmailLocked = false,
   readOnly = false,
 }: VendorFormFieldsProps) => {
-  const tVendorDash = useVendorTranslation();
   return (
     <>
       <VendorIdentityFields isEmailLocked={isEmailLocked} />
       <VendorAddressFields currentCountry={currentCountry} readOnly={readOnly} />
       <VendorCompanyFields professions={professions} professionRequired={professionRequired} readOnly={readOnly} />
-      <SectionTitle>{tVendorDash('description')}</SectionTitle>
-      <Grid item xs={12}>
-        <VendorTextField name="longDesc" label={tVendorDash('longDescription')} multiline rows={5} />
-      </Grid>
+      <VendorDescriptionField readOnly={readOnly} />
       <VendorLinkFields />
     </>
   );

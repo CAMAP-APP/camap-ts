@@ -35,6 +35,7 @@ const mockVendor = {
   profession: 1 as number | null,
   lat: 47.22,
   lng: -1.55,
+  longDesc: '<p><em>Ferme bio</em></p>',
 };
 jest.mock('@gql', () => ({
   ...jest.requireActual('@gql'),
@@ -118,6 +119,23 @@ describe('VendorForm', () => {
     expect(view.queryByText('locationFound')).toBeNull();
     submit(view);
     await expectSaved({ city: 'Rezé', lat: null, lng: null });
+  });
+
+  it('saves the description written in the editor, and resets it', async () => {
+    const view = render(<VendorForm vendorId={3} />);
+    const editor = view.getByLabelText('longDescription') as HTMLTextAreaElement;
+    fireEvent.change(editor, { target: { value: '<p>Autre</p>' } });
+    fireEvent.click(view.getByText('reset'));
+    await waitFor(() => expect(editor.value).toBe(mockVendor.longDesc));
+    fireEvent.change(editor, { target: { value: '<p><strong>Bio</strong></p>' } });
+    submit(view);
+    await expectSaved({ longDesc: '<p><strong>Bio</strong></p>' });
+  });
+
+  it('shows the formatted description when it cannot be edited', () => {
+    const view = render(<VendorForm vendorId={3} readOnly />);
+    expect(view.getByText('Ferme bio').tagName).toBe('EM');
+    expect(view.queryByLabelText('longDescription')).toBeNull();
   });
 
   it('only shows the map of a vendor that cannot be edited', () => {
