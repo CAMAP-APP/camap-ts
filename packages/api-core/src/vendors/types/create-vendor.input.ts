@@ -1,12 +1,14 @@
-import { Field, InputType, Int } from '@nestjs/graphql';
+import { Field, Float, InputType, Int } from '@nestjs/graphql';
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
   IsEmail,
   IsInt,
   IsNotEmpty,
+  IsNumber,
   IsOptional,
   IsString,
+  Max,
   MaxLength,
   Min,
 } from 'class-validator';
@@ -117,6 +119,27 @@ export class CreateVendorInput {
   @IsString()
   @MaxLength(1000)
   readonly desc?: string | null;
+
+  @Field(() => String, { nullable: true })
+  @Transform(trim)
+  @IsOptional()
+  @IsString()
+  readonly longDesc?: string | null;
+
+  /** Sans coordonnées, l'adresse est localisée par le serveur. */
+  @Field(() => Float, { nullable: true })
+  @IsOptional()
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  readonly lat?: number | null;
+
+  @Field(() => Float, { nullable: true })
+  @IsOptional()
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  readonly lng?: number | null;
 
   @Field(() => String, { nullable: true })
   @Transform(trim)

@@ -9,6 +9,8 @@ interface IgnResponse {
     geometry: { coordinates: [number, number] };
     properties: {
       label: string;
+      /** with the house number */
+      name: string;
       score: number;
       type: string;
       postcode?: string;
@@ -36,6 +38,7 @@ export class IgnProvider implements GeocodingProvider {
       zipCode: properties.postcode,
       city: properties.city,
       isPrecise: properties.type !== TOWN,
+      names: [properties.name],
     }));
   }
 

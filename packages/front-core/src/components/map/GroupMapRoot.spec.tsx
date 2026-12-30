@@ -56,7 +56,10 @@ const groupAt = (id: number, { lat, lng }: LatLng): GroupOnMap =>
   ])[0];
 
 describe('GroupMapRoot', () => {
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    jest.clearAllMocks();
+    window._Camap = { theme: { id: 'default' } } as typeof window._Camap;
+  });
   afterEach(cleanup);
 
   const root = (props: Partial<React.ComponentProps<typeof GroupMapRoot>>) => (
@@ -102,6 +105,16 @@ describe('GroupMapRoot', () => {
     fireEvent.click(view.getByTitle('groupsHere 2'));
     expect(mockMap.fitBounds).not.toHaveBeenCalled();
     expect(view.getByText('AMAP 2').getAttribute('href')).toBe('/group/2');
+  });
+
+  it('shows a popup with the logo of the group, or the one of Camap', () => {
+    const groups = [{ ...groupAt(1, NANTES), image: '/file/logo.png' }, groupAt(2, CAYENNE)];
+    const view = render(root({ groups }));
+    const sources = ['AMAP 1', 'AMAP 2'].map((name) => {
+      const link = view.getByText(name).closest('a');
+      return link?.querySelector('img')?.getAttribute('src');
+    });
+    expect(sources).toEqual(['/file/logo.png', '/theme/default/logo3.png']);
   });
 
   it('adds a marker for the highlighted group, even inside a set', () => {

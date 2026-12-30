@@ -39,7 +39,7 @@ export interface AccessRule {
   expectUnchanged?: (context: AccessContext) => Promise<void>;
 }
 
-const DENIED_MESSAGE = /Unauthorized|Forbidden|not admin of|cannot access|not allowed/i;
+const DENIED_MESSAGE = /Unauthorized|Forbidden|not admin of|cannot (access|update)|not allowed/i;
 
 const getRootFields = (document: DocumentNode): string[] =>
   document.definitions

@@ -177,7 +177,7 @@ describe('Vendors search and creation (e2e)', () => {
       profession: BEEKEEPER,
       linkUrl: 'ferme.test',
     };
-    const create = (overrides: Partial<Record<keyof typeof input, unknown>> = {}) =>
+    const create = (overrides: Partial<Record<keyof typeof input | 'lat' | 'lng' | 'longDesc', unknown>> = {}) =>
       helper.createApolloClient(catalogsAdmin).mutate<{ createVendor: CreateVendorResult }>({
         mutation: createVendorMutation,
         variables: { groupId: group.id, input: { ...input, ...overrides } },
@@ -203,6 +203,13 @@ describe('Vendors search and creation (e2e)', () => {
       expect(geocode).toHaveBeenCalledWith(
         expect.objectContaining({ address1: '1 rue du Test', zipCode: '44700', city: 'Orvault', country: 'FR' }),
       );
+    });
+
+    it('keeps the point placed on the map and the long description', async () => {
+      const values = { ...RENNES, longDesc: 'Miel de printemps' };
+      const { data } = await create(values);
+      expect(geocode).not.toHaveBeenCalled();
+      expect(await vendorsRepo.findOne(data.createVendor.vendorId)).toMatchObject(values);
     });
 
     it('accepts an address whose town only is found', async () => {

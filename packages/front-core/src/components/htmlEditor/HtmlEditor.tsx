@@ -37,19 +37,37 @@ const loadTinyMce = (): Promise<TinyMce> => {
   return tinyMceLoading;
 };
 
+/** Un ancien texte saisi sans éditeur garde ses retours à la ligne */
+const toEditorContent = (value: string): string =>
+  /<[a-z][^>]*>/i.test(value) ? value : value.replace(/\r?\n/g, '<br>');
+
 interface Props {
   id: string;
   /** Lu par les lecteurs d'écran : le titre visible est affiché par le formulaire */
   label: string;
-  /** Contenu de départ : les modifications sont ensuite transmises par onChange */
-  initialValue: string;
+  value: string;
   onChange: (html: string) => void;
 }
 
-const HtmlEditor = ({ id, label, initialValue, onChange }: Props) => {
+const HtmlEditor = ({ id, label, value, onChange }: Props) => {
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
+  const editorRef = React.useRef<TinyMceEditor | null>(null);
   const onChangeRef = React.useRef(onChange);
   onChangeRef.current = onChange;
+  /** Dernier contenu connu de l'éditeur : une autre valeur vient du formulaire, par exemple réinitialisé */
+  const contentRef = React.useRef(value);
+
+  const changeContent = (content: string) => {
+    contentRef.current = content;
+    onChangeRef.current(content);
+  };
+
+  React.useEffect(() => {
+    if (value === contentRef.current) return;
+    contentRef.current = value;
+    if (editorRef.current) editorRef.current.setContent(toEditorContent(value));
+    else if (textareaRef.current) textareaRef.current.value = value;
+  }, [value]);
 
   React.useEffect(() => {
     let editor: TinyMceEditor | undefined;
@@ -75,9 +93,12 @@ const HtmlEditor = ({ id, label, initialValue, onChange }: Props) => {
         editor?.remove();
         return;
       }
-      editor?.on('input change undo redo', () => {
-        if (editor) onChangeRef.current(editor.getContent());
-      });
+      if (!editor) return;
+      const loadedEditor = editor;
+      editorRef.current = loadedEditor;
+      const content = toEditorContent(contentRef.current);
+      if (content !== contentRef.current) loadedEditor.setContent(content);
+      loadedEditor.on('input change undo redo', () => changeContent(loadedEditor.getContent()));
     };
 
     // sans l'éditeur, le champ de texte reste utilisable
@@ -85,6 +106,7 @@ const HtmlEditor = ({ id, label, initialValue, onChange }: Props) => {
 
     return () => {
       isUnmounted = true;
+      editorRef.current = null;
       editor?.remove();
     };
   }, []);
@@ -95,8 +117,8 @@ const HtmlEditor = ({ id, label, initialValue, onChange }: Props) => {
       id={id}
       aria-label={label}
       ref={textareaRef}
-      defaultValue={initialValue}
-      onChange={(event: React.ChangeEvent<HTMLTextAreaElement>) => onChange(event.target.value)}
+      defaultValue={value}
+      onChange={(event: React.ChangeEvent<HTMLTextAreaElement>) => changeContent(event.target.value)}
       sx={{ width: '100%', height: 250 }}
     />
   );

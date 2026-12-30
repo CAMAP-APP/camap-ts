@@ -122,7 +122,7 @@ export class EntityFileResolver {
             'Vous n\'avez pas l\'autorisation de gérer ce catalogue',
           );
         }
-        assertVendorNotLockedForUser(await catalog.vendor, currentUser);
+        assertVendorNotLockedForUser(await catalog.vendor, currentUser, { ownerOnly: true });
         validVisibility.push('members', 'subscribers');
         break;
 
@@ -224,7 +224,7 @@ export class EntityFileResolver {
             'Vous n\'avez pas l\'autorisation de gérer ce catalogue',
           );
         }
-        assertVendorNotLockedForUser(await catalog.vendor, currentUser);
+        assertVendorNotLockedForUser(await catalog.vendor, currentUser, { ownerOnly: true });
         break;
 
       case 'vendor':

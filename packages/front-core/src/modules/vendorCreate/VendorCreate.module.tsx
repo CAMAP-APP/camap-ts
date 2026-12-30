@@ -4,27 +4,27 @@ import { useCreateVendorMutation, useGetVendorProfessionsQuery, VendorAddressPro
 import { LoadingButton } from '@mui/lab';
 import {
   Alert,
-  Box,
   Button,
   Checkbox,
   FormControlLabel,
   FormHelperText,
   Grid,
   Link,
+  Paper,
   Typography,
 } from '@mui/material';
 import { useCamapTranslation } from '@utils/hooks/use-camap-translation';
 import { Form, Formik } from 'formik';
 import React from 'react';
 import * as yup from 'yup';
-import { vendorBaseSchema } from '../vendorDashboard/vendorForm.schema';
 import {
-  VendorAddressFields,
-  VendorCompanyFields,
-  VendorIdentityFields,
-  VendorLinkFields,
-  VendorTextField,
-} from '../vendorDashboard/VendorFormFields';
+  professionRequiredSchema,
+  toVendorFormValues,
+  toVendorInput,
+  vendorBaseSchema,
+  VendorFormValues,
+} from '../vendorDashboard/vendorForm.schema';
+import VendorFormFields from '../vendorDashboard/VendorFormFields';
 import { getNewCatalogUrl, VENDOR_NAME_PARAM } from '../vendorSearch/vendorSearch.utils';
 import VendorDuplicateAlert from './VendorDuplicateAlert';
 
@@ -32,52 +32,28 @@ export interface VendorCreateProps {
   groupId: number;
 }
 
-const DESCRIPTION_MAX_LENGTH = 1000;
-
 const ADDRESS_MESSAGES: Record<VendorAddressProblem, string> = {
   [VendorAddressProblem.NOT_FOUND]: 'addressNotFound',
   [VendorAddressProblem.UNAVAILABLE]: 'geocodingFailed',
 };
 
-const EMPTY_VALUES = {
-  name: '',
-  peopleName: '',
-  email: '',
-  showEmail: true,
-  phone: '',
-  showPhone: true,
-  address1: '',
-  address2: '',
-  zipCode: '',
-  city: '',
-  country: 'FR',
-  companyNumber: '',
-  profession: null as number | null,
-  production2: null as number | null,
-  production3: null as number | null,
-  desc: '',
-  linkText: '',
-  linkUrl: '',
-  gdprConsent: false,
-};
-
-type VendorCreateValues = typeof EMPTY_VALUES;
+type VendorCreateValues = VendorFormValues & { gdprConsent: boolean };
 
 const validationSchema = yup.object({
   ...vendorBaseSchema,
-  profession: yup.number().nullable().required('professionRequired'),
-  linkUrl: yup.string(),
+  ...professionRequiredSchema,
   gdprConsent: yup.boolean().oneOf([true], 'gdprConsentRequired'),
 });
 
 /** Le nom cherché à l'étape précédente est repris dans la fiche. */
 const getInitialValues = (): VendorCreateValues => ({
-  ...EMPTY_VALUES,
+  ...toVendorFormValues(),
   name: new URLSearchParams(window.location.search).get(VENDOR_NAME_PARAM) ?? '',
+  gdprConsent: false,
 });
 
 const VendorCreate = ({ groupId }: VendorCreateProps) => {
-  const { t } = useCamapTranslation({ t: 'vendor-create', tVendorDash: 'vendorDashboard' });
+  const { t } = useCamapTranslation({ t: 'vendor-create' });
   const [initialValues] = React.useState(getInitialValues);
   const {
     data: professionsData,
@@ -92,7 +68,8 @@ const VendorCreate = ({ groupId }: VendorCreateProps) => {
   const onSubmit = async (values: VendorCreateValues): Promise<void> => {
     reset();
 
-    const { gdprConsent, profession, ...input } = values;
+    const { gdprConsent, ...vendorValues } = values;
+    const { profession, ...input } = toVendorInput(vendorValues);
     if (profession === null) return;
 
     const result = await createVendor({
@@ -110,8 +87,8 @@ const VendorCreate = ({ groupId }: VendorCreateProps) => {
   const isCreated = !!data?.createVendor.vendorId;
 
   return (
-    <Box maxWidth={1000} mx="auto" mb={4}>
-      <Typography variant="h2" gutterBottom>
+    <Paper sx={{ maxWidth: 1000, mx: 'auto', mb: 4, p: 2 }}>
+      <Typography variant="h5" component="h1" gutterBottom>
         {t('title')}
       </Typography>
 
@@ -119,19 +96,7 @@ const VendorCreate = ({ groupId }: VendorCreateProps) => {
         {({ values, errors, touched, isSubmitting, isValid, submitCount, handleChange }) => (
           <Form noValidate>
             <Grid container spacing={2}>
-              <VendorIdentityFields />
-              <VendorAddressFields />
-              <VendorCompanyFields professions={professionsData?.getVendorProfessions ?? []} professionRequired />
-              <Grid item xs={12}>
-                <VendorTextField
-                  name="desc"
-                  label={t('shortDescription')}
-                  helperText={`${values.desc.length}/${DESCRIPTION_MAX_LENGTH}`}
-                  multiline
-                  rows={4}
-                />
-              </Grid>
-              <VendorLinkFields />
+              <VendorFormFields professions={professionsData?.getVendorProfessions ?? []} professionRequired />
 
               <Grid item xs={12}>
                 <Alert severity="info" variant="standard">
@@ -176,7 +141,7 @@ const VendorCreate = ({ groupId }: VendorCreateProps) => {
           </Form>
         )}
       </Formik>
-    </Box>
+    </Paper>
   );
 };
 

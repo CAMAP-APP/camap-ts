@@ -115,7 +115,8 @@ const VendorMap = ({vendor}: {
       />
       {vendorPlace && <Marker
         position={{ lat: vendorPlace.lat, lng: vendorPlace.lng }}
-        icon={icon}
+        // une icône undefined ferait échouer Leaflet : sans logo, celle par défaut
+        {...(icon && { icon })}
       />}
       {distributionPlaces.map(p => {
         const { lat, lng,  } = p;

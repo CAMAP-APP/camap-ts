@@ -13,6 +13,7 @@ import {
 } from '@mui/material';
 import { formatAddress } from 'camap-common';
 import { isBefore } from 'date-fns';
+import DOMPurify from 'dompurify';
 import React from 'react';
 import Block from '../../../components/utils/Block/Block';
 import CamapIcon, { CamapIconId } from '../../../components/utils/CamapIcon';
@@ -253,7 +254,9 @@ const CsaCatalogPresentation = ({ onNext }: CsaCatalogPresentationProps) => {
                 <b>{t('engagement')} : </b>
                 {catalog.constraints ? (
                   <span
-                    dangerouslySetInnerHTML={{ __html: catalog.constraints }}
+                    dangerouslySetInnerHTML={{
+                      __html: DOMPurify.sanitize(catalog.constraints),
+                    }}
                   />
                 ) : (
                   t('noConstraints')

@@ -1,0 +1,7 @@
+query LocateAddress($address: PlaceAddressInput!) {
+  locateAddress(address: $address) {
+    location
+    lat
+    lng
+  }
+}

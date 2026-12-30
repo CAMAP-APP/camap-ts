@@ -10,6 +10,8 @@ const MAX_DISTANCE = 100_000;
 /** Markers closer than that, in pixels, are gathered */
 const CLUSTER_RADIUS = 44;
 
+export const getCamapLogoUrl = (): string => `/theme/${window._Camap.theme.id}/logo3.png`;
+
 export const locateGroups = (groups: GroupsOnMapQuery['groupsOnMap']): GroupOnMap[] =>
   groups.flatMap((group) => {
     const { lat, lng } = group.place;

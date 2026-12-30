@@ -1,3 +1,4 @@
+import HtmlEditor from '@components/htmlEditor/HtmlEditor';
 import DatePicker from '@components/forms/Pickers/DatePicker';
 import { CatalogFormFieldsFragment, CatalogType } from '@gql';
 import {
@@ -24,7 +25,6 @@ import { CATALOG_NAME_MAX_LENGTH, MAX_VOLUNTEERS } from './catalogForm.schema';
 import { CatalogFormValues, DOC_CLASSIC, DOC_VARIABLE, formatDay, getPaymentsClosing, getSelectableDistribs, isFutureDay } from './catalogForm.utils';
 import DaysHoursField from './DaysHoursField';
 import DelayFieldset, { DELAY_INPUT_SX } from './DelayFieldset';
-import HtmlEditor from './HtmlEditor';
 import { DEFAULT_CLASSIC_ORDER_END_HOURS, getFirstOrderPeriod, OrderPeriodStatus } from './orderPeriod.utils';
 
 /** Groupes de champs du formulaire de catalogue, à placer dans un Formik et un Grid */
@@ -254,9 +254,9 @@ export const CatalogDatesFields = ({ catalog }: CatalogProps) => {
   );
 };
 
-export const CatalogDescriptionField = ({ catalog }: CatalogProps) => {
+export const CatalogDescriptionField = () => {
   const t = useFormTranslation();
-  const [, , { setValue }] = useField<string>('description');
+  const [{ value }, , { setValue }] = useField<string>('description');
   return (
     <>
       <SectionTitle>{t('description')}</SectionTitle>
@@ -264,7 +264,7 @@ export const CatalogDescriptionField = ({ catalog }: CatalogProps) => {
         <HtmlEditor
           id="catalog-description"
           label={t('description')}
-          initialValue={catalog.description ?? ''}
+          value={value}
           onChange={setValue}
         />
       </Grid>

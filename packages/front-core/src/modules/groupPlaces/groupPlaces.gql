@@ -17,14 +17,6 @@ query GroupPlaces($groupId: Int!) {
   }
 }
 
-query LocatePlaceAddress($groupId: Int!, $address: PlaceAddressInput!) {
-  locatePlaceAddress(groupId: $groupId, address: $address) {
-    location
-    lat
-    lng
-  }
-}
-
 mutation CreatePlace($groupId: Int!, $input: PlaceInput!) {
   createPlace(groupId: $groupId, input: $input) {
     location

@@ -25,6 +25,11 @@ const LOCATIONS: Record<GeocodingResult['status'], PlaceLocation> = {
   unavailable: PlaceLocation.UNAVAILABLE,
 };
 
+const toLocatedAddress = ({ status, ...coordinates }: GeocodingResult): LocatedAddress => ({
+  location: LOCATIONS[status],
+  ...coordinates,
+});
+
 const NO_COORDINATES = { lat: null, lng: null };
 
 const getCoordinates = ({
@@ -54,9 +59,9 @@ export class GroupPlacesService {
     return places.map((place) => ({ ...place, isDeletable: !usedIds.has(place.id) }));
   }
 
-  async locate(address: PostalAddress): Promise<LocatedAddress> {
-    const { status, ...coordinates } = await this.geocodingService.geocode(address);
-    return { location: LOCATIONS[status], ...coordinates };
+  /** For a map, where the position can be corrected: the town is better than nothing */
+  async locateOrTown(address: PostalAddress): Promise<LocatedAddress> {
+    return toLocatedAddress(await this.geocodingService.geocodeOrTown(address));
   }
 
   async create(groupId: number, input: PlaceInput): Promise<SavePlaceResult> {
@@ -96,7 +101,7 @@ export class GroupPlacesService {
     const address = { address1, address2, zipCode, city, country };
     const located = known
       ? { location: PlaceLocation.KEPT, ...known }
-      : await this.locate(address);
+      : toLocatedAddress(await this.geocodingService.geocode(address));
 
     // when the address is not found, the previous position stays, unless it was removed
     const coordinates = getCoordinates(located) ?? getCoordinates({ lat, lng }) ?? NO_COORDINATES;

@@ -922,7 +922,7 @@ type Query {
   message(id: Int!): Message!
   getLatestMessages: [Message!]!
   groupPlaces(groupId: Int!): [GroupPlace!]!
-  locatePlaceAddress(groupId: Int!, address: PlaceAddressInput!): LocatedAddress!
+  locateAddress(address: PlaceAddressInput!): LocatedAddress!
 }
 
 input PlaceAddressInput {
@@ -1047,6 +1047,9 @@ input CreateVendorInput {
   production2: Int
   production3: Int
   desc: String
+  longDesc: String
+  lat: Float
+  lng: Float
   linkText: String
   linkUrl: String
 }

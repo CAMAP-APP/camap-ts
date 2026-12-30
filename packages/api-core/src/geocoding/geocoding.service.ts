@@ -5,7 +5,7 @@ import {
   GeocodingResult,
   PostalAddress,
 } from './geocoding.interfaces';
-import { getQueries, isSameTown, normalizeCountry } from './geocoding.utils';
+import { getQueries, isSameStreet, isSameTown, normalizeCountry } from './geocoding.utils';
 import { IgnProvider } from './ign.provider';
 import { PhotonProvider } from './photon.provider';
 
@@ -32,9 +32,9 @@ export class GeocodingService {
             isSameTown(address, result),
           );
           hasAnswer = true;
-          const precise = results.find(({ isPrecise }) => isPrecise);
+          const precise = results.find((result) => result.isPrecise && isSameStreet(address, result));
           if (precise) return { status: 'found', lat: precise.lat, lng: precise.lng };
-          approximate = approximate ?? results[0];
+          approximate = approximate ?? results.find(({ isPrecise }) => !isPrecise);
         }
       } catch (error) {
         // without the address, which is in the request of the axios error

@@ -236,8 +236,11 @@ export type CreateVendorInput = {
   country: Scalars['String'];
   desc?: InputMaybe<Scalars['String']>;
   email: Scalars['String'];
+  lat?: InputMaybe<Scalars['Float']>;
   linkText?: InputMaybe<Scalars['String']>;
   linkUrl?: InputMaybe<Scalars['String']>;
+  lng?: InputMaybe<Scalars['Float']>;
+  longDesc?: InputMaybe<Scalars['String']>;
   name: Scalars['String'];
   peopleName?: InputMaybe<Scalars['String']>;
   phone?: InputMaybe<Scalars['String']>;
@@ -1170,7 +1173,7 @@ export type Query = {
   hasVendorsByUserId: Scalars['Boolean'];
   isEmailRegistered: Scalars['Boolean'];
   isGroupAdmin: Scalars['Boolean'];
-  locatePlaceAddress: LocatedAddress;
+  locateAddress: LocatedAddress;
   massPaymentsForm: MassPaymentsForm;
   me: User;
   memberBalances: Array<MemberBalance>;
@@ -1407,9 +1410,8 @@ export type QueryIsGroupAdminArgs = {
 };
 
 
-export type QueryLocatePlaceAddressArgs = {
+export type QueryLocateAddressArgs = {
   address: PlaceAddressInput;
-  groupId: Scalars['Int'];
 };
 
 
@@ -1886,6 +1888,13 @@ export type WaitingList = {
   userId: Scalars['Int'];
 };
 
+export type LocateAddressQueryVariables = Exact<{
+  address: PlaceAddressInput;
+}>;
+
+
+export type LocateAddressQuery = { __typename?: 'Query', locateAddress: { __typename?: 'LocatedAddress', location: PlaceLocation, lat?: number | null, lng?: number | null } };
+
 export type UserFragment = { __typename?: 'User', id: number, email: string, firstName: string, lastName: string, address1?: string | null, address2?: string | null, zipCode?: string | null, city?: string | null, nationality?: string | null, countryOfResidence?: string | null, birthDate?: any | null, email2?: string | null, firstName2?: string | null, lastName2?: string | null, phone?: string | null, phone2?: string | null };
 
 export type LoginMutationVariables = Exact<{
@@ -2123,14 +2132,6 @@ export type GroupPlacesQueryVariables = Exact<{
 
 
 export type GroupPlacesQuery = { __typename?: 'Query', groupPlaces: Array<{ __typename?: 'GroupPlace', id: number, name: string, address1?: string | null, address2?: string | null, zipCode: string, city: string, country?: string | null, lat?: number | null, lng?: number | null, isDeletable: boolean }> };
-
-export type LocatePlaceAddressQueryVariables = Exact<{
-  groupId: Scalars['Int'];
-  address: PlaceAddressInput;
-}>;
-
-
-export type LocatePlaceAddressQuery = { __typename?: 'Query', locatePlaceAddress: { __typename?: 'LocatedAddress', location: PlaceLocation, lat?: number | null, lng?: number | null } };
 
 export type CreatePlaceMutationVariables = Exact<{
   groupId: Scalars['Int'];
@@ -2650,7 +2651,6 @@ export type UpdateVendorMutationVariables = Exact<{
   phone?: InputMaybe<Scalars['String']>;
   showPhone?: InputMaybe<Scalars['Boolean']>;
   linkText?: InputMaybe<Scalars['String']>;
-  desc?: InputMaybe<Scalars['String']>;
   linkUrl?: InputMaybe<Scalars['String']>;
   country?: InputMaybe<Scalars['String']>;
   longDesc?: InputMaybe<Scalars['String']>;
@@ -2664,7 +2664,7 @@ export type UpdateVendorMutationVariables = Exact<{
 }>;
 
 
-export type UpdateVendorMutation = { __typename?: 'Mutation', updateVendor: { __typename?: 'Vendor', id: number, name: string, email?: string | null, city: string, address1?: string | null, address2?: string | null, zipCode?: string | null, phone?: string | null, linkText?: string | null, desc?: string | null, linkUrl?: string | null, country?: string | null, longDesc?: string | null, profession?: number | null, production2?: number | null, production3?: number | null, peopleName?: string | null, lat?: number | null, lng?: number | null } };
+export type UpdateVendorMutation = { __typename?: 'Mutation', updateVendor: { __typename?: 'Vendor', id: number, name: string, email?: string | null, city: string, address1?: string | null, address2?: string | null, zipCode?: string | null, showEmail: boolean, phone?: string | null, showPhone: boolean, companyNumber?: string | null, linkText?: string | null, linkUrl?: string | null, country?: string | null, longDesc?: string | null, profession?: number | null, production2?: number | null, production3?: number | null, peopleName?: string | null, lat?: number | null, lng?: number | null } };
 
 export type SearchVendorsQueryVariables = Exact<{
   groupId: Scalars['Int'];
@@ -2843,6 +2843,43 @@ export const NotificationsUserFragmentDoc = gql`
   }
 }
     `;
+export const LocateAddressDocument = gql`
+    query LocateAddress($address: PlaceAddressInput!) {
+  locateAddress(address: $address) {
+    location
+    lat
+    lng
+  }
+}
+    `;
+
+/**
+ * __useLocateAddressQuery__
+ *
+ * To run a query within a React component, call `useLocateAddressQuery` and pass it any options that fit your needs.
+ * When your component renders, `useLocateAddressQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useLocateAddressQuery({
+ *   variables: {
+ *      address: // value for 'address'
+ *   },
+ * });
+ */
+export function useLocateAddressQuery(baseOptions: ApolloReactHooks.QueryHookOptions<LocateAddressQuery, LocateAddressQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<LocateAddressQuery, LocateAddressQueryVariables>(LocateAddressDocument, options);
+      }
+export function useLocateAddressLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<LocateAddressQuery, LocateAddressQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<LocateAddressQuery, LocateAddressQueryVariables>(LocateAddressDocument, options);
+        }
+export type LocateAddressQueryHookResult = ReturnType<typeof useLocateAddressQuery>;
+export type LocateAddressLazyQueryHookResult = ReturnType<typeof useLocateAddressLazyQuery>;
+export type LocateAddressQueryResult = Apollo.QueryResult<LocateAddressQuery, LocateAddressQueryVariables>;
 export const LoginDocument = gql`
     mutation Login($input: LoginInput!) {
   login(input: $input) {
@@ -4294,44 +4331,6 @@ export function useGroupPlacesLazyQuery(baseOptions?: ApolloReactHooks.LazyQuery
 export type GroupPlacesQueryHookResult = ReturnType<typeof useGroupPlacesQuery>;
 export type GroupPlacesLazyQueryHookResult = ReturnType<typeof useGroupPlacesLazyQuery>;
 export type GroupPlacesQueryResult = Apollo.QueryResult<GroupPlacesQuery, GroupPlacesQueryVariables>;
-export const LocatePlaceAddressDocument = gql`
-    query LocatePlaceAddress($groupId: Int!, $address: PlaceAddressInput!) {
-  locatePlaceAddress(groupId: $groupId, address: $address) {
-    location
-    lat
-    lng
-  }
-}
-    `;
-
-/**
- * __useLocatePlaceAddressQuery__
- *
- * To run a query within a React component, call `useLocatePlaceAddressQuery` and pass it any options that fit your needs.
- * When your component renders, `useLocatePlaceAddressQuery` returns an object from Apollo Client that contains loading, error, and data properties
- * you can use to render your UI.
- *
- * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
- *
- * @example
- * const { data, loading, error } = useLocatePlaceAddressQuery({
- *   variables: {
- *      groupId: // value for 'groupId'
- *      address: // value for 'address'
- *   },
- * });
- */
-export function useLocatePlaceAddressQuery(baseOptions: ApolloReactHooks.QueryHookOptions<LocatePlaceAddressQuery, LocatePlaceAddressQueryVariables>) {
-        const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useQuery<LocatePlaceAddressQuery, LocatePlaceAddressQueryVariables>(LocatePlaceAddressDocument, options);
-      }
-export function useLocatePlaceAddressLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<LocatePlaceAddressQuery, LocatePlaceAddressQueryVariables>) {
-          const options = {...defaultOptions, ...baseOptions}
-          return ApolloReactHooks.useLazyQuery<LocatePlaceAddressQuery, LocatePlaceAddressQueryVariables>(LocatePlaceAddressDocument, options);
-        }
-export type LocatePlaceAddressQueryHookResult = ReturnType<typeof useLocatePlaceAddressQuery>;
-export type LocatePlaceAddressLazyQueryHookResult = ReturnType<typeof useLocatePlaceAddressLazyQuery>;
-export type LocatePlaceAddressQueryResult = Apollo.QueryResult<LocatePlaceAddressQuery, LocatePlaceAddressQueryVariables>;
 export const CreatePlaceDocument = gql`
     mutation CreatePlace($groupId: Int!, $input: PlaceInput!) {
   createPlace(groupId: $groupId, input: $input) {
@@ -7059,7 +7058,7 @@ export type GetVendorProfessionsQueryHookResult = ReturnType<typeof useGetVendor
 export type GetVendorProfessionsLazyQueryHookResult = ReturnType<typeof useGetVendorProfessionsLazyQuery>;
 export type GetVendorProfessionsQueryResult = Apollo.QueryResult<GetVendorProfessionsQuery, GetVendorProfessionsQueryVariables>;
 export const UpdateVendorDocument = gql`
-    mutation UpdateVendor($vendorId: Int!, $name: String!, $email: String!, $showEmail: Boolean, $city: String!, $zipCode: String!, $address1: String, $address2: String, $phone: String, $showPhone: Boolean, $linkText: String, $desc: String, $linkUrl: String, $country: String, $longDesc: String, $companyNumber: String!, $profession: Int, $production2: Int, $production3: Int, $peopleName: String, $lat: Float, $lng: Float) {
+    mutation UpdateVendor($vendorId: Int!, $name: String!, $email: String!, $showEmail: Boolean, $city: String!, $zipCode: String!, $address1: String, $address2: String, $phone: String, $showPhone: Boolean, $linkText: String, $linkUrl: String, $country: String, $longDesc: String, $companyNumber: String!, $profession: Int, $production2: Int, $production3: Int, $peopleName: String, $lat: Float, $lng: Float) {
   updateVendor(
     vendorId: $vendorId
     name: $name
@@ -7072,7 +7071,6 @@ export const UpdateVendorDocument = gql`
     phone: $phone
     showPhone: $showPhone
     linkText: $linkText
-    desc: $desc
     linkUrl: $linkUrl
     country: $country
     longDesc: $longDesc
@@ -7091,9 +7089,11 @@ export const UpdateVendorDocument = gql`
     address1
     address2
     zipCode
+    showEmail
     phone
+    showPhone
+    companyNumber
     linkText
-    desc
     linkUrl
     country
     longDesc
@@ -7132,7 +7132,6 @@ export type UpdateVendorMutationFn = Apollo.MutationFunction<UpdateVendorMutatio
  *      phone: // value for 'phone'
  *      showPhone: // value for 'showPhone'
  *      linkText: // value for 'linkText'
- *      desc: // value for 'desc'
  *      linkUrl: // value for 'linkUrl'
  *      country: // value for 'country'
  *      longDesc: // value for 'longDesc'

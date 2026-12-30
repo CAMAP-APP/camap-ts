@@ -77,6 +77,7 @@ export class PhotonProvider implements GeocodingProvider {
       city: properties.city ?? (properties.type === 'city' ? properties.name : undefined),
       countryCode: properties.countrycode,
       isPrecise: PRECISE_TYPES.includes(properties.type),
+      names: [properties.street, properties.name].filter((name): name is string => !!name),
     }));
   }
 

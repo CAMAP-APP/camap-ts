@@ -1,3 +1,9 @@
+import {
+  AddressPositionValues,
+  getCoordinatesToSave,
+  getPosition,
+} from '@components/map/addressPosition.utils';
+import { VendorQuery } from '@gql';
 import { isSiretRequiredForCountry, isValidSiret, looksLikeSiren, normalizeSiret } from 'camap-common';
 import * as yup from 'yup';
 
@@ -25,27 +31,51 @@ export const getCountryOptions = (currentCountry?: string | null): string[] => {
   return [...COUNTRY_CODES, currentCountry];
 };
 
-/** Texte saisi, avec une virgule ou un point ; null si le champ est vide */
-export const parseCoordinate = (value: string): number | null => {
-  const text = value.trim().replace(',', '.');
-  return text === '' ? null : Number(text);
-};
+/** Champs communs à la création et à la modification */
+export interface VendorFormValues extends AddressPositionValues {
+  name: string;
+  peopleName: string;
+  email: string;
+  showEmail: boolean;
+  phone: string;
+  showPhone: boolean;
+  companyNumber: string;
+  profession: number | null;
+  production2: number | null;
+  production3: number | null;
+  longDesc: string;
+  linkText: string;
+  linkUrl: string;
+}
 
-const coordinateSchema = (otherField: 'lat' | 'lng', max: number, invalidMessage: string) =>
-  yup.string().test('coordinate', invalidMessage, function (value?: string | null) {
-    const coordinate = parseCoordinate(value ?? '');
-    if (coordinate === null) {
-      const isAlone = parseCoordinate(this.parent[otherField] ?? '') !== null;
-      return isAlone ? this.createError({ message: 'coordinatesIncomplete' }) : true;
-    }
-    return Math.abs(coordinate) <= max;
-  });
+export const toVendorFormValues = (vendor?: VendorQuery['vendor']): VendorFormValues => ({
+  name: vendor?.name ?? '',
+  peopleName: vendor?.peopleName ?? '',
+  email: vendor?.email ?? '',
+  showEmail: vendor?.showEmail ?? true,
+  phone: vendor?.phone ?? '',
+  showPhone: vendor?.showPhone ?? true,
+  address1: vendor?.address1 ?? '',
+  address2: vendor?.address2 ?? '',
+  zipCode: vendor?.zipCode ?? '',
+  city: vendor?.city ?? '',
+  country: vendor?.country || 'FR',
+  position: vendor ? getPosition(vendor) : null,
+  locatedAddress: null,
+  companyNumber: vendor?.companyNumber ?? '',
+  profession: vendor?.profession ?? null,
+  production2: vendor?.production2 ?? null,
+  production3: vendor?.production3 ?? null,
+  longDesc: vendor?.longDesc ?? '',
+  linkText: vendor?.linkText ?? '',
+  linkUrl: vendor?.linkUrl ?? '',
+});
 
-/** Point sur la carte : les deux coordonnées, ou aucune */
-export const vendorPositionSchema = {
-  lat: coordinateSchema('lng', 90, 'invalidLatitude'),
-  lng: coordinateSchema('lat', 180, 'invalidLongitude'),
-};
+/** Valeurs envoyées au serveur, sans les champs propres à la carte */
+export const toVendorInput = <T extends VendorFormValues>({ position, locatedAddress, ...fields }: T) => ({
+  ...fields,
+  ...getCoordinatesToSave({ ...fields, position, locatedAddress }),
+});
 
 /** Règles communes à la création et à la modification ; les messages sont des clés de vendorDashboard.json. */
 export const vendorBaseSchema = {
@@ -73,6 +103,12 @@ export const vendorBaseSchema = {
   profession: yup.number().nullable(),
   production2: yup.number().nullable(),
   production3: yup.number().nullable(),
-  desc: yup.string().max(1000, 'descriptionTooLong'),
+  longDesc: yup.string(),
   linkText: yup.string(),
+  /** « http:// » est ajouté par le serveur s'il manque */
+  linkUrl: yup.string(),
+};
+
+export const professionRequiredSchema = {
+  profession: yup.number().nullable().required('professionRequired'),
 };

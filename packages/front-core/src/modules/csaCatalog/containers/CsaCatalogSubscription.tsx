@@ -1,5 +1,6 @@
 import { Alert, Box, Button, Grid, Modal, Typography } from '@mui/material';
 import { formatCurrency } from 'camap-common';
+import DOMPurify from 'dompurify';
 import React from 'react';
 import SubBlock from '../../../components/utils/Block/SubBlock';
 import CircularProgressBox from '../../../components/utils/CircularProgressBox';
@@ -79,7 +80,7 @@ const CsaCatalogSubscription = () => {
                 {subscription.constraints ? (
                   <span
                     dangerouslySetInnerHTML={{
-                      __html: subscription.constraints,
+                      __html: DOMPurify.sanitize(subscription.constraints),
                     }}
                   />
                 ) : (

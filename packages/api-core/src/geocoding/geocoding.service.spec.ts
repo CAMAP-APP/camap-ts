@@ -13,9 +13,9 @@ const feature = (coordinates: Point, properties: Properties) => ({
   properties,
 });
 const ign = (coordinates: Point, postcode: string, city: string, properties: Properties = {}) =>
-  feature(coordinates, { score: 0.95, type: 'housenumber', postcode, city, ...properties });
+  feature(coordinates, { score: 0.95, type: 'housenumber', name: '1 Rue de la Paix', postcode, city, ...properties });
 const photon = (coordinates: Point, properties: Properties) =>
-  feature(coordinates, { type: 'house', ...properties });
+  feature(coordinates, { type: 'house', street: 'Rue de la Paix', ...properties });
 
 const PARIS: PostalAddress = {
   address1: '1 rue de la Paix',
@@ -117,7 +117,7 @@ describe('GeocodingService', () => {
   });
 
   it('locates a Belgian address with Photon only, within Belgium', async () => {
-    answer({ photon: [photon([4.37, 50.86], { type: 'street', postcode: '1030', countrycode: 'BE' })] });
+    answer({ photon: [photon([4.37, 50.86], { type: 'street', street: 'Place Colignon', postcode: '1030', countrycode: 'BE' })] });
     expect(await service.geocode(SCHAERBEEK)).toEqual({ status: 'found', lat: 50.86, lng: 4.37 });
     expect(getCalls()).toEqual([expect.objectContaining({ provider: 'photon', countrycode: 'BE' })]);
   });
@@ -150,6 +150,22 @@ describe('GeocodingService', () => {
   it('says when only the town is found', async () => {
     answer({ ign: [ign([2.35, 48.85], '75002', 'Paris', { type: 'municipality' })] });
     expect(await service.geocode(PARIS)).toEqual({ status: 'approximate', lat: 48.85, lng: 2.35 });
+  });
+
+  it('falls back on the town when the providers only know other streets', async () => {
+    const properties = { postcode: '44140', city: 'Montbert', countrycode: 'FR', street: 'Rue de la Gare' };
+    get.mockImplementation(async (url, config) => {
+      const { q } = config?.params as { q: string };
+      if (!url.includes('geopf')) return { data: { features: [photon([-1.49, 47.06], properties)] } };
+      const features =
+        q === '44140 Montbert'
+          ? [ign([-1.48, 47.05], '44140', 'Montbert', { type: 'municipality', name: 'Montbert' })]
+          : [ign([-1.49, 47.06], '44140', 'Montbert', { score: 0.68, name: '2 Rue de la Cure' })];
+      return { data: { features } };
+    });
+    const address = { address1: '2 rue de Cuba', zipCode: '44140', city: 'Montbert', country: 'FR' };
+    expect(await service.geocode(address)).toEqual({ status: 'notFound' });
+    expect(await service.geocodeOrTown(address)).toEqual({ status: 'approximate', lat: 47.05, lng: -1.48 });
   });
 
   it('falls back on the town of a vendor whose hamlet is unknown', async () => {

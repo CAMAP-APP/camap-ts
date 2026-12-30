@@ -230,7 +230,7 @@ export class ProductsResolver {
   ): Promise<void> {
     const catalog = await this.catalogsService.findOneById(catalogId);
     if (!catalog) throw new NotFoundException(`Catalog ${catalogId} does not exist`);
-    assertVendorNotLockedForUser(await catalog.vendor, currentUser);
+    assertVendorNotLockedForUser(await catalog.vendor, currentUser, { ownerOnly: true });
   }
 
   private async assertUserCanManageCatalog(

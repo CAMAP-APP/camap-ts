@@ -1,3 +1,8 @@
+import {
+  getPosition,
+  isLocationReliable,
+  LOCATION_MESSAGES,
+} from '@components/map/addressPosition.utils';
 import CircularProgressBox from '@components/utils/CircularProgressBox';
 import ConfirmDialog from '@components/utils/ConfirmDialog';
 import ApolloErrorAlert from '@components/utils/errors/ApolloErrorAlert';
@@ -18,7 +23,6 @@ import {
 } from '@mui/material';
 import { useCamapTranslation } from '@utils/hooks/use-camap-translation';
 import React from 'react';
-import { getPosition, isLocationReliable, LOCATION_MESSAGES } from './groupPlaces.utils';
 import PlaceForm from './PlaceForm';
 
 export interface GroupPlacesProps {
@@ -38,7 +42,7 @@ const formatPlaceAddress = ({ address1, address2, zipCode, city }: GroupPlaceFra
 
 /** Lieux de distribution d'un groupe, pour ses administrateurs */
 const GroupPlaces = ({ groupId }: GroupPlacesProps) => {
-  const { t } = useCamapTranslation({ t: 'group-places' });
+  const { t, tPosition } = useCamapTranslation({ t: 'group-places', tPosition: 'address-position' });
   const { data, error, refetch } = useGroupPlacesQuery({ variables: { groupId }, fetchPolicy: 'network-only' });
   // l'erreur est affichée depuis deleteError, onError évite un rejet non traité
   const [deletePlace, { error: deleteError, reset }] = useDeletePlaceMutation({ onError: () => undefined });
@@ -63,7 +67,7 @@ const GroupPlaces = ({ groupId }: GroupPlacesProps) => {
     setEdited(null);
     setMessage({
       severity: isLocationReliable(location) ? 'success' : 'warning',
-      text: locationMessage ? `${t('saved')} ${t(locationMessage)}` : t('saved'),
+      text: locationMessage ? `${t('saved')} ${tPosition(locationMessage)}` : t('saved'),
     });
     reload();
   };

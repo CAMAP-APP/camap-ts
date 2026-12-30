@@ -44,9 +44,23 @@ describe('assertVendorNotLockedForUser', () => {
     expect(() => assertVendorNotLockedForUser(makeVendor(VendorDisabledReason.Inactive), superAdmin)).not.toThrow();
   });
 
-  it('ne concerne pas les autres utilisateurs (leurs droits sont vérifiés ailleurs)', () => {
-    const coordinator = makeUser(3);
-    expect(() => assertVendorNotLockedForUser(makeVendor(VendorDisabledReason.Inactive, null), coordinator)).not.toThrow();
+  it.each([['sans propriétaire', null], ['revendiquée', OWNER_ID]])(
+    'refuse aussi au coordinateur d\'un groupe, fiche %s',
+    (_, userId) => {
+      const vendor = makeVendor(VendorDisabledReason.Inactive, userId);
+      expect(() => assertVendorNotLockedForUser(vendor, makeUser(3), { allowProfileEdit: true })).toThrow(ForbiddenException);
+    },
+  );
+
+  it('laisse le coordinateur compléter les informations légales', () => {
+    const vendor = makeVendor(VendorDisabledReason.IncompleteLegalInfos, null);
+    expect(() => assertVendorNotLockedForUser(vendor, makeUser(3), { allowProfileEdit: true })).not.toThrow();
+  });
+
+  it('produits et documents des catalogues : seul le propriétaire est bloqué', () => {
+    const vendor = makeVendor(VendorDisabledReason.Inactive);
+    expect(() => assertVendorNotLockedForUser(vendor, makeUser(3), { ownerOnly: true })).not.toThrow();
+    expect(() => assertVendorNotLockedForUser(vendor, owner, { ownerOnly: true })).toThrow(ForbiddenException);
   });
 
   it('raison IncompleteLegalInfos : la fiche reste modifiable', () => {

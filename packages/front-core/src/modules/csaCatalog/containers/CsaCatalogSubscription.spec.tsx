@@ -39,11 +39,13 @@ const ContextDefaults = ({
   endDate = '2099-12-31',
   hasAbsences = true,
   shareOwner = subscription.shareOwner,
+  constraints = '',
 }: {
   canEdit: boolean;
   endDate?: string;
   hasAbsences?: boolean;
   shareOwner?: RestCsaSubscription['shareOwner'];
+  constraints?: string;
 }) => {
   const context = React.useContext(CsaCatalogContext);
   const subscriptionAbsences = {
@@ -58,7 +60,7 @@ const ContextDefaults = ({
     <CsaCatalogContext.Provider
       value={{
         ...context,
-        subscription: { ...subscription, canEdit, endDate, shareOwner },
+        subscription: { ...subscription, canEdit, endDate, shareOwner, constraints },
         subscriptionAbsences: hasAbsences ? subscriptionAbsences : undefined,
       }}
     >
@@ -79,6 +81,16 @@ describe('CsaCatalogSubscription', () => {
   it('names the second member next to the share of the holder', () => {
     const view = render(<ContextDefaults canEdit shareOwner={subscription.user} />);
     expect(view.getByText('shareOf DURAND Adam / ZOLA Zoé')).toBeTruthy();
+  });
+
+  // the constraints contain the names of the products
+  it('shows the constraints without running the code they contain', () => {
+    const view = render(
+      <ContextDefaults canEdit constraints={'2 x Pain<br /><img src="x" onerror="window.essai=1">'} />,
+    );
+    const constraints = view.getByText(/2 x Pain/);
+    expect(constraints.querySelector('br')).toBeTruthy();
+    expect(constraints.innerHTML).not.toContain('onerror');
   });
 
   it('scrolls to the absences when the link asks for it', () => {

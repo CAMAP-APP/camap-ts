@@ -1,30 +1,24 @@
+import AddressPosition from '@components/map/AddressPosition';
 import ApolloErrorAlert from '@components/utils/errors/ApolloErrorAlert';
 import {
   GroupPlaceFragment,
   PlaceLocation,
   useCreatePlaceMutation,
-  useLocatePlaceAddressLazyQuery,
   useUpdatePlaceMutation,
 } from '@gql';
 import { LoadingButton } from '@mui/lab';
-import { Alert, Box, Button, Grid, MenuItem, TextField, TextFieldProps, Typography } from '@mui/material';
+import { Box, Button, Grid, MenuItem, TextField, TextFieldProps, Typography } from '@mui/material';
 import { useCamapTranslation } from '@utils/hooks/use-camap-translation';
 import { Form, Formik, useField } from 'formik';
 import React from 'react';
 import {
-  getAddressKey,
   getCountries,
-  getPosition,
-  isLocationReliable,
-  LOCATION_MESSAGES,
   PLACE_MAX_LENGTHS,
   PlaceFormValues,
   placeSchema,
-  toAddress,
   toFormValues,
   toPlaceInput,
 } from './groupPlaces.utils';
-import PlaceMap from './PlaceMap';
 
 interface PlaceFormProps {
   groupId: number;
@@ -58,14 +52,10 @@ const PlaceTextField = ({
 const PlaceForm = ({ groupId, place, onSaved, onCancel }: PlaceFormProps) => {
   const { t } = useCamapTranslation({ t: 'group-places' });
   const [initialValues] = React.useState(() => toFormValues(place));
-  const [location, setLocation] = React.useState<PlaceLocation | null>(null);
   // les erreurs sont affichées depuis `error`, onError évite un rejet non traité
   const [createPlace, { error: createError }] = useCreatePlaceMutation({ onError: () => undefined });
   const [updatePlace, { error: updateError }] = useUpdatePlaceMutation({ onError: () => undefined });
-  const [locateAddress, { loading: locating, error: locateError }] = useLocatePlaceAddressLazyQuery({
-    fetchPolicy: 'network-only',
-  });
-  const error = createError ?? updateError ?? locateError;
+  const error = createError ?? updateError;
 
   const save = async (values: PlaceFormValues) => {
     const input = toPlaceInput(values);
@@ -80,18 +70,7 @@ const PlaceForm = ({ groupId, place, onSaved, onCancel }: PlaceFormProps) => {
 
   return (
     <Formik initialValues={initialValues} validationSchema={placeSchema} onSubmit={onSubmit}>
-      {({ values, setValues, isSubmitting, handleChange }) => {
-        const locate = async (): Promise<void> => {
-          setLocation(null);
-          const { data } = await locateAddress({ variables: { groupId, address: toAddress(values) } });
-          if (!data) return;
-          setLocation(data.locatePlaceAddress.location);
-          const position = getPosition(data.locatePlaceAddress);
-          if (position) {
-            setValues((current) => ({ ...current, position, locatedAddress: getAddressKey(values) }));
-          }
-        };
-
+      {({ values, isSubmitting, handleChange }) => {
         return (
           <Form noValidate>
             <Typography variant="h3" component="h2" gutterBottom>
@@ -132,30 +111,7 @@ const PlaceForm = ({ groupId, place, onSaved, onCancel }: PlaceFormProps) => {
               </Grid>
 
               <Grid item xs={12}>
-                <LoadingButton
-                  variant="outlined"
-                  onClick={locate}
-                  loading={locating}
-                  disabled={!values.zipCode.trim() || !values.city.trim()}
-                >
-                  {t('locate')}
-                </LoadingButton>
-                <Typography variant="body2" sx={{ my: 1 }}>
-                  {t(values.position ? 'mapHelp' : 'mapHelpNoPosition')}
-                </Typography>
-                {location && (
-                  <Alert severity={isLocationReliable(location) ? 'success' : 'warning'} sx={{ mb: 1 }}>
-                    {t(LOCATION_MESSAGES[location] ?? '')}
-                  </Alert>
-                )}
-                <PlaceMap
-                  position={values.position}
-                  onChange={(position) => {
-                    setLocation(null);
-                    setValues((current) => ({ ...current, position, locatedAddress: null }));
-                  }}
-                />
-                <Typography variant="caption">{t('sources')}</Typography>
+                <AddressPosition />
               </Grid>
             </Grid>
 
@@ -165,7 +121,7 @@ const PlaceForm = ({ groupId, place, onSaved, onCancel }: PlaceFormProps) => {
               </Box>
             )}
             <Box mt={2} display="flex" gap={2}>
-              <LoadingButton type="submit" variant="contained" loading={isSubmitting} disabled={locating}>
+              <LoadingButton type="submit" variant="contained" loading={isSubmitting}>
                 {t('save')}
               </LoadingButton>
               <Button variant="outlined" onClick={onCancel} disabled={isSubmitting}>
