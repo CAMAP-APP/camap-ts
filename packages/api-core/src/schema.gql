@@ -797,6 +797,8 @@ type GroupPlace {
   lat: Float
   lng: Float
   isDeletable: Boolean!
+  distributionsCount: Int!
+  upcomingDistributionsCount: Int!
 }
 
 type SavePlaceResult {
@@ -995,7 +997,7 @@ type Mutation {
   createMessage(input: CreateMessageInput!): Message!
   createPlace(groupId: Int!, input: PlaceInput!): SavePlaceResult!
   updatePlace(id: Int!, input: PlaceInput!): SavePlaceResult!
-  deletePlace(id: Int!): Int!
+  deletePlace(id: Int!, moveToPlaceId: Int): Int!
   createGroup(input: CreateGroupInput!): CreateGroupResult!
 }
 

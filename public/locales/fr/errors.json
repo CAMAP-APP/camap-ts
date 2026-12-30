@@ -21,6 +21,8 @@
   "emailAlreadyRegistered": "Nous avons déjà un compte avec cette adresse courriel",
   "bruteForce": "Trop de tentatives de connexion échouées pour ce compte. Réessayez plus tard, ou utilisez « Mot de passe oublié ? ».",
   "placeUsedByDistributions": "Ce lieu ne peut pas être supprimé : il est utilisé par des distributions.",
+  "placeMoveInvalid": "Les distributions ne peuvent pas être déplacées vers ce lieu : choisissez un autre lieu du groupe.",
+  "placeMoveSameDate": "Rien n'a été modifié : une distribution existe déjà au même moment dans l'autre lieu ({{dates}}). Modifiez ou supprimez d'abord l'une des deux.",
   "placeCountryInvalid": "Le pays n'est pas valide",
   "Invalid time value": "La date n'est pas correcte",
   "unableToQuitGroupNegativeBalance": "Impossible de quitter le groupe {{groupName}} car votre solde est négatif ({{balance}})"

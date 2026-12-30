@@ -66,15 +66,17 @@ export class GroupPlacesResolver {
     return this.groupPlacesService.update(place, input);
   }
 
+  /** A place used by distributions is only deleted once they are moved to another place of the group. */
   @Mutation(() => Int)
   async deletePlace(
     @Args({ name: 'id', type: () => Int }) id: number,
+    @Args({ name: 'moveToPlaceId', type: () => Int, nullable: true }) moveToPlaceId: number | null,
     @CurrentUser() currentUser: UserEntity,
   ): Promise<number> {
     // the group of the place, never a group of the request
     const { groupId } = await this.groupPlacesService.findOne(id);
     await this.checkIsGroupAdmin(currentUser, groupId);
-    await this.groupPlacesService.delete(id);
+    await this.groupPlacesService.delete(id, moveToPlaceId);
     return id;
   }
 

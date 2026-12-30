@@ -38,5 +38,11 @@
   "saved": "Le lieu est enregistré.",
   "deleted": "Le lieu est supprimé.",
   "deleteTitle": "Supprimer un lieu",
-  "deleteMessage": "Supprimer le lieu « {{name}} » ?"
+  "deleteMessage": "Supprimer le lieu « {{name}} » ?",
+  "usedMessage": "Le lieu « {{name}} » est utilisé par des distributions (total : {{total}}, dont à venir : {{upcoming}}).",
+  "moveMessage": "Pour le supprimer, choisissez le lieu où les déplacer. Les distributions passées sont déplacées aussi, et les membres ne sont pas prévenus. Cette action est définitive.",
+  "noOtherPlace": "Pour le supprimer, créez d'abord un autre lieu, où déplacer ces distributions.",
+  "moveTo": "Déplacer les distributions vers",
+  "moveAndDelete": "Déplacer et supprimer",
+  "movedAndDeleted": "Les distributions sont déplacées et le lieu est supprimé."
 }

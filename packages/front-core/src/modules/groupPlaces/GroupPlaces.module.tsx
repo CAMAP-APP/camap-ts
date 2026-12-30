@@ -4,7 +4,6 @@ import {
   LOCATION_MESSAGES,
 } from '@components/map/addressPosition.utils';
 import CircularProgressBox from '@components/utils/CircularProgressBox';
-import ConfirmDialog from '@components/utils/ConfirmDialog';
 import ApolloErrorAlert from '@components/utils/errors/ApolloErrorAlert';
 import { GroupPlaceFragment, PlaceLocation, useDeletePlaceMutation, useGroupPlacesQuery } from '@gql';
 import {
@@ -23,6 +22,7 @@ import {
 } from '@mui/material';
 import { useCamapTranslation } from '@utils/hooks/use-camap-translation';
 import React from 'react';
+import DeletePlaceDialog from './DeletePlaceDialog';
 import PlaceForm from './PlaceForm';
 
 export interface GroupPlacesProps {
@@ -72,12 +72,14 @@ const GroupPlaces = ({ groupId }: GroupPlacesProps) => {
     reload();
   };
 
-  const onDelete = async (id: number): Promise<void> => {
+  const onDelete = async (id: number, moveToPlaceId: number | null): Promise<void> => {
     setToDelete(null);
     setMessage(null);
-    const result = await deletePlace({ variables: { id } });
-    if (result.data) setMessage({ severity: 'success', text: t('deleted') });
-    // un refus vient d'une distribution ajoutée entre-temps : la liste n'est plus à jour
+    const result = await deletePlace({ variables: { id, moveToPlaceId } });
+    if (result.data) {
+      setMessage({ severity: 'success', text: t(moveToPlaceId ? 'movedAndDeleted' : 'deleted') });
+    }
+    // après un refus aussi : une distribution a pu être ajoutée entre-temps
     reload();
   };
 
@@ -144,11 +146,9 @@ const GroupPlaces = ({ groupId }: GroupPlacesProps) => {
                       <Button size="small" variant="outlined" onClick={() => openForm(place)}>
                         {t('edit')}
                       </Button>
-                      {place.isDeletable && (
-                        <Button size="small" variant="outlined" color="error" onClick={() => setToDelete(place)}>
-                          {t('delete')}
-                        </Button>
-                      )}
+                      <Button size="small" variant="outlined" color="error" onClick={() => setToDelete(place)}>
+                        {t('delete')}
+                      </Button>
                     </Box>
                     {!place.isDeletable && <Typography variant="caption">{t('notDeletable')}</Typography>}
                   </TableCell>
@@ -165,14 +165,11 @@ const GroupPlaces = ({ groupId }: GroupPlacesProps) => {
       </Box>
 
       {toDelete && (
-        <ConfirmDialog
-          open
-          title={t('deleteTitle')}
-          message={t('deleteMessage', { name: toDelete.name })}
-          cancelButtonLabel={t('cancel')}
-          confirmButtonLabel={t('delete')}
+        <DeletePlaceDialog
+          place={toDelete}
+          otherPlaces={places.filter(({ id }) => id !== toDelete.id)}
           onCancel={() => setToDelete(null)}
-          onConfirm={() => onDelete(toDelete.id)}
+          onConfirm={(moveToPlaceId) => onDelete(toDelete.id, moveToPlaceId)}
         />
       )}
     </Box>

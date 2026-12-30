@@ -9,13 +9,14 @@ import {
   DistributionCycleEntity,
   DistributionCycleType,
 } from '../src/shop/entities/distribution-cycle.entity';
+import { DistributionEntity } from '../src/shop/entities/distribution.entity';
 import { MultiDistribEntity } from '../src/shop/entities/multi-distrib.entity';
 import { UserEntity } from '../src/users/models/user.entity';
 import { AccessContext, AccessProfile, describeAccess } from './access';
 import * as reference from './reference/places.hx.json';
 import { closeTestApp, initTestApp, TestContextHelper } from './utils';
 
-const FIELDS = 'id name address1 address2 zipCode city country lat lng isDeletable';
+const FIELDS = 'id name address1 address2 zipCode city country lat lng isDeletable distributionsCount upcomingDistributionsCount';
 const GROUP_PLACES = `query($groupId: Int!) { groupPlaces(groupId: $groupId) { ${FIELDS} } }`;
 const LOCATE = `query($address: PlaceAddressInput!) {
   locateAddress(address: $address) { location lat lng }
@@ -27,6 +28,8 @@ const UPDATE = `mutation($id: Int!, $input: PlaceInput!) {
   updatePlace(id: $id, input: $input) { location place { ${FIELDS} } }
 }`;
 const DELETE = 'mutation($id: Int!) { deletePlace(id: $id) }';
+const MOVE_AND_DELETE =
+  'mutation($id: Int!, $to: Int!) { deletePlace(id: $id, moveToPlaceId: $to) }';
 
 const ADDRESS = {
   address1: '1 rue de la Paix',
@@ -149,6 +152,23 @@ describe('Places of a group (e2e)', () => {
       expectUnchanged: async (context) => expect(await getPlaces(context)).toHaveLength(2),
     });
 
+    describe('with a move', () => {
+      describeAccess('deletePlace', () => helper, {
+        query: MOVE_AND_DELETE,
+        variables: async (context) => {
+          const id = await genGroupPlace(context);
+          await context.generators.genMultiDistrib({ groupIdOrEntity: context.group, placeIdOrEntity: id });
+          const [main] = await getPlaces(context);
+          return { id, to: main.id };
+        },
+        allowed: ADMINISTRATORS,
+        expectUnchanged: async (context) => {
+          const [, place] = await getPlaces(context);
+          expect(await repository(MultiDistribEntity).count({ placeId: place.id })).toBe(1);
+        },
+      });
+    });
+
     it.each(['Membership', 'ContractAdmin', 'Messages'])(
       'denies a manager with the %s right only',
       async (right) => {
@@ -257,6 +277,80 @@ describe('Places of a group (e2e)', () => {
 
     const { errors } = await send(DELETE, { id });
     expect(errors?.[0]?.message).toBe('placeUsedByDistributions');
+  });
+
+  describe('deletion with a move to another place', () => {
+    const PAST = new Date(2020, 0, 8, 18);
+    const FUTURE = new Date(2090, 0, 8, 18);
+    const move = (id: number, to: number) => send(MOVE_AND_DELETE, { id, to });
+    const genGeneral = (placeId: number, distribStartDate: Date) =>
+      generators.genMultiDistrib({ groupIdOrEntity: group, placeIdOrEntity: placeId, distribStartDate });
+
+    it('moves the past and coming distributions, the cycles and the main place', async () => {
+      const [old, target] = [await genPlace(), await genPlace({ name: 'Halle' })];
+      const past = await genGeneral(old.id, PAST);
+      const coming = await genGeneral(old.id, FUTURE);
+      const distribution = await generators.genDistribution({ multiDistribIdOrEntity: coming, placeIdOrEntity: old.id });
+      const { id: cycleId } = await repository(DistributionCycleEntity).save({
+        cycleType: DistributionCycleType.Weekly,
+        groupId: group.id,
+        placeId: old.id,
+        raw_startDate: PAST,
+        raw_endDate: PAST,
+        raw_startHour: PAST,
+        raw_endHour: PAST,
+        raw_openingHour: PAST,
+        raw_closingHour: PAST,
+      });
+      await repository(GroupEntity).update(group.id, { placeId: old.id });
+
+      const before = await send(GROUP_PLACES, { groupId: group.id });
+      expect(before.data.groupPlaces).toEqual([
+        expect.objectContaining({ id: target.id, distributionsCount: 0, upcomingDistributionsCount: 0 }),
+        expect.objectContaining({ id: old.id, distributionsCount: 2, upcomingDistributionsCount: 1 }),
+      ]);
+
+      const { errors } = await move(old.id, target.id);
+      expect(errors).toBeUndefined();
+      expect(await placesRepo.findOne(old.id)).toBeUndefined();
+      const moved = [
+        await repository(MultiDistribEntity).findOne(past.id),
+        await repository(MultiDistribEntity).findOne(coming.id),
+        await repository(DistributionEntity).findOne(distribution.id),
+        await repository(DistributionCycleEntity).findOne(cycleId),
+        await repository(GroupEntity).findOne(group.id),
+      ];
+      expect(moved.map((entity) => entity?.placeId)).toEqual(Array(5).fill(target.id));
+      expect((await repository(MultiDistribEntity).findOne(past.id)).raw_distribStartDate).toEqual(PAST);
+    });
+
+    it('changes nothing when both places have a distribution at the same time', async () => {
+      const [old, target] = [await genPlace(), await genPlace()];
+      const [same, other] = [await genGeneral(old.id, FUTURE), await genGeneral(old.id, PAST)];
+      await genGeneral(target.id, FUTURE);
+
+      const { errors } = await move(old.id, target.id);
+      expect(errors?.[0]?.message).toBe('placeMoveSameDate');
+      expect(errors?.[0]?.extensions?.originalError).toMatchObject({ options: { dates: '08/01/2090 18:00' } });
+      expect(await countPlaces()).toBe(2);
+      for (const { id } of [same, other]) {
+        expect((await repository(MultiDistribEntity).findOne(id)).placeId).toBe(old.id);
+      }
+    });
+
+    it.each(['another group', 'the same place', 'an unknown place'])('refuses %s', async (name) => {
+      const old = await genPlace();
+      const { id } = await genGeneral(old.id, FUTURE);
+      const otherPlace = await generators.genPlace({});
+      const targets: Record<string, number> = {
+        'another group': otherPlace.id,
+        'the same place': old.id,
+        'an unknown place': 999999,
+      };
+      const { errors } = await move(old.id, targets[name]);
+      expect(errors?.[0]?.message).toBe('placeMoveInvalid');
+      expect((await repository(MultiDistribEntity).findOne(id)).placeId).toBe(old.id);
+    });
   });
 
   it('lists the places of the group only', async () => {
