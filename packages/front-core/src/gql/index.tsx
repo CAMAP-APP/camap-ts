@@ -184,6 +184,17 @@ export type CreateCatalogInput = {
   vendorId: Scalars['Int'];
 };
 
+export type CreateGroupInput = {
+  name: Scalars['String'];
+  place: PlaceInput;
+};
+
+export type CreateGroupResult = {
+  __typename?: 'CreateGroupResult';
+  groupId: Scalars['Int'];
+  location: PlaceLocation;
+};
+
 export type CreateMembershipInput = {
   date: Scalars['DateTime'];
   distributionId?: InputMaybe<Scalars['Int']>;
@@ -634,6 +645,7 @@ export type Mutation = {
   consolidateVendors: Scalars['Boolean'];
   createCatalog: Scalars['Int'];
   createDocument: EntityFile;
+  createGroup: CreateGroupResult;
   createMembership: Membership;
   createMemberships: CreateMembershipsResponse;
   createMessage: Message;
@@ -709,6 +721,11 @@ export type MutationCreateDocumentArgs = {
   fileName: Scalars['String'];
   name?: InputMaybe<Scalars['String']>;
   visibility: Scalars['String'];
+};
+
+
+export type MutationCreateGroupArgs = {
+  input: CreateGroupInput;
 };
 
 
@@ -2102,6 +2119,13 @@ export type GetCatalogSubscriptionsQueryVariables = Exact<{
 
 
 export type GetCatalogSubscriptionsQuery = { __typename?: 'Query', catalog: { __typename?: 'Catalog', id: number, type: CatalogType, name: string, subscriptions: Array<{ __typename?: 'CsaSubscriptionType', id: number, startDate: any, endDate: any, user: { __typename?: 'User', id: number, firstName: string, lastName: string } }> } };
+
+export type CreateGroupMutationVariables = Exact<{
+  input: CreateGroupInput;
+}>;
+
+
+export type CreateGroupMutation = { __typename?: 'Mutation', createGroup: { __typename?: 'CreateGroupResult', groupId: number, location: PlaceLocation } };
 
 export type GroupDisabledQueryVariables = Exact<{
   id: Scalars['Int'];
@@ -4181,6 +4205,40 @@ export function useGetCatalogSubscriptionsLazyQuery(baseOptions?: ApolloReactHoo
 export type GetCatalogSubscriptionsQueryHookResult = ReturnType<typeof useGetCatalogSubscriptionsQuery>;
 export type GetCatalogSubscriptionsLazyQueryHookResult = ReturnType<typeof useGetCatalogSubscriptionsLazyQuery>;
 export type GetCatalogSubscriptionsQueryResult = Apollo.QueryResult<GetCatalogSubscriptionsQuery, GetCatalogSubscriptionsQueryVariables>;
+export const CreateGroupDocument = gql`
+    mutation CreateGroup($input: CreateGroupInput!) {
+  createGroup(input: $input) {
+    groupId
+    location
+  }
+}
+    `;
+export type CreateGroupMutationFn = Apollo.MutationFunction<CreateGroupMutation, CreateGroupMutationVariables>;
+
+/**
+ * __useCreateGroupMutation__
+ *
+ * To run a mutation, you first call `useCreateGroupMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useCreateGroupMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [createGroupMutation, { data, loading, error }] = useCreateGroupMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useCreateGroupMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<CreateGroupMutation, CreateGroupMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<CreateGroupMutation, CreateGroupMutationVariables>(CreateGroupDocument, options);
+      }
+export type CreateGroupMutationHookResult = ReturnType<typeof useCreateGroupMutation>;
+export type CreateGroupMutationResult = Apollo.MutationResult<CreateGroupMutation>;
+export type CreateGroupMutationOptions = Apollo.BaseMutationOptions<CreateGroupMutation, CreateGroupMutationVariables>;
 export const GroupDisabledDocument = gql`
     query groupDisabled($id: Int!) {
   groupPreview(id: $id) {
