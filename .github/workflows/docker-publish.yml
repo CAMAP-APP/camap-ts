@@ -103,5 +103,3 @@ jobs:
             ${{ env.IMAGE_NAME }}:${{ steps.ver.outputs.major_minor }}
             ${{ env.IMAGE_NAME }}:${{ steps.ver.outputs.major }}
             ${{ env.IMAGE_NAME }}:latest
-          cache-from: type=gha,scope=camap-ts
-          cache-to:   type=gha,scope=camap-ts,mode=max
