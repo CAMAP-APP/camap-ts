@@ -20,11 +20,13 @@ import { DistributionsOfMultiDistribLoader } from './loaders/distributions.loade
 import { MultiDistribsLoader } from './loaders/multiDistribs.loader';
 import { AttendanceListResolver } from './resolvers/attendance-list.resolver';
 import { CatalogDistributionsResolver } from './resolvers/catalog-distributions.resolver';
+import { CatalogSummaryResolver } from './resolvers/catalog-summary.resolver';
 import { DistributionCyclesResolver } from './resolvers/distribution-cycles.resolver';
 import { DistributionsResolver } from './resolvers/distributions.resolver';
 import { MultiDistribsResolver } from './resolvers/multi-distribs.resolver';
 import { OrdersResolver } from './resolvers/orders.resolver';
 import { CatalogDistributionsService } from './services/catalog-distributions.service';
+import { CatalogSummaryService } from './services/catalog-summary.service';
 import { DistributionCyclesService } from './services/distribution-cycles.service';
 import { DistributionsService } from './services/distributions.service';
 import { MultiDistribsService } from './services/multi-distribs.service';
@@ -56,6 +58,8 @@ import { UserOrdersService } from './services/user-orders.service';
     DistributionCyclesService,
     CatalogDistributionsService,
     CatalogDistributionsResolver,
+    CatalogSummaryService,
+    CatalogSummaryResolver,
     DistributionsResolver,
     MultiDistribsResolver,
     AttendanceListResolver,

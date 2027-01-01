@@ -388,7 +388,8 @@ export class CatalogDistributionsService {
     });
   }
 
-  private async countOrders(distributionIds: number[]): Promise<Map<number, number>> {
+  /** Members with an order, by distribution */
+  async countOrders(distributionIds: number[]): Promise<Map<number, number>> {
     if (distributionIds.length === 0) return new Map();
     const rows = await this.multiDistribsRepo.manager
       .createQueryBuilder(UserOrderEntity, 'o')
