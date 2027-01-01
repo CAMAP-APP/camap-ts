@@ -17,10 +17,10 @@ import { VendorDisabledReason } from '../src/vendors/entities/vendor.entity';
 import { closeTestApp, initTestApp, TestContextHelper } from './utils';
 
 const QUERY = `query($catalogId: Int!) { catalogSummary(catalogId: $catalogId) {
-  catalogId isClassic startDate endDate isEnded
+  catalogId isClassic startDate endDate isEnded distribMinOrdersTotal catalogMinOrdersTotal absences { maxCount startDate endDate }
   contact { name email phone } contactMemberId vendor { name email phone } vendorPageId activeProductsCount
   distributionsCount pastDistributionsCount
-  nextDistribution { distributionId start end placeName ordersCount ordersTotal orderEnd }
+  nextDistribution { distributionId start end placeName ordersCount ordersTotal absencesCount orderEnd }
   subscriptionsCount alternatingSubscriptionsCount
   payments { ordersTotal paymentsTotal dueTotal overpaidTotal debtorsCount areClosed isOverdue }
   vacancies { multiDistribId start roleNames }
@@ -160,6 +160,9 @@ describe('Summary of a catalog (e2e)', () => {
       startDate: '2026-01-02',
       endDate: '2099-03-04',
       isEnded: false,
+      distribMinOrdersTotal: 0,
+      catalogMinOrdersTotal: 0,
+      absences: null,
       contact: null,
       vendor: { name: 'Ferme', email: 'ferme@example.org', phone: null },
       activeProductsCount: 0,
@@ -181,6 +184,46 @@ describe('Summary of a catalog (e2e)', () => {
     const summary = await getSummary(catalog);
     expect(summary.contact).toMatchObject({ name: 'MARTIN Ada', email: contact.email, phone: '0102030405' });
     expect(summary.activeProductsCount).toBe(1);
+  });
+
+  describe('rules of the contract', () => {
+    const period = { absencesStartDate: new Date(2027, 1, 1), absencesEndDate: new Date(2027, 3, 30, 23, 59, 59) };
+    const absences = { maxCount: 2, startDate: '2027-02-01', endDate: '2027-04-30' };
+
+    it('gives the minimums and the absences of a variable contract', async () => {
+      const catalog = await genCatalog({ distribMinOrdersTotal: 10, absentDistribsMaxNb: 2 });
+      await repository(CatalogEntity).update(catalog.id, { catalogMinOrdersTotal: 150, ...period });
+      expect(await getSummary(catalog)).toMatchObject({ distribMinOrdersTotal: 10, catalogMinOrdersTotal: 150, absences });
+    });
+
+    it('has no absence in a variable contract without minimum on each distribution', async () => {
+      const catalog = await genCatalog({ absentDistribsMaxNb: 2 });
+      await repository(CatalogEntity).update(catalog.id, period);
+      expect((await getSummary(catalog)).absences).toBeNull();
+    });
+
+    it('gives the absences of a classic contract, which has no minimum', async () => {
+      const catalog = await genCatalog({
+        type: CatalogType.TYPE_CONSTORDERS,
+        distribMinOrdersTotal: 10,
+        absentDistribsMaxNb: 2,
+      });
+      await repository(CatalogEntity).update(catalog.id, period);
+      expect(await getSummary(catalog)).toMatchObject({ distribMinOrdersTotal: 0, absences });
+    });
+
+    it('counts the absences on the next distribution', async () => {
+      const catalog = await genCatalog({ type: CatalogType.TYPE_CONSTORDERS, absentDistribsMaxNb: 1 });
+      await repository(CatalogEntity).update(catalog.id, period);
+      const [next, later] = [await genDate(catalog, 5), await genDate(catalog, 12)].map(
+        ({ distribution }) => distribution.id,
+      );
+      // as camap-hx, the absences beyond the maximum are ignored
+      for (const absentDistribIds of [[next], [later], [later, next], []]) {
+        await generators.genCsaSubscription({ catalogIdOrEntity: catalog, absentDistribIds });
+      }
+      expect((await getSummary(catalog)).nextDistribution.absencesCount).toBe(1);
+    });
   });
 
   it('links to the contact only for those who can open the page of a member', async () => {

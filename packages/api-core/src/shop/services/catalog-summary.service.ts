@@ -5,8 +5,10 @@ import { addDays, startOfDay, subDays } from 'date-fns';
 import { utcToZonedTime } from 'date-fns-tz';
 import { In, Repository } from 'typeorm';
 import { TZ_PARIS } from '../../common/constants';
+import { parseAbsentDistribIds } from '../../default-orders/default-orders';
 import { CsaSubscriptionEntity } from '../../groups/entities/csa-subscription.entity';
 import { UserGroupsService } from '../../groups/services/user-groups.service';
+import { hasAbsencesManagement } from '../../groups/subscription-contract/subscription-contract.builder';
 import { VolunteersService } from '../../groups/services/volunteers.service';
 import {
   SubscriptionShare,
@@ -71,6 +73,15 @@ export class CatalogSummaryService {
       startDate: toDay(catalog.startDate),
       endDate: toDay(catalog.endDate),
       isEnded: addDays(startOfDay(catalog.endDate), 1) <= rawNow,
+      distribMinOrdersTotal: isClassic(catalog) ? 0 : catalog.distribMinOrdersTotal,
+      catalogMinOrdersTotal: isClassic(catalog) ? 0 : catalog.catalogMinOrdersTotal,
+      absences: hasAbsencesManagement(catalog)
+        ? {
+            maxCount: catalog.absentDistribsMaxNb,
+            startDate: toDay(catalog.absencesStartDate),
+            endDate: toDay(catalog.absencesEndDate),
+          }
+        : null,
       contact: contact
         ? { name: formatUserName(contact), email: contact.email || null, phone: contact.phone || null }
         : null,
@@ -80,7 +91,7 @@ export class CatalogSummaryService {
       activeProductsCount: await manager.count(ProductEntity, { where: { catalogId: catalog.id, active: true } }),
       distributionsCount: participations.length,
       pastDistributionsCount: participations.length - upcoming.length,
-      nextDistribution: upcoming.length ? await this.getDistribution(catalog, upcoming[0], subscriptionIds) : null,
+      nextDistribution: upcoming.length ? await this.getDistribution(catalog, upcoming[0], subscriptions) : null,
       subscriptionsCount: subscriptions.length,
       alternatingSubscriptionsCount: subscriptions.filter(({ userId2 }) => userId2).length,
       payments: await this.getPayments(catalog, subscriptionIds, now),
@@ -116,11 +127,14 @@ export class CatalogSummaryService {
   private async getDistribution(
     catalog: CatalogEntity,
     { distribution, multiDistrib }: Participation,
-    subscriptionIds: number[],
+    subscriptions: CsaSubscriptionEntity[],
   ): Promise<CatalogSummaryDistribution> {
     const { id, raw_orderEndDate, orderEndDate } = distribution;
     const ordersCounts = await this.catalogDistributionsService.countOrders([id]);
-    const ordersTotals = await this.subscriptionSharesService.getOrdersTotals(subscriptionIds, id);
+    const ordersTotals = await this.subscriptionSharesService.getOrdersTotals(
+      subscriptions.map((subscription) => subscription.id),
+      id,
+    );
     const totals = [...(ordersTotals.get(id)?.values() ?? [])];
     return {
       distributionId: id,
@@ -129,6 +143,9 @@ export class CatalogSummaryService {
       placeName: (await multiDistrib.place)?.name ?? '',
       ordersCount: ordersCounts.get(id) ?? 0,
       ordersTotal: roundPrice(totals.reduce((sum, total) => sum + total, 0)),
+      absencesCount: subscriptions.filter(({ absentDistribIds }) =>
+        parseAbsentDistribIds(absentDistribIds, catalog.absentDistribsMaxNb).includes(id),
+      ).length,
       orderEnd: !isClassic(catalog) && raw_orderEndDate ? orderEndDate : null,
     };
   }

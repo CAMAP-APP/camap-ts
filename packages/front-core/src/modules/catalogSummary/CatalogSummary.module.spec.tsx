@@ -37,6 +37,9 @@ const SUMMARY: Summary = {
   startDate: '2098-12-02',
   endDate: '2099-04-01',
   isEnded: false,
+  distribMinOrdersTotal: 0,
+  catalogMinOrdersTotal: 0,
+  absences: null,
   contact: { __typename: 'CatalogSummaryContact', name: 'MARTIN Ada', email: 'ada@example.org', phone: null },
   contactMemberId: 5,
   vendor: { __typename: 'CatalogSummaryContact', name: 'Ferme', email: null, phone: '01 02 03 04 05' },
@@ -52,6 +55,7 @@ const SUMMARY: Summary = {
     placeName: 'Salle des fêtes',
     ordersCount: 18,
     ordersTotal: 342,
+    absencesCount: 0,
     orderEnd: null,
   },
   subscriptionsCount: 24,
@@ -122,6 +126,35 @@ describe('CatalogSummary', () => {
     expect(getHref(view, 'details.activeProducts 12')).toBe('/contractAdmin/products/1');
     expect(getHref(view, 'actions.edit')).toBe('/contractAdmin/edit/1');
     expect(getHref(view, 'actions.duplicate')).toBe('/contractAdmin/duplicate/1');
+  });
+
+  it('shows the minimums and the absences only when there are some', async () => {
+    const view = await show();
+    expect(view.queryByText(/Minimum|absences/)).toBeNull();
+    cleanup();
+
+    const { nextDistribution } = SUMMARY;
+    const complete = await show({
+      distribMinOrdersTotal: 10,
+      catalogMinOrdersTotal: 150,
+      absences: {
+        __typename: 'CatalogSummaryAbsences',
+        maxCount: 2,
+        startDate: '2099-02-01',
+        endDate: '2099-03-30',
+      },
+      nextDistribution: nextDistribution && { ...nextDistribution, absencesCount: 3 },
+    });
+    complete.getByText(/^subscriptions.distribMinimum 10/);
+    complete.getByText(/^subscriptions.catalogMinimum 150/);
+    complete.getByText('subscriptions.absences 2 1 févr. 2099 30 mars 2099');
+    complete.getByText('nextDistribution.absences 3');
+    cleanup();
+
+    const single = await show({ subscriptionsCount: 0, catalogMinOrdersTotal: 150 });
+    single.getByText('subscriptions.none');
+    single.getByText(/^subscriptions.catalogMinimum 150/);
+    expect(single.queryByText(/^subscriptions.distribMinimum/)).toBeNull();
   });
 
   it('does not link to pages the user cannot open', async () => {

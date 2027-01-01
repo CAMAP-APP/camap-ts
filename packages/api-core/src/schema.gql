@@ -368,6 +368,7 @@ type CatalogSummaryDistribution {
   placeName: String!
   ordersCount: Int!
   ordersTotal: Float!
+  absencesCount: Int!
   orderEnd: DateTime
 }
 
@@ -387,12 +388,21 @@ type CatalogSummaryVacancy {
   roleNames: [String!]!
 }
 
+type CatalogSummaryAbsences {
+  maxCount: Int!
+  startDate: String!
+  endDate: String!
+}
+
 type CatalogSummary {
   catalogId: Int!
   isClassic: Boolean!
   startDate: String!
   endDate: String!
   isEnded: Boolean!
+  distribMinOrdersTotal: Float!
+  catalogMinOrdersTotal: Float!
+  absences: CatalogSummaryAbsences
   contact: CatalogSummaryContact
   contactMemberId: Int
   vendor: CatalogSummaryContact!

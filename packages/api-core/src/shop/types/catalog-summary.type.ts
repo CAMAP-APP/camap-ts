@@ -33,6 +33,10 @@ export class CatalogSummaryDistribution {
   @Field(() => Float)
   ordersTotal: number;
 
+  /** Subscriptions with an absence on this date */
+  @Field(() => Int)
+  absencesCount: number;
+
   /** null for a classic contract, whose orders are set by the subscriptions */
   @Field(() => Date, { nullable: true })
   orderEnd: Date | null;
@@ -77,6 +81,21 @@ export class CatalogSummaryVacancy {
   roleNames: string[];
 }
 
+@ObjectType()
+export class CatalogSummaryAbsences {
+  /** Number of absences allowed to each subscription */
+  @Field(() => Int)
+  maxCount: number;
+
+  /** yyyy-MM-dd */
+  @Field()
+  startDate: string;
+
+  /** yyyy-MM-dd */
+  @Field()
+  endDate: string;
+}
+
 /** Where a catalog stands, for those who manage it */
 @ObjectType()
 export class CatalogSummary {
@@ -96,6 +115,18 @@ export class CatalogSummary {
 
   @Field()
   isEnded: boolean;
+
+  /** Minimum of the orders of a variable contract on each distribution, 0 without one */
+  @Field(() => Float)
+  distribMinOrdersTotal: number;
+
+  /** Minimum of the orders of a variable contract over its duration, 0 without one */
+  @Field(() => Float)
+  catalogMinOrdersTotal: number;
+
+  /** null when no absence is allowed */
+  @Field(() => CatalogSummaryAbsences, { nullable: true })
+  absences: CatalogSummaryAbsences | null;
 
   @Field(() => CatalogSummaryContact, { nullable: true })
   contact: CatalogSummaryContact | null;

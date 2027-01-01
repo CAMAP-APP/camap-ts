@@ -175,11 +175,14 @@ export type CatalogHomeVisibility = {
 
 export type CatalogSummary = {
   __typename?: 'CatalogSummary';
+  absences?: Maybe<CatalogSummaryAbsences>;
   activeProductsCount: Scalars['Int'];
   alternatingSubscriptionsCount: Scalars['Int'];
   catalogId: Scalars['Int'];
+  catalogMinOrdersTotal: Scalars['Float'];
   contact?: Maybe<CatalogSummaryContact>;
   contactMemberId?: Maybe<Scalars['Int']>;
+  distribMinOrdersTotal: Scalars['Float'];
   distributionsCount: Scalars['Int'];
   endDate: Scalars['String'];
   isClassic: Scalars['Boolean'];
@@ -194,6 +197,13 @@ export type CatalogSummary = {
   vendorPageId?: Maybe<Scalars['Int']>;
 };
 
+export type CatalogSummaryAbsences = {
+  __typename?: 'CatalogSummaryAbsences';
+  endDate: Scalars['String'];
+  maxCount: Scalars['Int'];
+  startDate: Scalars['String'];
+};
+
 export type CatalogSummaryContact = {
   __typename?: 'CatalogSummaryContact';
   email?: Maybe<Scalars['String']>;
@@ -203,6 +213,7 @@ export type CatalogSummaryContact = {
 
 export type CatalogSummaryDistribution = {
   __typename?: 'CatalogSummaryDistribution';
+  absencesCount: Scalars['Int'];
   distributionId: Scalars['Int'];
   end: Scalars['DateTime'];
   orderEnd?: Maybe<Scalars['DateTime']>;
@@ -2230,7 +2241,7 @@ export type CatalogSummaryQueryVariables = Exact<{
 }>;
 
 
-export type CatalogSummaryQuery = { __typename?: 'Query', catalogSummary: { __typename?: 'CatalogSummary', catalogId: number, isClassic: boolean, startDate: string, endDate: string, isEnded: boolean, contactMemberId?: number | null, vendorPageId?: number | null, activeProductsCount: number, distributionsCount: number, pastDistributionsCount: number, subscriptionsCount: number, alternatingSubscriptionsCount: number, contact?: { __typename?: 'CatalogSummaryContact', name: string, email?: string | null, phone?: string | null } | null, vendor: { __typename?: 'CatalogSummaryContact', name: string, email?: string | null, phone?: string | null }, nextDistribution?: { __typename?: 'CatalogSummaryDistribution', distributionId: number, start: any, end: any, placeName: string, ordersCount: number, ordersTotal: number, orderEnd?: any | null } | null, payments: { __typename?: 'CatalogSummaryPayments', ordersTotal: number, paymentsTotal: number, dueTotal: number, overpaidTotal: number, debtorsCount: number, areClosed: boolean, isOverdue: boolean }, vacancies: Array<{ __typename?: 'CatalogSummaryVacancy', multiDistribId: number, start: any, roleNames: Array<string> }> } };
+export type CatalogSummaryQuery = { __typename?: 'Query', catalogSummary: { __typename?: 'CatalogSummary', catalogId: number, isClassic: boolean, startDate: string, endDate: string, isEnded: boolean, distribMinOrdersTotal: number, catalogMinOrdersTotal: number, contactMemberId?: number | null, vendorPageId?: number | null, activeProductsCount: number, distributionsCount: number, pastDistributionsCount: number, subscriptionsCount: number, alternatingSubscriptionsCount: number, absences?: { __typename?: 'CatalogSummaryAbsences', maxCount: number, startDate: string, endDate: string } | null, contact?: { __typename?: 'CatalogSummaryContact', name: string, email?: string | null, phone?: string | null } | null, vendor: { __typename?: 'CatalogSummaryContact', name: string, email?: string | null, phone?: string | null }, nextDistribution?: { __typename?: 'CatalogSummaryDistribution', distributionId: number, start: any, end: any, placeName: string, ordersCount: number, ordersTotal: number, absencesCount: number, orderEnd?: any | null } | null, payments: { __typename?: 'CatalogSummaryPayments', ordersTotal: number, paymentsTotal: number, dueTotal: number, overpaidTotal: number, debtorsCount: number, areClosed: boolean, isOverdue: boolean }, vacancies: Array<{ __typename?: 'CatalogSummaryVacancy', multiDistribId: number, start: any, roleNames: Array<string> }> } };
 
 export type CatalogHomeVisibilityQueryVariables = Exact<{
   catalogId: Scalars['Int'];
@@ -4156,6 +4167,13 @@ export const CatalogSummaryDocument = gql`
     startDate
     endDate
     isEnded
+    distribMinOrdersTotal
+    catalogMinOrdersTotal
+    absences {
+      maxCount
+      startDate
+      endDate
+    }
     contact {
       name
       email
@@ -4178,6 +4196,7 @@ export const CatalogSummaryDocument = gql`
       placeName
       ordersCount
       ordersTotal
+      absencesCount
       orderEnd
     }
     subscriptionsCount

@@ -5,6 +5,13 @@ query CatalogSummary($catalogId: Int!) {
     startDate
     endDate
     isEnded
+    distribMinOrdersTotal
+    catalogMinOrdersTotal
+    absences {
+      maxCount
+      startDate
+      endDate
+    }
     contact {
       name
       email
@@ -27,6 +34,7 @@ query CatalogSummary($catalogId: Int!) {
       placeName
       ordersCount
       ordersTotal
+      absencesCount
       orderEnd
     }
     subscriptionsCount

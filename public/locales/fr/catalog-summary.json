@@ -24,6 +24,8 @@
     "orders": "{{count}} commande, {{amount}}",
     "orders_plural": "{{count}} commandes, {{amount}}",
     "noOrder": "Aucune commande",
+    "absences": "{{count}} absent",
+    "absences_plural": "{{count}} absents",
     "ordersCloseOn": "Commandes ouvertes jusqu'au {{date}}",
     "ordersClosedOn": "Commandes fermées depuis le {{date}}"
   },
@@ -33,7 +35,11 @@
     "count_plural": "{{count}} souscriptions",
     "none": "Aucune souscription",
     "alternating": "dont {{count}} alternée",
-    "alternating_plural": "dont {{count}} alternées"
+    "alternating_plural": "dont {{count}} alternées",
+    "distribMinimum": "Minimum par distribution : {{amount}}",
+    "catalogMinimum": "Minimum sur la durée du contrat : {{amount}}",
+    "absences": "{{count}} absence autorisée, du {{start}} au {{end}}",
+    "absences_plural": "{{count}} absences autorisées, du {{start}} au {{end}}"
   },
   "payments": {
     "title": "Paiements",

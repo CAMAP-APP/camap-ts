@@ -23,6 +23,7 @@ export interface CatalogSummaryProps {
 type Contact = CatalogSummaryQuery['catalogSummary']['vendor'];
 
 const DAY_FORMAT = 'd MMMM yyyy';
+const SHORT_DAY_FORMAT = 'd MMM yyyy';
 const DAY_TIME_FORMAT = "EEEE d MMMM 'à' H'h'mm";
 
 const ContactDetails = ({ contact: { name, email, phone }, href }: { contact: Contact; href: string | null }) => (
@@ -52,12 +53,12 @@ const CatalogSummary = ({ catalogId, deleteToken }: CatalogSummaryProps) => {
   if (!data) return <CircularProgressBox />;
 
   const summary = data.catalogSummary;
-  const { isClassic, nextDistribution, payments, contact, contactMemberId, vendorPageId, distributionsCount, pastDistributionsCount } = summary;
+  const { isClassic, absences, nextDistribution, payments, contact, contactMemberId, vendorPageId, distributionsCount, pastDistributionsCount } = summary;
   const endDate = formatDateFr(parseISO(summary.endDate), DAY_FORMAT);
 
   const renderNextDistribution = () => {
     if (!nextDistribution) return <Typography>{t('nextDistribution.none')}</Typography>;
-    const { start, end, placeName, ordersCount, ordersTotal, orderEnd } = nextDistribution;
+    const { start, end, placeName, ordersCount, ordersTotal, absencesCount, orderEnd } = nextDistribution;
     const closing = orderEnd ? new Date(orderEnd) : null;
     return (
       <>
@@ -76,6 +77,7 @@ const CatalogSummary = ({ catalogId, deleteToken }: CatalogSummaryProps) => {
             ? t('nextDistribution.orders', { count: ordersCount, amount: formatCurrency(ordersTotal) })
             : t('nextDistribution.noOrder')}
         </Typography>
+        {absencesCount > 0 && <Typography>{t('nextDistribution.absences', { count: absencesCount })}</Typography>}
         {closing && (
           <Typography color="text.secondary">
             {t(closing > new Date() ? 'nextDistribution.ordersCloseOn' : 'nextDistribution.ordersClosedOn', {
@@ -88,13 +90,33 @@ const CatalogSummary = ({ catalogId, deleteToken }: CatalogSummaryProps) => {
   };
 
   const renderSubscriptions = () => {
-    const { subscriptionsCount, alternatingSubscriptionsCount } = summary;
-    if (subscriptionsCount === 0) return <Typography>{t('subscriptions.none')}</Typography>;
+    const { subscriptionsCount, alternatingSubscriptionsCount, distribMinOrdersTotal, catalogMinOrdersTotal } = summary;
     return (
       <>
-        <Typography fontWeight="bold">{t('subscriptions.count', { count: subscriptionsCount })}</Typography>
+        <Typography fontWeight={subscriptionsCount > 0 ? 'bold' : undefined}>
+          {subscriptionsCount > 0 ? t('subscriptions.count', { count: subscriptionsCount }) : t('subscriptions.none')}
+        </Typography>
         {alternatingSubscriptionsCount > 0 && (
           <Typography>{t('subscriptions.alternating', { count: alternatingSubscriptionsCount })}</Typography>
+        )}
+        {distribMinOrdersTotal > 0 && (
+          <Typography color="text.secondary">
+            {t('subscriptions.distribMinimum', { amount: formatCurrency(distribMinOrdersTotal) })}
+          </Typography>
+        )}
+        {catalogMinOrdersTotal > 0 && (
+          <Typography color="text.secondary">
+            {t('subscriptions.catalogMinimum', { amount: formatCurrency(catalogMinOrdersTotal) })}
+          </Typography>
+        )}
+        {absences && (
+          <Typography color="text.secondary">
+            {t('subscriptions.absences', {
+              count: absences.maxCount,
+              start: formatDateFr(parseISO(absences.startDate), SHORT_DAY_FORMAT),
+              end: formatDateFr(parseISO(absences.endDate), SHORT_DAY_FORMAT),
+            })}
+          </Typography>
         )}
       </>
     );
