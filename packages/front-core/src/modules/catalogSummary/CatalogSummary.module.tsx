@@ -156,10 +156,7 @@ const CatalogSummary = ({ catalogId, deleteToken }: CatalogSummaryProps) => {
   return (
     <Box display="flex" flexDirection="column" gap={2} mb={2}>
       <Box display="flex" alignItems="center" gap={1.5}>
-        <Box
-          aria-hidden
-          sx={{ bgcolor: '#e5d3bf', borderRadius: 1, px: 1.5, py: 0.5, fontSize: '1.5rem', lineHeight: 1, flexShrink: 0 }}
-        >
+        <Box aria-hidden sx={{ fontSize: '1.5rem', lineHeight: 1, flexShrink: 0 }}>
           <CamapIcon id={isClassic ? CamapIconId.constOrders : CamapIconId.varOrders} />
         </Box>
         <Typography variant="h3" component="h2">
