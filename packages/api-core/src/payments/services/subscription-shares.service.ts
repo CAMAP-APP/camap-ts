@@ -14,6 +14,17 @@ export interface SubscriptionShare {
   balance: number;
 }
 
+/** Commandes d'un produit, quantités dans l'unité de commande */
+export interface ProductOrdersTotal {
+  productId: number;
+  quantity: number;
+  /** Part de `quantity` dans les distributions données */
+  distributedQuantity: number;
+  ordersTotal: number;
+  subscriptionsCount: number;
+  distributionsCount: number;
+}
+
 const newShare = (userId: number): SubscriptionShare => ({ userId, ordersTotal: 0, paymentsTotal: 0, balance: 0 });
 
 interface MemberTotal {
@@ -70,6 +81,41 @@ export class SubscriptionSharesService {
       totals.set(distributionId, bySubscription.set(subscriptionId, roundPrice(total)));
     });
     return totals;
+  }
+
+  /** Commandes par produit. `distributedIds` : distributions passées, pour `distributedQuantity` */
+  async getProductsTotals(
+    subscriptionIds: number[],
+    distributedIds: number[],
+  ): Promise<Map<number, ProductOrdersTotal>> {
+    if (subscriptionIds.length === 0) return new Map();
+    // le pilote rend les COUNT en chaînes (BIGINT)
+    const rows: (Omit<ProductOrdersTotal, 'subscriptionsCount' | 'distributionsCount'> & {
+      subscriptionsCount: string;
+      distributionsCount: string;
+    })[] = await this.subscriptionsRepo.query(
+      `SELECT uo.productId, SUM(uo.quantity) AS quantity,
+        SUM(IF(uo.distributionId IN (?), uo.quantity, 0)) AS distributedQuantity,
+        SUM(${ORDER_AMOUNT}) AS ordersTotal,
+        COUNT(DISTINCT uo.subscriptionId) AS subscriptionsCount,
+        COUNT(DISTINCT uo.distributionId) AS distributionsCount
+      FROM UserOrder uo
+      WHERE uo.subscriptionId IN (?) AND uo.quantity > 0
+      GROUP BY uo.productId`,
+      // IN () est refusé par MySQL
+      [distributedIds.length ? distributedIds : [0], subscriptionIds],
+    );
+    return new Map(
+      rows.map((row) => [
+        row.productId,
+        {
+          ...row,
+          ordersTotal: roundPrice(row.ordersTotal),
+          subscriptionsCount: Number(row.subscriptionsCount),
+          distributionsCount: Number(row.distributionsCount),
+        },
+      ]),
+    );
   }
 
   /**

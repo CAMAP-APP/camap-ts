@@ -1,0 +1,33 @@
+query CatalogStats($catalogId: Int!) {
+  catalogStats(catalogId: $catalogId) {
+    catalogId
+    catalogName
+    isClassic
+    ordersTotal
+    distributedTotal
+    membersCount
+    subscriptionsCount
+    products {
+      productId
+      name
+      ref
+      qt
+      unitType
+      isMeasured
+      active
+      quantity
+      distributedQuantity
+      ordersTotal
+      subscriptionsCount
+      distributionsCount
+    }
+    distributions {
+      distributionId
+      start
+      isPast
+      ordersCount
+      ordersTotal
+      absencesCount
+    }
+  }
+}

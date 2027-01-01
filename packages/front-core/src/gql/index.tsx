@@ -173,6 +173,45 @@ export type CatalogHomeVisibility = {
   visible: Scalars['Boolean'];
 };
 
+export type CatalogStats = {
+  __typename?: 'CatalogStats';
+  catalogId: Scalars['Int'];
+  catalogName: Scalars['String'];
+  distributedTotal: Scalars['Float'];
+  distributions: Array<CatalogStatsDistribution>;
+  isClassic: Scalars['Boolean'];
+  membersCount: Scalars['Int'];
+  ordersTotal: Scalars['Float'];
+  products: Array<CatalogStatsProduct>;
+  subscriptionsCount: Scalars['Int'];
+};
+
+export type CatalogStatsDistribution = {
+  __typename?: 'CatalogStatsDistribution';
+  absencesCount: Scalars['Int'];
+  distributionId: Scalars['Int'];
+  isPast: Scalars['Boolean'];
+  ordersCount: Scalars['Int'];
+  ordersTotal: Scalars['Float'];
+  start: Scalars['DateTime'];
+};
+
+export type CatalogStatsProduct = {
+  __typename?: 'CatalogStatsProduct';
+  active: Scalars['Boolean'];
+  distributedQuantity: Scalars['Float'];
+  distributionsCount: Scalars['Int'];
+  isMeasured: Scalars['Boolean'];
+  name: Scalars['String'];
+  ordersTotal: Scalars['Float'];
+  productId: Scalars['Int'];
+  qt?: Maybe<Scalars['Float']>;
+  quantity: Scalars['Float'];
+  ref?: Maybe<Scalars['String']>;
+  subscriptionsCount: Scalars['Int'];
+  unitType?: Maybe<Scalars['Int']>;
+};
+
 export type CatalogSummary = {
   __typename?: 'CatalogSummary';
   absences?: Maybe<CatalogSummaryAbsences>;
@@ -1271,6 +1310,7 @@ export type Query = {
   catalogForm: CatalogForm;
   catalogHomeVisibility: CatalogHomeVisibility;
   catalogProductsForExport: Array<ExportedProduct>;
+  catalogStats: CatalogStats;
   catalogSummary: CatalogSummary;
   distributedMultiDistribs: Array<MultiDistrib>;
   distribution: Distribution;
@@ -1371,6 +1411,11 @@ export type QueryCatalogHomeVisibilityArgs = {
 
 
 export type QueryCatalogProductsForExportArgs = {
+  catalogId: Scalars['Int'];
+};
+
+
+export type QueryCatalogStatsArgs = {
   catalogId: Scalars['Int'];
 };
 
@@ -2235,6 +2280,13 @@ export type ImportCatalogProductsMutationVariables = Exact<{
 
 
 export type ImportCatalogProductsMutation = { __typename?: 'Mutation', importCatalogProducts: { __typename?: 'ProductImportResult', importedCount: number, warnings: Array<{ __typename?: 'ProductImportWarning', index: number, code: ProductImportWarningCode }> } };
+
+export type CatalogStatsQueryVariables = Exact<{
+  catalogId: Scalars['Int'];
+}>;
+
+
+export type CatalogStatsQuery = { __typename?: 'Query', catalogStats: { __typename?: 'CatalogStats', catalogId: number, catalogName: string, isClassic: boolean, ordersTotal: number, distributedTotal: number, membersCount: number, subscriptionsCount: number, products: Array<{ __typename?: 'CatalogStatsProduct', productId: number, name: string, ref?: string | null, qt?: number | null, unitType?: number | null, isMeasured: boolean, active: boolean, quantity: number, distributedQuantity: number, ordersTotal: number, subscriptionsCount: number, distributionsCount: number }>, distributions: Array<{ __typename?: 'CatalogStatsDistribution', distributionId: number, start: any, isPast: boolean, ordersCount: number, ordersTotal: number, absencesCount: number }> } };
 
 export type CatalogSummaryQueryVariables = Exact<{
   catalogId: Scalars['Int'];
@@ -4159,6 +4211,69 @@ export function useImportCatalogProductsMutation(baseOptions?: ApolloReactHooks.
 export type ImportCatalogProductsMutationHookResult = ReturnType<typeof useImportCatalogProductsMutation>;
 export type ImportCatalogProductsMutationResult = Apollo.MutationResult<ImportCatalogProductsMutation>;
 export type ImportCatalogProductsMutationOptions = Apollo.BaseMutationOptions<ImportCatalogProductsMutation, ImportCatalogProductsMutationVariables>;
+export const CatalogStatsDocument = gql`
+    query CatalogStats($catalogId: Int!) {
+  catalogStats(catalogId: $catalogId) {
+    catalogId
+    catalogName
+    isClassic
+    ordersTotal
+    distributedTotal
+    membersCount
+    subscriptionsCount
+    products {
+      productId
+      name
+      ref
+      qt
+      unitType
+      isMeasured
+      active
+      quantity
+      distributedQuantity
+      ordersTotal
+      subscriptionsCount
+      distributionsCount
+    }
+    distributions {
+      distributionId
+      start
+      isPast
+      ordersCount
+      ordersTotal
+      absencesCount
+    }
+  }
+}
+    `;
+
+/**
+ * __useCatalogStatsQuery__
+ *
+ * To run a query within a React component, call `useCatalogStatsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useCatalogStatsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useCatalogStatsQuery({
+ *   variables: {
+ *      catalogId: // value for 'catalogId'
+ *   },
+ * });
+ */
+export function useCatalogStatsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<CatalogStatsQuery, CatalogStatsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<CatalogStatsQuery, CatalogStatsQueryVariables>(CatalogStatsDocument, options);
+      }
+export function useCatalogStatsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<CatalogStatsQuery, CatalogStatsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<CatalogStatsQuery, CatalogStatsQueryVariables>(CatalogStatsDocument, options);
+        }
+export type CatalogStatsQueryHookResult = ReturnType<typeof useCatalogStatsQuery>;
+export type CatalogStatsLazyQueryHookResult = ReturnType<typeof useCatalogStatsLazyQuery>;
+export type CatalogStatsQueryResult = Apollo.QueryResult<CatalogStatsQuery, CatalogStatsQueryVariables>;
 export const CatalogSummaryDocument = gql`
     query CatalogSummary($catalogId: Int!) {
   catalogSummary(catalogId: $catalogId) {

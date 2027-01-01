@@ -355,6 +355,42 @@ type CatalogDistributions {
   distributions: [CatalogDistribution!]!
 }
 
+type CatalogStatsProduct {
+  productId: Int!
+  name: String!
+  ref: String
+  qt: Float
+  unitType: Int
+  isMeasured: Boolean!
+  active: Boolean!
+  quantity: Float!
+  distributedQuantity: Float!
+  ordersTotal: Float!
+  subscriptionsCount: Int!
+  distributionsCount: Int!
+}
+
+type CatalogStatsDistribution {
+  distributionId: Int!
+  start: DateTime!
+  isPast: Boolean!
+  ordersCount: Int!
+  ordersTotal: Float!
+  absencesCount: Int!
+}
+
+type CatalogStats {
+  catalogId: Int!
+  catalogName: String!
+  isClassic: Boolean!
+  ordersTotal: Float!
+  distributedTotal: Float!
+  membersCount: Int!
+  subscriptionsCount: Int!
+  products: [CatalogStatsProduct!]!
+  distributions: [CatalogStatsDistribution!]!
+}
+
 type CatalogSummaryContact {
   name: String!
   email: String
@@ -963,6 +999,7 @@ type Query {
   getUsersFromEmails(groupId: Int!, emails: [String!]!): [ExistingAccount!]!
   getInvitedUserToRegister(email: String!, groupId: Int!, invitationKey: String!): InvitedUser
   catalogDistributions(catalogId: Int!): CatalogDistributions!
+  catalogStats(catalogId: Int!): CatalogStats!
   catalogSummary(catalogId: Int!): CatalogSummary!
   distribution(id: Int!): Distribution!
   multiDistribs(groupId: Int!, fromDate: DateTime!, toDate: DateTime!, nextMultiDistribIfEmpty: Boolean): [MultiDistrib!]!
