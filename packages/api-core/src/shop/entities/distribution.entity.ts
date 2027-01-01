@@ -31,6 +31,10 @@ export class DistributionEntity {
   @Column('int', {nullable: false, default: 1})
   quantities: number;
 
+  /** Alternating subscriptions: the turn is the opposite of the one given by the rank of the date. Set by camap-hx. */
+  @Column('tinyint', { width: 1, default: 0 })
+  invertTurns: boolean;
+
   /**
    * =========
    * RELATIONS

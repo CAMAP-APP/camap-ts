@@ -1,0 +1,42 @@
+fragment CatalogDistributions on CatalogDistributions {
+  catalogId
+  vendorName
+  isClassic
+  hasCommittedDates
+  catalogMinOrdersTotal
+  hasSubscriptions
+  alternatingSubscriptionsCount
+  contact {
+    name
+    email
+  }
+  distributions {
+    multiDistribId
+    distributionId
+    start
+    end
+    placeName
+    ordersCount
+    lock
+  }
+}
+
+query CatalogDistributions($catalogId: Int!) {
+  catalogDistributions(catalogId: $catalogId) {
+    ...CatalogDistributions
+  }
+}
+
+mutation UpdateCatalogDistributions(
+  $catalogId: Int!
+  $addedMultiDistribIds: [Int!]!
+  $removedMultiDistribIds: [Int!]!
+) {
+  updateCatalogDistributions(
+    catalogId: $catalogId
+    addedMultiDistribIds: $addedMultiDistribIds
+    removedMultiDistribIds: $removedMultiDistribIds
+  ) {
+    ...CatalogDistributions
+  }
+}

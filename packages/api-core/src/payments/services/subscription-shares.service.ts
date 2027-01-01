@@ -33,12 +33,13 @@ const ORDER_AMOUNT = sqlRoundPrice(
 
 /**
  * Le panier revient au second membre : même règle que UserOrder.getWhosTurn() de camap-hx.
- * Une distribution sur deux du catalogue, sauf si l'alternance est inversée (OrderFlags.InvertSharedOrder, bit 0).
+ * Une distribution sur deux du catalogue, sauf si l'alternance est inversée pour la distribution
+ * (invertTurns, après un report) ou pour la commande (OrderFlags.InvertSharedOrder, bit 0).
  */
 const IS_SECOND_MEMBER_TURN = `(
   d.id IS NOT NULL AND
   ((SELECT COUNT(*) FROM Distribution d2
-    WHERE d2.catalogId = c.id AND d2.date >= c.startDate AND d2.date <= d.date) % 2 = 0) <> ((uo.flags & 1) = 1)
+    WHERE d2.catalogId = c.id AND d2.date >= c.startDate AND d2.date <= d.date) % 2 = 0) <> (d.invertTurns = 1) <> ((uo.flags & 1) = 1)
 )`;
 
 /**
@@ -52,6 +53,24 @@ export class SubscriptionSharesService {
     @InjectRepository(CsaSubscriptionEntity)
     private readonly subscriptionsRepo: Repository<CsaSubscriptionEntity>,
   ) {}
+
+  /** Montant des commandes par distribution, puis par souscription */
+  async getOrdersTotals(subscriptionIds: number[]): Promise<Map<number, Map<number, number>>> {
+    if (subscriptionIds.length === 0) return new Map();
+    const rows: { distributionId: number; subscriptionId: number; total: number }[] = await this.subscriptionsRepo.query(
+      `SELECT uo.distributionId, uo.subscriptionId, SUM(${ORDER_AMOUNT}) AS total
+      FROM UserOrder uo
+      WHERE uo.subscriptionId IN (?) AND uo.quantity > 0
+      GROUP BY uo.distributionId, uo.subscriptionId`,
+      [subscriptionIds],
+    );
+    const totals = new Map<number, Map<number, number>>();
+    rows.forEach(({ distributionId, subscriptionId, total }) => {
+      const bySubscription = totals.get(distributionId) ?? new Map<number, number>();
+      totals.set(distributionId, bySubscription.set(subscriptionId, roundPrice(total)));
+    });
+    return totals;
+  }
 
   /**
    * Parts par souscription : le titulaire en premier, puis les autres membres si elle est partagée. Les montants sont additionnés par la base :
