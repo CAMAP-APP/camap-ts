@@ -67,7 +67,7 @@ const CatalogFormLayout = ({
               <CatalogOrdersFields catalog={catalog} />
               {catalog.type === CatalogType.TYPE_VARORDER && <CatalogCommitmentFields />}
               {isNew && <CatalogVolunteersField />}
-              <CatalogDescriptionField catalog={catalog} />
+              <CatalogDescriptionField />
               <CatalogOptionsFields catalog={catalog} />
               <CatalogPaymentsField />
 

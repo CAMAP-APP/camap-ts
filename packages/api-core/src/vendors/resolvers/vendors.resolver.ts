@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   NotFoundException,
   UnauthorizedException,
@@ -23,6 +24,9 @@ import { GqlAuthGuard } from '../../common/guards/gql-auth.guard';
 import { compressImage } from '../../common/image';
 import { FilesService } from '../../files/file.service';
 import { File } from '../../files/models/file.type';
+import { Coordinates, GeocodingResult, PostalAddress } from '../../geocoding/geocoding.interfaces';
+import { GeocodingService } from '../../geocoding/geocoding.service';
+import { isSameAddress } from '../../geocoding/geocoding.utils';
 import { GroupsService } from '../../groups/services/groups.service';
 import { UserGroupsService } from '../../groups/services/user-groups.service';
 import { DistributionEntity } from '../../shop/entities/distribution.entity';
@@ -41,7 +45,7 @@ import {
   VendorService,
 } from '../services/vendor.service';
 import { Catalog } from '../types/catalog.type';
-import { CreateVendorResult } from '../types/create-vendor-result.type';
+import { CreateVendorResult, VendorAddressProblem } from '../types/create-vendor-result.type';
 import { CreateVendorInput } from '../types/create-vendor.input';
 import { VendorSearchResult } from '../types/vendor-search-result.type';
 import { Vendor, VendorDistributions } from '../types/vendor.type';
@@ -59,6 +63,7 @@ export class VendorsResolver {
     private readonly distributionsService: DistributionsService,
     private readonly userGroupsService: UserGroupsService,
     private readonly groupsService: GroupsService,
+    private readonly geocodingService: GeocodingService,
   ) { }
 
   /** QUERIES */
@@ -209,9 +214,9 @@ export class VendorsResolver {
   /**
    * Crée un producteur, sauf si une fiche existe déjà avec le même email ou le même SIRET :
    * cette fiche est alors renvoyée pour être utilisée à la place.
+   * Hors transaction : la recherche de l'adresse peut durer quelques secondes.
    */
   @UseGuards(GqlAuthGuard)
-  @Transactional()
   @Mutation(() => CreateVendorResult)
   async createVendor(
     @CurrentUser() currentUser: UserEntity,
@@ -227,6 +232,24 @@ export class VendorsResolver {
       return {
         vendorId: null,
         duplicate: { field: duplicate.field, vendor: this.toSearchResult(duplicate.vendor) },
+        addressProblem: null,
+      };
+    }
+
+    // un point placé sur la carte l'emporte sur l'adresse
+    const { lat, lng } = input;
+    const location: GeocodingResult =
+      typeof lat === 'number' && typeof lng === 'number'
+        ? { status: 'found', lat, lng }
+        : await this.geocodingService.geocodeOrTown(input);
+    if (!('lat' in location)) {
+      return {
+        vendorId: null,
+        duplicate: null,
+        addressProblem:
+          location.status === 'notFound'
+            ? VendorAddressProblem.NOT_FOUND
+            : VendorAddressProblem.UNAVAILABLE,
       };
     }
 
@@ -235,12 +258,14 @@ export class VendorsResolver {
       companyNumber,
       linkUrl: formatVendorLinkUrl(input.linkUrl),
       cdate: new Date(),
+      lat: location.lat,
+      lng: location.lng,
     });
-    return { vendorId: vendor.id, duplicate: null };
+    return { vendorId: vendor.id, duplicate: null, addressProblem: null };
   }
 
+  /** Hors transaction : la recherche de l'adresse peut durer quelques secondes. */
   @UseGuards(GqlAuthGuard)
-  @Transactional()
   @Mutation(() => Vendor)
   async updateVendor(
     @CurrentUser() currentUser: UserEntity,
@@ -289,7 +314,7 @@ export class VendorsResolver {
     @Args({ name: 'lng', type: () => Float, nullable: true })
     lng?: number,
   ) {
-    const vendor = await this.vendorsService.findOne(vendorId, true);
+    const vendor = await this.vendorsService.findOne(vendorId);
     if (!vendor) throw new NotFoundException();
 
     // Check if user can manage this vendor (either owns it or can manage its catalogs)
@@ -313,6 +338,17 @@ export class VendorsResolver {
       throw new Error('Description must be less than 1000 characters');
     }
 
+    const coordinates = await this.locateUpdatedVendor(vendor, {
+      // un champ absent n'est pas modifié
+      address1: address1 === undefined ? vendor.address1 : address1,
+      address2: address2 === undefined ? vendor.address2 : address2,
+      zipCode,
+      city,
+      country: country === undefined ? vendor.country : country,
+      lat,
+      lng,
+    });
+
     return this.vendorsService.update({
       id: vendor.id,
       name,
@@ -334,8 +370,7 @@ export class VendorsResolver {
       production2,
       production3,
       peopleName,
-      lat,
-      lng
+      ...coordinates,
     });
   }
 
@@ -634,8 +669,8 @@ export class VendorsResolver {
 
     if(currentUser.rights === 1) return true;
 
-    // Check if the user can manage one of the vendor's catalogs
-    const catalogs = await this.catalogsService.findByVendor(vendor.id);
+    // Un catalogue à venir ou terminé suffit (même règle que db.User.canManageVendor de camap-hx)
+    const catalogs = await this.catalogsService.findByVendor(vendor.id, false);
     const hasRights = await Promise.all(
       catalogs.map((c) => this.userGroupsService.canManageCatalog(currentUser, c)),
     );
@@ -669,5 +704,34 @@ export class VendorsResolver {
       catalogs.map((catalog) => this.userGroupsService.canManageCatalog(currentUser, catalog)),
     );
     return rights.includes(true);
+  }
+
+  /**
+   * Nouvelles coordonnées de la fiche, ou rien si elles ne changent pas.
+   * Un point changé à la main l'emporte sur l'adresse.
+   */
+  private async locateUpdatedVendor(
+    vendor: VendorEntity,
+    { lat, lng, ...address }: PostalAddress & Partial<Coordinates>,
+  ): Promise<Coordinates | null> {
+    const isPlaced = typeof lat === 'number' && typeof lng === 'number';
+    if (isPlaced && (lat !== vendor.lat || lng !== vendor.lng)) {
+      if (Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+        throw new BadRequestException('vendorCoordinatesInvalid');
+      }
+      return { lat, lng };
+    }
+
+    const isMoved = !isSameAddress(vendor, address);
+    const isErased = lat === null && lng === null;
+    if (!isMoved && !isErased && vendor.lat !== null && vendor.lng !== null) return null;
+
+    const location = await this.geocodingService.geocodeOrTown(address);
+    if ('lat' in location) return { lat: location.lat, lng: location.lng };
+    // sans changement d'adresse, la recherche ne fait que compléter la fiche
+    if (!isMoved) return null;
+    throw new BadRequestException(
+      location.status === 'notFound' ? 'vendorAddressNotFound' : 'vendorAddressUnavailable',
+    );
   }
 }

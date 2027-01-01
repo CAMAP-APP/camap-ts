@@ -1,0 +1,12 @@
+{
+  "title": "Créer un nouveau groupe",
+  "groupName": "Nom du groupe",
+  "groupNameRequired": "Le nom du groupe est obligatoire",
+  "place": "Lieu de distribution",
+  "placeHelp": "Indiquez le nom et l'adresse du lieu qui accueillera les distributions. Vous pourrez les changer plus tard.",
+  "placeName": "Nom du lieu",
+  "create": "Créer le groupe",
+  "created": "Le groupe est créé.",
+  "correctPosition": "La position se corrige dans la page des lieux de distribution du groupe.",
+  "open": "Continuer vers le groupe"
+}

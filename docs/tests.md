@@ -108,6 +108,8 @@ describeAccess('setGroupImage', () => helper, {
 
 `test/operations-access.e2e-spec.ts` échoue si une opération du schéma n'a pas de `describeAccess`. Les opérations plus anciennes sont listées dans `test/operations-before-access-rule.ts` : ne rien y ajouter, et retirer celles qui reçoivent un `describeAccess`.
 
+Ces tests font partie de la liste à suivre pour [migrer un module de camap-hx](migration.md).
+
 ## Configuration Jest d'api-core
 
 Jest 27 nécessite quelques adaptations, présentes à l'identique dans `jest.config.js` (unitaires) et `test/jest-e2e.json` (e2e) :

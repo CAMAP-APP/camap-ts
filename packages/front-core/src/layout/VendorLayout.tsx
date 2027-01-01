@@ -3,6 +3,7 @@ import { Group, Place, useVendorActiveCatalogsQuery, useVendorImagesQuery, Vendo
 import { Box, Button, Dialog, styled, Typography } from '@mui/material';
 import { useCamapTranslation } from '@utils/hooks/use-camap-translation';
 import { createContext, useContext, useMemo, useState } from 'react';
+import { OSM_TILE_URL } from '@utils/map';
 import { MapContainer, Marker, TileLayer } from 'react-leaflet';
 import PublicLayout, { PublicLayoutTabProps } from './PublicLayout';
 import { Icon, LatLngTuple, Point } from 'leaflet';
@@ -110,11 +111,12 @@ const VendorMap = ({vendor}: {
     >
       <TileLayer
         attribution='&amp;copy <a href="http://osm.org/copyright">OpenStreetMap</a> contributors'
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+        url={OSM_TILE_URL}
       />
       {vendorPlace && <Marker
         position={{ lat: vendorPlace.lat, lng: vendorPlace.lng }}
-        icon={icon}
+        // une icône undefined ferait échouer Leaflet : sans logo, celle par défaut
+        {...(icon && { icon })}
       />}
       {distributionPlaces.map(p => {
         const { lat, lng,  } = p;

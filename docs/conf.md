@@ -36,8 +36,6 @@ Cela affecte aussi le système de template, lorsque DEBUG=1 les templates sont c
 
 `camap_bridge_api` : URL de camap-ts pour se connecter au bridge ( URL accessible depuis le container de camap-haxe, donc potentiellement différente de l'URL publique )
 
-`mapbox_server_token` : token d'accès à Mapbox pour le geocoding
-
 D'autres paramètres secondaires peuvent être stockés dans la table `Variable` ou dans l'objet [Theme](theme.md)
 
 ## TS
@@ -79,8 +77,6 @@ SMTP_AUTH_USER=
 SMTP_AUTH_PASS=
 ```
 
-`MAPBOX_KEY` : token d'accès à Mapbox pour le geocoding
-
 `API_HOSTNAME` et `API_PORT` : paramétrage du host et du port sur lequel l'app node va se lancer
 
 `CAMAP_HOST` : URL publique de camap-haxe (utilisée pour générer les URLs à destination du navigateur)
@@ -96,7 +92,9 @@ FRONT_URL=http://localhost:3010
 FRONT_GRAPHQL_URL=http://localhost:3010/graphql
 ```
 
-Note : les variables destinées au navigateur (`CAMAP_HOST`, `CAMAP_BRIDGE_API`, `FRONT_URL`, `FRONT_GRAPHQL_URL`, `MAPBOX_KEY`) ne sont plus figées au build du front. Elles sont lues au démarrage du container camap-hx (fichier `/srv/camapts.env`) et injectées dans `window.__APP_CONFIG__` via le fichier `www/env.js` généré par `camap-hx/entrypoint.sh`.
+Note : les variables destinées au navigateur (`CAMAP_HOST`, `CAMAP_BRIDGE_API`, `FRONT_URL`, `FRONT_GRAPHQL_URL`) ne sont plus figées au build du front. Elles sont lues au démarrage du container camap-hx (fichier `/srv/camapts.env`) et injectées dans `window.__APP_CONFIG__` via le fichier `www/env.js` généré par `camap-hx/entrypoint.sh`.
+
+La recherche d'adresses de camap-ts (`packages/api-core/src/geocoding`) n'a pas de clé : le serveur appelle l'IGN (`data.geopf.fr`) et Photon (`photon.komoot.io`), qui doivent être joignables. Une limite globale par processus et un cache protègent ces services.
 
 `HX_TRIGGER_CRONS` : mettre `true` pour que camap-ts déclenche les crons de camap-haxe ( pratique dans des environnements containerisés où la programmation d'une crontab n'est pas simple )
 

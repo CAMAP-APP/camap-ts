@@ -1,7 +1,6 @@
-import { ForbiddenException, NotFoundException, UseGuards } from '@nestjs/common';
+import { NotFoundException, UseGuards } from '@nestjs/common';
 import {
   Args,
-  Float,
   Int,
   Parent,
   Query,
@@ -13,7 +12,6 @@ import { Loader } from '../../common/decorators/dataloder.decorator';
 import { GqlAuthGuard } from '../../common/guards/gql-auth.guard';
 import { FilesService } from '../../files/file.service';
 import { PaymentsService } from '../../payments/services/payments.service';
-import { PlaceEntity } from '../../places/models/place.entity';
 import { PlacesService } from '../../places/services/places.service';
 import { UserEntity } from '../../users/models/user.entity';
 import { GroupEntity } from '../entities/group.entity';
@@ -55,53 +53,16 @@ export class GroupPreviewsResolver {
     return this.groupsService.find();
   }
 
-  /*
-   * Request by zone : http://localhost/api/group/map?minLat=42.8115217450979&maxLat=51.04139389812637=&minLng=-18.369140624999996&maxLng=23.13720703125
-   * Request by location : http://localhost/api/group/map?lat=48.85&lng=2.32
-   */
+  /** Tous les groupes de la carte publique, avec un seul lieu chacun */
   @Query(() => [GroupPreviewMap])
-  async getGroupsOnMap(
-    @Args({ name: 'lat', type: () => Float, nullable: true }) lat: number,
-    @Args({ name: 'lng', type: () => Float, nullable: true }) lng: number,
-    @Args({ name: 'minLat', type: () => Float, nullable: true }) minLat: number,
-    @Args({ name: 'minLng', type: () => Float, nullable: true }) minLng: number,
-    @Args({ name: 'maxLat', type: () => Float, nullable: true }) maxLat: number,
-    @Args({ name: 'maxLng', type: () => Float, nullable: true }) maxLng: number,
-  ) {
-    let places = new Array<PlaceEntity>();
-    if (
-      minLat !== undefined &&
-      maxLat !== undefined &&
-      minLng !== undefined &&
-      maxLng !== undefined
-    ) {
-      if (maxLat - minLat > 20) {
-        // Zone is too large
-      } else if (maxLng - minLng > 38) {
-        // Zone is too large
-      } else {
-        // Request by zone
-        places = await this.placesService.findInZone(minLat, maxLat, minLng, maxLng);
-      }
-    } else if (lat !== undefined && lng !== undefined) {
-      // Request by location
-      places = await this.placesService.find10ClosestPlacesfromCoordinates(lat, lng);
-    } else {
-      throw new ForbiddenException('Please provide parameters');
-    }
+  async groupsOnMap() {
+    const places = await this.placesService.findOneByActiveGroup();
+    const groups = await this.groupsService.findByIds(places.map(({ groupId }) => groupId));
+    const placeByGroup = new Map(places.map((place) => [place.groupId, place]));
 
-    const groups = await Promise.all(
-      places.map((p) => this.groupsService.findOne(p.groupId)),
-    );
-
-    return groups.map((g, index) => {
-      const place = places[index];
-      return {
-        ...g,
-        image: this.filesService.getUrl(g.imageId),
-        placeId: place.id,
-        place,
-      };
+    return groups.map(({ id, name, imageId }) => {
+      const place = placeByGroup.get(id);
+      return { id, name, image: this.filesService.getUrl(imageId), placeId: place.id, place };
     });
   }
 

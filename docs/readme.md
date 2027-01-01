@@ -34,6 +34,7 @@ Documentation technique de l'application CAMAP (camap-hx et camap-ts).
 -   [Traduction et internationalisation](./i18n.md)
 -   [Migrations et schéma de la base de données](./schema.md)
 -   [Tests](./tests.md)
+-   [Migrer un module de camap-hx](./migration.md)
 -   [Datasets](./dataset.md)
 
 ## Backend camap-ts (api-core)

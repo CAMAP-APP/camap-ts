@@ -124,6 +124,27 @@ export class CreateVendorInput {
   @Transform(trim)
   @IsOptional()
   @IsString()
+  readonly longDesc?: string | null;
+
+  /** Sans coordonnées, l'adresse est localisée par le serveur. */
+  @Field(() => Float, { nullable: true })
+  @IsOptional()
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  readonly lat?: number | null;
+
+  @Field(() => Float, { nullable: true })
+  @IsOptional()
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  readonly lng?: number | null;
+
+  @Field(() => String, { nullable: true })
+  @Transform(trim)
+  @IsOptional()
+  @IsString()
   @MaxLength(256)
   readonly linkText?: string | null;
 
@@ -134,17 +155,4 @@ export class CreateVendorInput {
   // « http:// » peut être ajouté devant le lien
   @MaxLength(249)
   readonly linkUrl?: string | null;
-
-  /** Obligatoires : une fiche sans coordonnées n'apparaît pas sur la carte. */
-  @Field(() => Float)
-  @IsNumber()
-  @Min(-90)
-  @Max(90)
-  readonly lat: number;
-
-  @Field(() => Float)
-  @IsNumber()
-  @Min(-180)
-  @Max(180)
-  readonly lng: number;
 }

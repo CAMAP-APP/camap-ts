@@ -67,22 +67,25 @@ export const formatVendorLinkUrl = <T extends string | null | undefined>(linkUrl
 };
 
 /**
- * Un producteur désactivé passe en lecture seule pour son propriétaire :
- * il peut consulter ses informations, plus les modifier. Le super admin garde la main.
- * Raison IncompleteLegalInfos : la fiche reste modifiable (allowProfileEdit),
- * pour que le producteur puisse compléter son SIRET.
+ * La fiche d'un producteur désactivé passe en lecture seule, pour son propriétaire comme pour les groupes
+ * qui travaillent avec lui (même règle que camap-hx). Le super admin garde la main.
+ * Raison IncompleteLegalInfos : la fiche reste modifiable (allowProfileEdit), pour compléter le SIRET.
+ * Produits et documents d'un catalogue : seul le propriétaire est bloqué (ownerOnly), le groupe gère ses contrats.
  */
 export const assertVendorNotLockedForUser = (
   vendor: VendorEntity,
   user: UserEntity,
-  { allowProfileEdit = false }: { allowProfileEdit?: boolean } = {},
+  { allowProfileEdit = false, ownerOnly = false }: { allowProfileEdit?: boolean; ownerOnly?: boolean } = {},
 ): void => {
   if (vendor.raw_disabled === null) return;
   if (user.rights === 1) return;
-  if (vendor.userId !== user.id) return;
+  const isOwner = vendor.userId === user.id;
+  if (ownerOnly && !isOwner) return;
   if (allowProfileEdit && vendor.disabled === VendorDisabledReason.IncompleteLegalInfos) return;
   throw new ForbiddenException(
-    'Votre compte producteur est désactivé : vous ne pouvez plus modifier ses informations.',
+    isOwner
+      ? 'Votre compte producteur est désactivé : vous ne pouvez plus modifier ses informations.'
+      : 'Ce producteur est désactivé : sa fiche ne peut plus être modifiée.',
   );
 };
 

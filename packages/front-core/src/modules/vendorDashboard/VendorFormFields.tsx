@@ -1,3 +1,5 @@
+import HtmlEditor from '@components/htmlEditor/HtmlEditor';
+import AddressPosition from '@components/map/AddressPosition';
 import { VendorProfession } from '@gql';
 import {
   Checkbox,
@@ -15,9 +17,8 @@ import {
 import { useCamapTranslation } from '@utils/hooks/use-camap-translation';
 import { useField } from 'formik';
 import React from 'react';
+import VendorDescription from '../vendorProfile/VendorDescription';
 import { getCountryOptions, VENDOR_MAX_LENGTHS } from './vendorForm.schema';
-
-/** Champs communs à la création et à la modification d'un producteur, à placer dans un Formik et un Grid. */
 
 const useVendorTranslation = () => useCamapTranslation({ tVendorDash: 'vendorDashboard' }).tVendorDash;
 
@@ -26,7 +27,7 @@ interface VendorTextFieldProps extends Omit<TextFieldProps, 'name' | 'error'> {
   maxLength?: number;
 }
 
-export const VendorTextField = ({ name, maxLength, helperText, ...props }: VendorTextFieldProps) => {
+const VendorTextField = ({ name, maxLength, helperText, ...props }: VendorTextFieldProps) => {
   const tVendorDash = useVendorTranslation();
   const [field, meta] = useField<string>(name);
   const error = meta.touched ? meta.error : undefined;
@@ -61,7 +62,7 @@ const SectionTitle = ({ children }: { children: React.ReactNode }) => (
   </Grid>
 );
 
-export const VendorIdentityFields = () => {
+const VendorIdentityFields = ({ isEmailLocked }: { isEmailLocked: boolean }) => {
   const tVendorDash = useVendorTranslation();
   return (
     <>
@@ -82,6 +83,7 @@ export const VendorIdentityFields = () => {
           type="email"
           label={tVendorDash('email')}
           maxLength={VENDOR_MAX_LENGTHS.email}
+          disabled={isEmailLocked}
           required
         />
         <VendorCheckbox name="showEmail" label={tVendorDash('showEmail')} />
@@ -100,7 +102,7 @@ interface VendorAddressFieldsProps {
   readOnly?: boolean;
 }
 
-export const VendorAddressFields = ({ currentCountry, readOnly = false }: VendorAddressFieldsProps) => {
+const VendorAddressFields = ({ currentCountry, readOnly = false }: VendorAddressFieldsProps) => {
   const tVendorDash = useVendorTranslation();
   const [countryField] = useField<string>('country');
   return (
@@ -134,6 +136,10 @@ export const VendorAddressFields = ({ currentCountry, readOnly = false }: Vendor
             ))}
           </Select>
         </FormControl>
+      </Grid>
+      <SectionTitle>{tVendorDash('mapPoint')}</SectionTitle>
+      <Grid item xs={12}>
+        <AddressPosition readOnly={readOnly} />
       </Grid>
     </>
   );
@@ -190,7 +196,7 @@ interface VendorCompanyFieldsProps {
   readOnly?: boolean;
 }
 
-export const VendorCompanyFields = ({
+const VendorCompanyFields = ({
   professions,
   professionRequired = false,
   readOnly = false,
@@ -236,7 +242,7 @@ export const VendorCompanyFields = ({
   );
 };
 
-export const VendorLinkFields = () => {
+const VendorLinkFields = () => {
   const tVendorDash = useVendorTranslation();
   return (
     <>
@@ -250,3 +256,50 @@ export const VendorLinkFields = () => {
     </>
   );
 };
+
+const VendorDescriptionField = ({ readOnly }: { readOnly: boolean }) => {
+  const tVendorDash = useVendorTranslation();
+  const [{ value }, , { setValue }] = useField<string>('longDesc');
+  return (
+    <>
+      <SectionTitle>{tVendorDash('description')}</SectionTitle>
+      <Grid item xs={12}>
+        {readOnly ? (
+          <VendorDescription vendor={{ longDesc: value }} />
+        ) : (
+          <HtmlEditor id="vendor-long-desc" label={tVendorDash('longDescription')} value={value} onChange={setValue} />
+        )}
+      </Grid>
+    </>
+  );
+};
+
+interface VendorFormFieldsProps {
+  professions: Array<Pick<VendorProfession, 'id' | 'name'>>;
+  professionRequired?: boolean;
+  /** Pays enregistré, proposé même s'il n'est pas dans la liste */
+  currentCountry?: string | null;
+  isEmailLocked?: boolean;
+  readOnly?: boolean;
+}
+
+/** Champs communs à la création et à la modification d'un producteur, à placer dans un Formik et un Grid. */
+const VendorFormFields = ({
+  professions,
+  professionRequired = false,
+  currentCountry,
+  isEmailLocked = false,
+  readOnly = false,
+}: VendorFormFieldsProps) => {
+  return (
+    <>
+      <VendorIdentityFields isEmailLocked={isEmailLocked} />
+      <VendorAddressFields currentCountry={currentCountry} readOnly={readOnly} />
+      <VendorCompanyFields professions={professions} professionRequired={professionRequired} readOnly={readOnly} />
+      <VendorDescriptionField readOnly={readOnly} />
+      <VendorLinkFields />
+    </>
+  );
+};
+
+export default VendorFormFields;

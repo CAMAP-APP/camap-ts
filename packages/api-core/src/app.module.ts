@@ -12,10 +12,12 @@ import { DeadlockInterceptor } from './common/interceptors/dealock.interceptor';
 import { DefaultOrdersModule } from './default-orders/default-orders.module';
 import envSchema from './envSchema';
 import { FilesModule } from './files/files.module';
+import { GroupCreationModule } from './groups/group-creation.module';
 import { GroupsModule } from './groups/groups.module';
 import { MailsModule } from './mails/mails.module';
 import { MessagesModule } from './messages/messages.module';
 import { PaymentsModule } from './payments/payments.module';
+import { GroupPlacesModule } from './places/group-places.module';
 import { PlacesModule } from './places/places.module';
 import { ShopModule } from './shop/shop.module';
 import { ToolsModule } from './tools/tools.module';
@@ -61,6 +63,8 @@ const envFilePath = join(
     MessagesModule,
     MailsModule,
     PlacesModule,
+    GroupPlacesModule,
+    GroupCreationModule,
     FilesModule,
     ShopModule,
     DefaultOrdersModule,

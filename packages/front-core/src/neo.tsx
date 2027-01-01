@@ -144,6 +144,14 @@ const modules: Record<string, {
     module: React.lazy(() => import('./modules/subscriptionPayments/SubscriptionPayments.module')),
     wrapper: ApolloWrapper
   },
+  groupCreate: {
+    module: React.lazy(() => import('./modules/groupCreate/GroupCreate.module')),
+    wrapper: ApolloWrapper
+  },
+  groupPlaces: {
+    module: React.lazy(() => import('./modules/groupPlaces/GroupPlaces.module')),
+    wrapper: ApolloWrapper
+  },
   place: {
     module: React.lazy(() => import('./modules/places/PlaceModule')),
     wrapper: ApolloWrapper
@@ -182,6 +190,10 @@ const modules: Record<string, {
   },
   vendorClaim: {
     module: React.lazy(() => import('./modules/vendorDashboard/VendorClaim.module')),
+    wrapper: ApolloWrapper
+  },
+  vendorEdit: {
+    module: React.lazy(() => import('./modules/vendorEdit/VendorEdit.module')),
     wrapper: ApolloWrapper
   },
   vendorHomeWidget: {

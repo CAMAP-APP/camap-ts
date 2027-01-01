@@ -2,6 +2,12 @@
 # THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
 # ------------------------------------------------------
 
+type AddressSuggestion {
+  label: String!
+  lat: Float!
+  lng: Float!
+}
+
 type Contact {
   id: Int!
   firstName: String!
@@ -538,6 +544,12 @@ enum VendorDuplicateField {
 type CreateVendorResult {
   vendorId: Int
   duplicate: VendorDuplicate
+  addressProblem: VendorAddressProblem
+}
+
+enum VendorAddressProblem {
+  NOT_FOUND
+  UNAVAILABLE
 }
 
 type CatalogFormMember {
@@ -774,6 +786,45 @@ type SubscriptionContractFile {
   contentBase64: String!
 }
 
+type GroupPlace {
+  id: Int!
+  name: String!
+  city: String!
+  zipCode: String!
+  address1: String
+  address2: String
+  country: String
+  lat: Float
+  lng: Float
+  isDeletable: Boolean!
+  distributionsCount: Int!
+  upcomingDistributionsCount: Int!
+}
+
+type SavePlaceResult {
+  place: GroupPlace!
+  location: PlaceLocation!
+}
+
+enum PlaceLocation {
+  KEPT
+  FOUND
+  APPROXIMATE
+  NOT_FOUND
+  UNAVAILABLE
+}
+
+type LocatedAddress {
+  location: PlaceLocation!
+  lat: Float
+  lng: Float
+}
+
+type CreateGroupResult {
+  groupId: Int!
+  location: PlaceLocation!
+}
+
 type Message {
   id: Int!
   title: String!
@@ -838,10 +889,11 @@ type Query {
   getActiveCatalogs(groupId: Int!): [Catalog!]!
   catalogProductsForExport(catalogId: Int!): [ExportedProduct!]!
   vendorProductsSample(vendorId: Int!): [Product!]!
+  searchAddresses(search: String!): [AddressSuggestion!]!
   group(id: Int!): Group!
   groupPreview(id: Int!): GroupPreview!
   groupPreviews: [GroupPreview!]!
-  getGroupsOnMap(lat: Float, lng: Float, minLat: Float, minLng: Float, maxLat: Float, maxLng: Float): [GroupPreviewMap!]!
+  groupsOnMap: [GroupPreviewMap!]!
   myGroups: [GroupPreview!]!
   groupPreviewMembers(id: Int!): GroupPreviewMembers!
   groupPreviewCatalogs(id: Int!): GroupPreviewCatalogs!
@@ -876,6 +928,16 @@ type Query {
   getUserMessagesForGroup(groupId: Int!): [Message!]!
   message(id: Int!): Message!
   getLatestMessages: [Message!]!
+  groupPlaces(groupId: Int!): [GroupPlace!]!
+  locateAddress(address: PlaceAddressInput!): LocatedAddress!
+}
+
+input PlaceAddressInput {
+  address1: String
+  address2: String
+  zipCode: String!
+  city: String!
+  country: String!
 }
 
 type Mutation {
@@ -933,6 +995,10 @@ type Mutation {
   logout: Int
   loginAs(userId: Int!, groupId: Int): User!
   createMessage(input: CreateMessageInput!): Message!
+  createPlace(groupId: Int!, input: PlaceInput!): SavePlaceResult!
+  updatePlace(id: Int!, input: PlaceInput!): SavePlaceResult!
+  deletePlace(id: Int!, moveToPlaceId: Int): Int!
+  createGroup(input: CreateGroupInput!): CreateGroupResult!
 }
 
 union UpdateUserResult = User | MailAlreadyInUseError
@@ -989,10 +1055,11 @@ input CreateVendorInput {
   production2: Int
   production3: Int
   desc: String
+  longDesc: String
+  lat: Float
+  lng: Float
   linkText: String
   linkUrl: String
-  lat: Float!
-  lng: Float!
 }
 
 input UpdateCatalogInput {
@@ -1165,4 +1232,20 @@ input AttachmentFileInput {
   content: String!
   encoding: String!
   cid: String
+}
+
+input PlaceInput {
+  address1: String
+  address2: String
+  zipCode: String!
+  city: String!
+  country: String!
+  name: String!
+  lat: Float
+  lng: Float
+}
+
+input CreateGroupInput {
+  name: String!
+  place: PlaceInput!
 }

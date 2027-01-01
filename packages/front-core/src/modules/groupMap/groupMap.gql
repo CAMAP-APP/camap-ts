@@ -9,22 +9,16 @@ fragment Place on Place {
   city
 }
 
-query getGroupsOnMap(
-  $lat: Float
-  $lng: Float
-  $minLat: Float
-  $minLng: Float
-  $maxLat: Float
-  $maxLng: Float
-) {
-  getGroupsOnMap(
-    lat: $lat
-    lng: $lng
-    minLat: $minLat
-    maxLat: $maxLat
-    minLng: $minLng
-    maxLng: $maxLng
-  ) {
+query SearchAddresses($search: String!) {
+  searchAddresses(search: $search) {
+    label
+    lat
+    lng
+  }
+}
+
+query GroupsOnMap {
+  groupsOnMap {
     id
     name
     image

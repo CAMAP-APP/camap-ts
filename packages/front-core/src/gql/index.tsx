@@ -19,6 +19,13 @@ export type Scalars = {
   DateTime: any;
 };
 
+export type AddressSuggestion = {
+  __typename?: 'AddressSuggestion';
+  label: Scalars['String'];
+  lat: Scalars['Float'];
+  lng: Scalars['Float'];
+};
+
 export type AttachmentFileInput = {
   cid?: InputMaybe<Scalars['String']>;
   content: Scalars['String'];
@@ -177,6 +184,17 @@ export type CreateCatalogInput = {
   vendorId: Scalars['Int'];
 };
 
+export type CreateGroupInput = {
+  name: Scalars['String'];
+  place: PlaceInput;
+};
+
+export type CreateGroupResult = {
+  __typename?: 'CreateGroupResult';
+  groupId: Scalars['Int'];
+  location: PlaceLocation;
+};
+
 export type CreateMembershipInput = {
   date: Scalars['DateTime'];
   distributionId?: InputMaybe<Scalars['Int']>;
@@ -229,10 +247,11 @@ export type CreateVendorInput = {
   country: Scalars['String'];
   desc?: InputMaybe<Scalars['String']>;
   email: Scalars['String'];
-  lat: Scalars['Float'];
+  lat?: InputMaybe<Scalars['Float']>;
   linkText?: InputMaybe<Scalars['String']>;
   linkUrl?: InputMaybe<Scalars['String']>;
-  lng: Scalars['Float'];
+  lng?: InputMaybe<Scalars['Float']>;
+  longDesc?: InputMaybe<Scalars['String']>;
   name: Scalars['String'];
   peopleName?: InputMaybe<Scalars['String']>;
   phone?: InputMaybe<Scalars['String']>;
@@ -246,6 +265,7 @@ export type CreateVendorInput = {
 
 export type CreateVendorResult = {
   __typename?: 'CreateVendorResult';
+  addressProblem?: Maybe<VendorAddressProblem>;
   duplicate?: Maybe<VendorDuplicate>;
   vendorId?: Maybe<Scalars['Int']>;
 };
@@ -390,6 +410,22 @@ export enum GroupDisabledReason {
   SUSPENDED = 'SUSPENDED'
 }
 
+export type GroupPlace = {
+  __typename?: 'GroupPlace';
+  address1?: Maybe<Scalars['String']>;
+  address2?: Maybe<Scalars['String']>;
+  city: Scalars['String'];
+  country?: Maybe<Scalars['String']>;
+  distributionsCount: Scalars['Int'];
+  id: Scalars['Int'];
+  isDeletable: Scalars['Boolean'];
+  lat?: Maybe<Scalars['Float']>;
+  lng?: Maybe<Scalars['Float']>;
+  name: Scalars['String'];
+  upcomingDistributionsCount: Scalars['Int'];
+  zipCode: Scalars['String'];
+};
+
 export type GroupPreview = {
   __typename?: 'GroupPreview';
   betaFlags: Scalars['Int'];
@@ -445,6 +481,13 @@ export type InvitedUser = {
   phone?: Maybe<Scalars['String']>;
   phone2?: Maybe<Scalars['String']>;
   zipCode?: Maybe<Scalars['String']>;
+};
+
+export type LocatedAddress = {
+  __typename?: 'LocatedAddress';
+  lat?: Maybe<Scalars['Float']>;
+  lng?: Maybe<Scalars['Float']>;
+  location: PlaceLocation;
 };
 
 export type LoginInput = {
@@ -604,15 +647,18 @@ export type Mutation = {
   consolidateVendors: Scalars['Boolean'];
   createCatalog: Scalars['Int'];
   createDocument: EntityFile;
+  createGroup: CreateGroupResult;
   createMembership: Membership;
   createMemberships: CreateMembershipsResponse;
   createMessage: Message;
+  createPlace: SavePlaceResult;
   createVendor: CreateVendorResult;
   createVendorImage: VendorImage;
   deleteAccount: Scalars['Int'];
   deleteDocument: Scalars['Int'];
   deleteMembership: Scalars['String'];
   deleteOperation?: Maybe<Scalars['Int']>;
+  deletePlace: Scalars['Int'];
   importAndCreateMembers: SendInvitesToNewMembersResponse;
   importCatalogProducts: ProductImportResult;
   login: User;
@@ -632,6 +678,7 @@ export type Mutation = {
   setProductImage: Product;
   setVendorImage: Vendor;
   updateCatalog: UpdateCatalogResult;
+  updatePlace: SavePlaceResult;
   updateUser: UpdateUserResult;
   updateUserNotifications: User;
   updateUserNotificationsByControlKey: ControlKeyUser;
@@ -679,6 +726,11 @@ export type MutationCreateDocumentArgs = {
 };
 
 
+export type MutationCreateGroupArgs = {
+  input: CreateGroupInput;
+};
+
+
 export type MutationCreateMembershipArgs = {
   input: CreateMembershipInput;
 };
@@ -691,6 +743,12 @@ export type MutationCreateMembershipsArgs = {
 
 export type MutationCreateMessageArgs = {
   input: CreateMessageInput;
+};
+
+
+export type MutationCreatePlaceArgs = {
+  groupId: Scalars['Int'];
+  input: PlaceInput;
 };
 
 
@@ -729,6 +787,12 @@ export type MutationDeleteMembershipArgs = {
 
 export type MutationDeleteOperationArgs = {
   id: Scalars['Int'];
+};
+
+
+export type MutationDeletePlaceArgs = {
+  id: Scalars['Int'];
+  moveToPlaceId?: InputMaybe<Scalars['Int']>;
 };
 
 
@@ -834,6 +898,12 @@ export type MutationSetVendorImageArgs = {
 export type MutationUpdateCatalogArgs = {
   catalogId: Scalars['Int'];
   input: UpdateCatalogInput;
+};
+
+
+export type MutationUpdatePlaceArgs = {
+  id: Scalars['Int'];
+  input: PlaceInput;
 };
 
 
@@ -991,6 +1061,33 @@ export type Place = {
   zipCode: Scalars['String'];
 };
 
+export type PlaceAddressInput = {
+  address1?: InputMaybe<Scalars['String']>;
+  address2?: InputMaybe<Scalars['String']>;
+  city: Scalars['String'];
+  country: Scalars['String'];
+  zipCode: Scalars['String'];
+};
+
+export type PlaceInput = {
+  address1?: InputMaybe<Scalars['String']>;
+  address2?: InputMaybe<Scalars['String']>;
+  city: Scalars['String'];
+  country: Scalars['String'];
+  lat?: InputMaybe<Scalars['Float']>;
+  lng?: InputMaybe<Scalars['Float']>;
+  name: Scalars['String'];
+  zipCode: Scalars['String'];
+};
+
+export enum PlaceLocation {
+  APPROXIMATE = 'APPROXIMATE',
+  FOUND = 'FOUND',
+  KEPT = 'KEPT',
+  NOT_FOUND = 'NOT_FOUND',
+  UNAVAILABLE = 'UNAVAILABLE'
+}
+
 export type Product = {
   __typename?: 'Product';
   active: Scalars['Boolean'];
@@ -1070,7 +1167,6 @@ export type Query = {
   getDefaultVendorByUserId: Vendor;
   getDistributionsUserLists: Array<UserList>;
   getEmailRecipientsByUserIds: Array<User>;
-  getGroupsOnMap: Array<GroupPreviewMap>;
   getInvitedUserToRegister?: Maybe<InvitedUser>;
   getLatestMessages: Array<Message>;
   getMembershipFormData: MembershipFormData;
@@ -1088,13 +1184,16 @@ export type Query = {
   getVendorsFromCompanyNumber: Array<Vendor>;
   getWaitingListsOfGroup: Array<WaitingList>;
   group: Group;
+  groupPlaces: Array<GroupPlace>;
   groupPreview: GroupPreview;
   groupPreviewCatalogs: GroupPreviewCatalogs;
   groupPreviewMembers: GroupPreviewMembers;
   groupPreviews: Array<GroupPreview>;
+  groupsOnMap: Array<GroupPreviewMap>;
   hasVendorsByUserId: Scalars['Boolean'];
   isEmailRegistered: Scalars['Boolean'];
   isGroupAdmin: Scalars['Boolean'];
+  locateAddress: LocatedAddress;
   massPaymentsForm: MassPaymentsForm;
   me: User;
   memberBalances: Array<MemberBalance>;
@@ -1105,6 +1204,7 @@ export type Query = {
   myGroups: Array<GroupPreview>;
   newCatalogForm: CatalogForm;
   place: Place;
+  searchAddresses: Array<AddressSuggestion>;
   searchVendors: Array<VendorSearchResult>;
   subscriptionContract: SubscriptionContractFile;
   subscriptionPayments: SubscriptionPayments;
@@ -1208,16 +1308,6 @@ export type QueryGetEmailRecipientsByUserIdsArgs = {
 };
 
 
-export type QueryGetGroupsOnMapArgs = {
-  lat?: InputMaybe<Scalars['Float']>;
-  lng?: InputMaybe<Scalars['Float']>;
-  maxLat?: InputMaybe<Scalars['Float']>;
-  maxLng?: InputMaybe<Scalars['Float']>;
-  minLat?: InputMaybe<Scalars['Float']>;
-  minLng?: InputMaybe<Scalars['Float']>;
-};
-
-
 export type QueryGetInvitedUserToRegisterArgs = {
   email: Scalars['String'];
   groupId: Scalars['Int'];
@@ -1305,6 +1395,11 @@ export type QueryGroupArgs = {
 };
 
 
+export type QueryGroupPlacesArgs = {
+  groupId: Scalars['Int'];
+};
+
+
 export type QueryGroupPreviewArgs = {
   id: Scalars['Int'];
 };
@@ -1332,6 +1427,11 @@ export type QueryIsEmailRegisteredArgs = {
 
 export type QueryIsGroupAdminArgs = {
   groupId: Scalars['Int'];
+};
+
+
+export type QueryLocateAddressArgs = {
+  address: PlaceAddressInput;
 };
 
 
@@ -1378,6 +1478,11 @@ export type QueryNewCatalogFormArgs = {
 
 export type QueryPlaceArgs = {
   id: Scalars['Int'];
+};
+
+
+export type QuerySearchAddressesArgs = {
+  search: Scalars['String'];
 };
 
 
@@ -1454,6 +1559,12 @@ export type RemoveUsersFromGroupResponse = {
   __typename?: 'RemoveUsersFromGroupResponse';
   errors: Array<RemoveUsersFromGroupError>;
   success: Array<UserGroup>;
+};
+
+export type SavePlaceResult = {
+  __typename?: 'SavePlaceResult';
+  location: PlaceLocation;
+  place: GroupPlace;
 };
 
 export type SendInvitesToNewMembersInput = {
@@ -1719,6 +1830,11 @@ export type VendorAllDistributionsArgs = {
   fromDate?: InputMaybe<Scalars['DateTime']>;
 };
 
+export enum VendorAddressProblem {
+  NOT_FOUND = 'NOT_FOUND',
+  UNAVAILABLE = 'UNAVAILABLE'
+}
+
 export enum VendorDisabledReason {
   Banned = 'Banned',
   Inactive = 'Inactive',
@@ -1791,6 +1907,13 @@ export type WaitingList = {
   user: User;
   userId: Scalars['Int'];
 };
+
+export type LocateAddressQueryVariables = Exact<{
+  address: PlaceAddressInput;
+}>;
+
+
+export type LocateAddressQuery = { __typename?: 'Query', locateAddress: { __typename?: 'LocatedAddress', location: PlaceLocation, lat?: number | null, lng?: number | null } };
 
 export type UserFragment = { __typename?: 'User', id: number, email: string, firstName: string, lastName: string, address1?: string | null, address2?: string | null, zipCode?: string | null, city?: string | null, nationality?: string | null, countryOfResidence?: string | null, birthDate?: any | null, email2?: string | null, firstName2?: string | null, lastName2?: string | null, phone?: string | null, phone2?: string | null };
 
@@ -2000,6 +2123,13 @@ export type GetCatalogSubscriptionsQueryVariables = Exact<{
 
 export type GetCatalogSubscriptionsQuery = { __typename?: 'Query', catalog: { __typename?: 'Catalog', id: number, type: CatalogType, name: string, subscriptions: Array<{ __typename?: 'CsaSubscriptionType', id: number, startDate: any, endDate: any, user: { __typename?: 'User', id: number, firstName: string, lastName: string } }> } };
 
+export type CreateGroupMutationVariables = Exact<{
+  input: CreateGroupInput;
+}>;
+
+
+export type CreateGroupMutation = { __typename?: 'Mutation', createGroup: { __typename?: 'CreateGroupResult', groupId: number, location: PlaceLocation } };
+
 export type GroupDisabledQueryVariables = Exact<{
   id: Scalars['Int'];
 }>;
@@ -2009,17 +2139,50 @@ export type GroupDisabledQuery = { __typename?: 'Query', canManageAllCatalogs: b
 
 export type PlaceFragment = { __typename?: 'Place', id: number, name: string, lat?: number | null, lng?: number | null, address1?: string | null, address2?: string | null, zipCode: string, city: string };
 
-export type GetGroupsOnMapQueryVariables = Exact<{
-  lat?: InputMaybe<Scalars['Float']>;
-  lng?: InputMaybe<Scalars['Float']>;
-  minLat?: InputMaybe<Scalars['Float']>;
-  minLng?: InputMaybe<Scalars['Float']>;
-  maxLat?: InputMaybe<Scalars['Float']>;
-  maxLng?: InputMaybe<Scalars['Float']>;
+export type SearchAddressesQueryVariables = Exact<{
+  search: Scalars['String'];
 }>;
 
 
-export type GetGroupsOnMapQuery = { __typename?: 'Query', getGroupsOnMap: Array<{ __typename?: 'GroupPreviewMap', id: number, name: string, image?: string | null, placeId: number, place: { __typename?: 'Place', id: number, name: string, lat?: number | null, lng?: number | null, address1?: string | null, address2?: string | null, zipCode: string, city: string } }> };
+export type SearchAddressesQuery = { __typename?: 'Query', searchAddresses: Array<{ __typename?: 'AddressSuggestion', label: string, lat: number, lng: number }> };
+
+export type GroupsOnMapQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type GroupsOnMapQuery = { __typename?: 'Query', groupsOnMap: Array<{ __typename?: 'GroupPreviewMap', id: number, name: string, image?: string | null, placeId: number, place: { __typename?: 'Place', id: number, name: string, lat?: number | null, lng?: number | null, address1?: string | null, address2?: string | null, zipCode: string, city: string } }> };
+
+export type GroupPlaceFragment = { __typename?: 'GroupPlace', id: number, name: string, address1?: string | null, address2?: string | null, zipCode: string, city: string, country?: string | null, lat?: number | null, lng?: number | null, isDeletable: boolean, distributionsCount: number, upcomingDistributionsCount: number };
+
+export type GroupPlacesQueryVariables = Exact<{
+  groupId: Scalars['Int'];
+}>;
+
+
+export type GroupPlacesQuery = { __typename?: 'Query', groupPlaces: Array<{ __typename?: 'GroupPlace', id: number, name: string, address1?: string | null, address2?: string | null, zipCode: string, city: string, country?: string | null, lat?: number | null, lng?: number | null, isDeletable: boolean, distributionsCount: number, upcomingDistributionsCount: number }> };
+
+export type CreatePlaceMutationVariables = Exact<{
+  groupId: Scalars['Int'];
+  input: PlaceInput;
+}>;
+
+
+export type CreatePlaceMutation = { __typename?: 'Mutation', createPlace: { __typename?: 'SavePlaceResult', location: PlaceLocation, place: { __typename?: 'GroupPlace', id: number, name: string, address1?: string | null, address2?: string | null, zipCode: string, city: string, country?: string | null, lat?: number | null, lng?: number | null, isDeletable: boolean, distributionsCount: number, upcomingDistributionsCount: number } } };
+
+export type UpdatePlaceMutationVariables = Exact<{
+  id: Scalars['Int'];
+  input: PlaceInput;
+}>;
+
+
+export type UpdatePlaceMutation = { __typename?: 'Mutation', updatePlace: { __typename?: 'SavePlaceResult', location: PlaceLocation, place: { __typename?: 'GroupPlace', id: number, name: string, address1?: string | null, address2?: string | null, zipCode: string, city: string, country?: string | null, lat?: number | null, lng?: number | null, isDeletable: boolean, distributionsCount: number, upcomingDistributionsCount: number } } };
+
+export type DeletePlaceMutationVariables = Exact<{
+  id: Scalars['Int'];
+  moveToPlaceId?: InputMaybe<Scalars['Int']>;
+}>;
+
+
+export type DeletePlaceMutation = { __typename?: 'Mutation', deletePlace: number };
 
 export type SetProductImageMutationVariables = Exact<{
   productId: Scalars['Int'];
@@ -2434,7 +2597,7 @@ export type CreateVendorMutationVariables = Exact<{
 }>;
 
 
-export type CreateVendorMutation = { __typename?: 'Mutation', createVendor: { __typename?: 'CreateVendorResult', vendorId?: number | null, duplicate?: { __typename?: 'VendorDuplicate', field: VendorDuplicateField, vendor: { __typename?: 'VendorSearchResult', id: number, name: string, city: string, zipCode: string, disabled?: VendorDisabledReason | null } } | null } };
+export type CreateVendorMutation = { __typename?: 'Mutation', createVendor: { __typename?: 'CreateVendorResult', vendorId?: number | null, addressProblem?: VendorAddressProblem | null, duplicate?: { __typename?: 'VendorDuplicate', field: VendorDuplicateField, vendor: { __typename?: 'VendorSearchResult', id: number, name: string, city: string, zipCode: string, disabled?: VendorDisabledReason | null } } | null } };
 
 export type GetClaimableVendorsQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -2516,7 +2679,6 @@ export type UpdateVendorMutationVariables = Exact<{
   phone?: InputMaybe<Scalars['String']>;
   showPhone?: InputMaybe<Scalars['Boolean']>;
   linkText?: InputMaybe<Scalars['String']>;
-  desc?: InputMaybe<Scalars['String']>;
   linkUrl?: InputMaybe<Scalars['String']>;
   country?: InputMaybe<Scalars['String']>;
   longDesc?: InputMaybe<Scalars['String']>;
@@ -2530,7 +2692,7 @@ export type UpdateVendorMutationVariables = Exact<{
 }>;
 
 
-export type UpdateVendorMutation = { __typename?: 'Mutation', updateVendor: { __typename?: 'Vendor', id: number, name: string, email?: string | null, city: string, address1?: string | null, address2?: string | null, zipCode?: string | null, phone?: string | null, linkText?: string | null, desc?: string | null, linkUrl?: string | null, country?: string | null, longDesc?: string | null, profession?: number | null, production2?: number | null, production3?: number | null, peopleName?: string | null, lat?: number | null, lng?: number | null } };
+export type UpdateVendorMutation = { __typename?: 'Mutation', updateVendor: { __typename?: 'Vendor', id: number, name: string, email?: string | null, city: string, address1?: string | null, address2?: string | null, zipCode?: string | null, showEmail: boolean, phone?: string | null, showPhone: boolean, companyNumber?: string | null, linkText?: string | null, linkUrl?: string | null, country?: string | null, longDesc?: string | null, profession?: number | null, production2?: number | null, production3?: number | null, peopleName?: string | null, lat?: number | null, lng?: number | null } };
 
 export type SearchVendorsQueryVariables = Exact<{
   groupId: Scalars['Int'];
@@ -2617,6 +2779,22 @@ export const PlaceFragmentDoc = gql`
   city
 }
     `;
+export const GroupPlaceFragmentDoc = gql`
+    fragment GroupPlace on GroupPlace {
+  id
+  name
+  address1
+  address2
+  zipCode
+  city
+  country
+  lat
+  lng
+  isDeletable
+  distributionsCount
+  upcomingDistributionsCount
+}
+    `;
 export const MyContractFieldsFragmentDoc = gql`
     fragment MyContractFields on MyContract {
   id
@@ -2695,6 +2873,43 @@ export const NotificationsUserFragmentDoc = gql`
   }
 }
     `;
+export const LocateAddressDocument = gql`
+    query LocateAddress($address: PlaceAddressInput!) {
+  locateAddress(address: $address) {
+    location
+    lat
+    lng
+  }
+}
+    `;
+
+/**
+ * __useLocateAddressQuery__
+ *
+ * To run a query within a React component, call `useLocateAddressQuery` and pass it any options that fit your needs.
+ * When your component renders, `useLocateAddressQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useLocateAddressQuery({
+ *   variables: {
+ *      address: // value for 'address'
+ *   },
+ * });
+ */
+export function useLocateAddressQuery(baseOptions: ApolloReactHooks.QueryHookOptions<LocateAddressQuery, LocateAddressQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<LocateAddressQuery, LocateAddressQueryVariables>(LocateAddressDocument, options);
+      }
+export function useLocateAddressLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<LocateAddressQuery, LocateAddressQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<LocateAddressQuery, LocateAddressQueryVariables>(LocateAddressDocument, options);
+        }
+export type LocateAddressQueryHookResult = ReturnType<typeof useLocateAddressQuery>;
+export type LocateAddressLazyQueryHookResult = ReturnType<typeof useLocateAddressLazyQuery>;
+export type LocateAddressQueryResult = Apollo.QueryResult<LocateAddressQuery, LocateAddressQueryVariables>;
 export const LoginDocument = gql`
     mutation Login($input: LoginInput!) {
   login(input: $input) {
@@ -3996,6 +4211,40 @@ export function useGetCatalogSubscriptionsLazyQuery(baseOptions?: ApolloReactHoo
 export type GetCatalogSubscriptionsQueryHookResult = ReturnType<typeof useGetCatalogSubscriptionsQuery>;
 export type GetCatalogSubscriptionsLazyQueryHookResult = ReturnType<typeof useGetCatalogSubscriptionsLazyQuery>;
 export type GetCatalogSubscriptionsQueryResult = Apollo.QueryResult<GetCatalogSubscriptionsQuery, GetCatalogSubscriptionsQueryVariables>;
+export const CreateGroupDocument = gql`
+    mutation CreateGroup($input: CreateGroupInput!) {
+  createGroup(input: $input) {
+    groupId
+    location
+  }
+}
+    `;
+export type CreateGroupMutationFn = Apollo.MutationFunction<CreateGroupMutation, CreateGroupMutationVariables>;
+
+/**
+ * __useCreateGroupMutation__
+ *
+ * To run a mutation, you first call `useCreateGroupMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useCreateGroupMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [createGroupMutation, { data, loading, error }] = useCreateGroupMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useCreateGroupMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<CreateGroupMutation, CreateGroupMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<CreateGroupMutation, CreateGroupMutationVariables>(CreateGroupDocument, options);
+      }
+export type CreateGroupMutationHookResult = ReturnType<typeof useCreateGroupMutation>;
+export type CreateGroupMutationResult = Apollo.MutationResult<CreateGroupMutation>;
+export type CreateGroupMutationOptions = Apollo.BaseMutationOptions<CreateGroupMutation, CreateGroupMutationVariables>;
 export const GroupDisabledDocument = gql`
     query groupDisabled($id: Int!) {
   groupPreview(id: $id) {
@@ -4034,16 +4283,46 @@ export function useGroupDisabledLazyQuery(baseOptions?: ApolloReactHooks.LazyQue
 export type GroupDisabledQueryHookResult = ReturnType<typeof useGroupDisabledQuery>;
 export type GroupDisabledLazyQueryHookResult = ReturnType<typeof useGroupDisabledLazyQuery>;
 export type GroupDisabledQueryResult = Apollo.QueryResult<GroupDisabledQuery, GroupDisabledQueryVariables>;
-export const GetGroupsOnMapDocument = gql`
-    query getGroupsOnMap($lat: Float, $lng: Float, $minLat: Float, $minLng: Float, $maxLat: Float, $maxLng: Float) {
-  getGroupsOnMap(
-    lat: $lat
-    lng: $lng
-    minLat: $minLat
-    maxLat: $maxLat
-    minLng: $minLng
-    maxLng: $maxLng
-  ) {
+export const SearchAddressesDocument = gql`
+    query SearchAddresses($search: String!) {
+  searchAddresses(search: $search) {
+    label
+    lat
+    lng
+  }
+}
+    `;
+
+/**
+ * __useSearchAddressesQuery__
+ *
+ * To run a query within a React component, call `useSearchAddressesQuery` and pass it any options that fit your needs.
+ * When your component renders, `useSearchAddressesQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useSearchAddressesQuery({
+ *   variables: {
+ *      search: // value for 'search'
+ *   },
+ * });
+ */
+export function useSearchAddressesQuery(baseOptions: ApolloReactHooks.QueryHookOptions<SearchAddressesQuery, SearchAddressesQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<SearchAddressesQuery, SearchAddressesQueryVariables>(SearchAddressesDocument, options);
+      }
+export function useSearchAddressesLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<SearchAddressesQuery, SearchAddressesQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<SearchAddressesQuery, SearchAddressesQueryVariables>(SearchAddressesDocument, options);
+        }
+export type SearchAddressesQueryHookResult = ReturnType<typeof useSearchAddressesQuery>;
+export type SearchAddressesLazyQueryHookResult = ReturnType<typeof useSearchAddressesLazyQuery>;
+export type SearchAddressesQueryResult = Apollo.QueryResult<SearchAddressesQuery, SearchAddressesQueryVariables>;
+export const GroupsOnMapDocument = gql`
+    query GroupsOnMap {
+  groupsOnMap {
     id
     name
     image
@@ -4056,37 +4335,172 @@ export const GetGroupsOnMapDocument = gql`
     ${PlaceFragmentDoc}`;
 
 /**
- * __useGetGroupsOnMapQuery__
+ * __useGroupsOnMapQuery__
  *
- * To run a query within a React component, call `useGetGroupsOnMapQuery` and pass it any options that fit your needs.
- * When your component renders, `useGetGroupsOnMapQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * To run a query within a React component, call `useGroupsOnMapQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGroupsOnMapQuery` returns an object from Apollo Client that contains loading, error, and data properties
  * you can use to render your UI.
  *
  * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
  *
  * @example
- * const { data, loading, error } = useGetGroupsOnMapQuery({
+ * const { data, loading, error } = useGroupsOnMapQuery({
  *   variables: {
- *      lat: // value for 'lat'
- *      lng: // value for 'lng'
- *      minLat: // value for 'minLat'
- *      minLng: // value for 'minLng'
- *      maxLat: // value for 'maxLat'
- *      maxLng: // value for 'maxLng'
  *   },
  * });
  */
-export function useGetGroupsOnMapQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<GetGroupsOnMapQuery, GetGroupsOnMapQueryVariables>) {
+export function useGroupsOnMapQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<GroupsOnMapQuery, GroupsOnMapQueryVariables>) {
         const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useQuery<GetGroupsOnMapQuery, GetGroupsOnMapQueryVariables>(GetGroupsOnMapDocument, options);
+        return ApolloReactHooks.useQuery<GroupsOnMapQuery, GroupsOnMapQueryVariables>(GroupsOnMapDocument, options);
       }
-export function useGetGroupsOnMapLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetGroupsOnMapQuery, GetGroupsOnMapQueryVariables>) {
+export function useGroupsOnMapLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GroupsOnMapQuery, GroupsOnMapQueryVariables>) {
           const options = {...defaultOptions, ...baseOptions}
-          return ApolloReactHooks.useLazyQuery<GetGroupsOnMapQuery, GetGroupsOnMapQueryVariables>(GetGroupsOnMapDocument, options);
+          return ApolloReactHooks.useLazyQuery<GroupsOnMapQuery, GroupsOnMapQueryVariables>(GroupsOnMapDocument, options);
         }
-export type GetGroupsOnMapQueryHookResult = ReturnType<typeof useGetGroupsOnMapQuery>;
-export type GetGroupsOnMapLazyQueryHookResult = ReturnType<typeof useGetGroupsOnMapLazyQuery>;
-export type GetGroupsOnMapQueryResult = Apollo.QueryResult<GetGroupsOnMapQuery, GetGroupsOnMapQueryVariables>;
+export type GroupsOnMapQueryHookResult = ReturnType<typeof useGroupsOnMapQuery>;
+export type GroupsOnMapLazyQueryHookResult = ReturnType<typeof useGroupsOnMapLazyQuery>;
+export type GroupsOnMapQueryResult = Apollo.QueryResult<GroupsOnMapQuery, GroupsOnMapQueryVariables>;
+export const GroupPlacesDocument = gql`
+    query GroupPlaces($groupId: Int!) {
+  groupPlaces(groupId: $groupId) {
+    ...GroupPlace
+  }
+}
+    ${GroupPlaceFragmentDoc}`;
+
+/**
+ * __useGroupPlacesQuery__
+ *
+ * To run a query within a React component, call `useGroupPlacesQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGroupPlacesQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGroupPlacesQuery({
+ *   variables: {
+ *      groupId: // value for 'groupId'
+ *   },
+ * });
+ */
+export function useGroupPlacesQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GroupPlacesQuery, GroupPlacesQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GroupPlacesQuery, GroupPlacesQueryVariables>(GroupPlacesDocument, options);
+      }
+export function useGroupPlacesLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GroupPlacesQuery, GroupPlacesQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GroupPlacesQuery, GroupPlacesQueryVariables>(GroupPlacesDocument, options);
+        }
+export type GroupPlacesQueryHookResult = ReturnType<typeof useGroupPlacesQuery>;
+export type GroupPlacesLazyQueryHookResult = ReturnType<typeof useGroupPlacesLazyQuery>;
+export type GroupPlacesQueryResult = Apollo.QueryResult<GroupPlacesQuery, GroupPlacesQueryVariables>;
+export const CreatePlaceDocument = gql`
+    mutation CreatePlace($groupId: Int!, $input: PlaceInput!) {
+  createPlace(groupId: $groupId, input: $input) {
+    location
+    place {
+      ...GroupPlace
+    }
+  }
+}
+    ${GroupPlaceFragmentDoc}`;
+export type CreatePlaceMutationFn = Apollo.MutationFunction<CreatePlaceMutation, CreatePlaceMutationVariables>;
+
+/**
+ * __useCreatePlaceMutation__
+ *
+ * To run a mutation, you first call `useCreatePlaceMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useCreatePlaceMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [createPlaceMutation, { data, loading, error }] = useCreatePlaceMutation({
+ *   variables: {
+ *      groupId: // value for 'groupId'
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useCreatePlaceMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<CreatePlaceMutation, CreatePlaceMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<CreatePlaceMutation, CreatePlaceMutationVariables>(CreatePlaceDocument, options);
+      }
+export type CreatePlaceMutationHookResult = ReturnType<typeof useCreatePlaceMutation>;
+export type CreatePlaceMutationResult = Apollo.MutationResult<CreatePlaceMutation>;
+export type CreatePlaceMutationOptions = Apollo.BaseMutationOptions<CreatePlaceMutation, CreatePlaceMutationVariables>;
+export const UpdatePlaceDocument = gql`
+    mutation UpdatePlace($id: Int!, $input: PlaceInput!) {
+  updatePlace(id: $id, input: $input) {
+    location
+    place {
+      ...GroupPlace
+    }
+  }
+}
+    ${GroupPlaceFragmentDoc}`;
+export type UpdatePlaceMutationFn = Apollo.MutationFunction<UpdatePlaceMutation, UpdatePlaceMutationVariables>;
+
+/**
+ * __useUpdatePlaceMutation__
+ *
+ * To run a mutation, you first call `useUpdatePlaceMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useUpdatePlaceMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [updatePlaceMutation, { data, loading, error }] = useUpdatePlaceMutation({
+ *   variables: {
+ *      id: // value for 'id'
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useUpdatePlaceMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<UpdatePlaceMutation, UpdatePlaceMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<UpdatePlaceMutation, UpdatePlaceMutationVariables>(UpdatePlaceDocument, options);
+      }
+export type UpdatePlaceMutationHookResult = ReturnType<typeof useUpdatePlaceMutation>;
+export type UpdatePlaceMutationResult = Apollo.MutationResult<UpdatePlaceMutation>;
+export type UpdatePlaceMutationOptions = Apollo.BaseMutationOptions<UpdatePlaceMutation, UpdatePlaceMutationVariables>;
+export const DeletePlaceDocument = gql`
+    mutation DeletePlace($id: Int!, $moveToPlaceId: Int) {
+  deletePlace(id: $id, moveToPlaceId: $moveToPlaceId)
+}
+    `;
+export type DeletePlaceMutationFn = Apollo.MutationFunction<DeletePlaceMutation, DeletePlaceMutationVariables>;
+
+/**
+ * __useDeletePlaceMutation__
+ *
+ * To run a mutation, you first call `useDeletePlaceMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useDeletePlaceMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [deletePlaceMutation, { data, loading, error }] = useDeletePlaceMutation({
+ *   variables: {
+ *      id: // value for 'id'
+ *      moveToPlaceId: // value for 'moveToPlaceId'
+ *   },
+ * });
+ */
+export function useDeletePlaceMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<DeletePlaceMutation, DeletePlaceMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<DeletePlaceMutation, DeletePlaceMutationVariables>(DeletePlaceDocument, options);
+      }
+export type DeletePlaceMutationHookResult = ReturnType<typeof useDeletePlaceMutation>;
+export type DeletePlaceMutationResult = Apollo.MutationResult<DeletePlaceMutation>;
+export type DeletePlaceMutationOptions = Apollo.BaseMutationOptions<DeletePlaceMutation, DeletePlaceMutationVariables>;
 export const SetProductImageDocument = gql`
     mutation setProductImage($productId: Int!, $base64EncodedImage: String!, $mimeType: String!, $fileName: String!, $maxWidth: Int!) {
   setProductImage(
@@ -6191,6 +6605,7 @@ export const CreateVendorDocument = gql`
         disabled
       }
     }
+    addressProblem
   }
 }
     `;
@@ -6708,7 +7123,7 @@ export type GetVendorProfessionsQueryHookResult = ReturnType<typeof useGetVendor
 export type GetVendorProfessionsLazyQueryHookResult = ReturnType<typeof useGetVendorProfessionsLazyQuery>;
 export type GetVendorProfessionsQueryResult = Apollo.QueryResult<GetVendorProfessionsQuery, GetVendorProfessionsQueryVariables>;
 export const UpdateVendorDocument = gql`
-    mutation UpdateVendor($vendorId: Int!, $name: String!, $email: String!, $showEmail: Boolean, $city: String!, $zipCode: String!, $address1: String, $address2: String, $phone: String, $showPhone: Boolean, $linkText: String, $desc: String, $linkUrl: String, $country: String, $longDesc: String, $companyNumber: String!, $profession: Int, $production2: Int, $production3: Int, $peopleName: String, $lat: Float, $lng: Float) {
+    mutation UpdateVendor($vendorId: Int!, $name: String!, $email: String!, $showEmail: Boolean, $city: String!, $zipCode: String!, $address1: String, $address2: String, $phone: String, $showPhone: Boolean, $linkText: String, $linkUrl: String, $country: String, $longDesc: String, $companyNumber: String!, $profession: Int, $production2: Int, $production3: Int, $peopleName: String, $lat: Float, $lng: Float) {
   updateVendor(
     vendorId: $vendorId
     name: $name
@@ -6721,7 +7136,6 @@ export const UpdateVendorDocument = gql`
     phone: $phone
     showPhone: $showPhone
     linkText: $linkText
-    desc: $desc
     linkUrl: $linkUrl
     country: $country
     longDesc: $longDesc
@@ -6740,9 +7154,11 @@ export const UpdateVendorDocument = gql`
     address1
     address2
     zipCode
+    showEmail
     phone
+    showPhone
+    companyNumber
     linkText
-    desc
     linkUrl
     country
     longDesc
@@ -6781,7 +7197,6 @@ export type UpdateVendorMutationFn = Apollo.MutationFunction<UpdateVendorMutatio
  *      phone: // value for 'phone'
  *      showPhone: // value for 'showPhone'
  *      linkText: // value for 'linkText'
- *      desc: // value for 'desc'
  *      linkUrl: // value for 'linkUrl'
  *      country: // value for 'country'
  *      longDesc: // value for 'longDesc'

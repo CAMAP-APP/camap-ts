@@ -1,10 +1,16 @@
 {
   "findAGroupCloseBy": "Trouvez un groupe {{theme.name}} près de chez vous",
   "enterAddress": "Saisissez une ville, un code postal, une adresse, etc",
-  "noGroupFound": "Aucun groupe trouvé",
-  "searchZoneTooLarge": "Zone de recherche trop large",
-  "tryToUnzoomOrUseSearchBar": "Essayez de dézoomer ou utilisez la barre de recherche",
-  "tryToZoomOrUseSearchBar": "Zoomez plus ou utilisez la barre de recherche",
+  "searchingAddress": "Recherche en cours…",
+  "noAddressFound": "Aucune adresse trouvée",
+  "addressSearchUnavailable": "La recherche d'adresses ne répond pas. Réessayez dans quelques instants, ou déplacez la carte.",
+  "addressSources": "Adresses : IGN – Base Adresse Nationale, Photon",
   "zoomIn": "Zoomer",
-  "zoomOut": "Dézoomer"
+  "zoomOut": "Dézoomer",
+  "noGroupHere": "Aucune AMAP sur cette partie de la carte",
+  "tryToMoveOrSearch": "Dézoomez, déplacez la carte ou cherchez une adresse",
+  "visibleGroups": "AMAP visibles sur la carte : {{count}}",
+  "groupsHere": "{{count}} AMAP",
+  "backToHome": "Retour à l'accueil",
+  "tagline": "L'application libre\nde gestion d'AMAP"
 }

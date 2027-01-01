@@ -1,4 +1,5 @@
 import CircularProgressBox from '@components/utils/CircularProgressBox';
+import ApolloErrorAlert from '@components/utils/errors/ApolloErrorAlert';
 import { useGetVendorProfessionsQuery, useUpdateVendorMutation, useVendorQuery, Vendor } from '@gql';
 import {
   Alert,
@@ -6,64 +7,51 @@ import {
   Box,
   Button,
   CircularProgress,
-  FormControl,
   Grid,
   Link,
   Paper,
-  TextField,
   Typography
 } from '@mui/material';
 import { useCamapTranslation } from '@utils/hooks/use-camap-translation';
-import { Field, Form, Formik } from 'formik';
-import ImageUploader, { ImageUploaderContext } from 'modules/imageUploader/ImageUploader';
+import { Form, Formik } from 'formik';
+import ImageUploader, { ImageUploaderContext } from '../imageUploader/ImageUploader';
 import React, { useState } from 'react';
 import * as yup from 'yup';
-import { vendorBaseSchema } from './vendorForm.schema';
-import { VendorAddressFields, VendorCompanyFields, VendorIdentityFields, VendorLinkFields } from './VendorFormFields';
+import {
+  professionRequiredSchema,
+  toVendorFormValues,
+  toVendorInput,
+  vendorBaseSchema,
+  VendorFormValues,
+} from './vendorForm.schema';
+import VendorFormFields from './VendorFormFields';
 
 interface VendorFormProps {
   vendorId: Vendor["id"];
   onSuccess?: () => void;
   /** Producteur désactivé : fiche consultable mais plus modifiable */
   readOnly?: boolean;
+  /** Seuls le producteur et les administrateurs de CAMAP peuvent changer l'email */
+  isEmailLocked?: boolean;
+  professionRequired?: boolean;
 }
 
-interface VendorFormData {
-  name: string;
-  email: string;
-  showEmail: boolean;
-  city: string;
-  address1?: string;
-  address2?: string;
-  zipCode: string;
-  phone?: string;
-  showPhone: boolean;
-  linkText?: string;
-  desc?: string;
-  linkUrl?: string;
-  country?: string;
-  longDesc?: string;
-  companyNumber: string;
-  profession?: number | null;
-  production2?: number | null;
-  production3?: number | null;
-  peopleName?: string;
-  lat?: number | null,
-  lng?: number | null
-}
+const validationSchema = yup.object(vendorBaseSchema);
+const professionRequiredValidationSchema = validationSchema.shape(professionRequiredSchema);
 
-const validationSchema = yup.object({
-  ...vendorBaseSchema,
-  linkUrl: yup.string().url('invalidUrl'),
-  longDesc: yup.string(),
-  lat: yup.number().nullable(),
-  lng: yup.number().nullable(),
-});
-
-const VendorForm: React.FC<VendorFormProps> = ({ vendorId, onSuccess, readOnly = false }) => {
+const VendorForm: React.FC<VendorFormProps> = ({
+  vendorId,
+  onSuccess,
+  readOnly = false,
+  isEmailLocked = false,
+  professionRequired = false,
+}) => {
   const { tVendorDash } = useCamapTranslation({ tVendorDash: 'vendorDashboard' });
 
-  const [updateVendor, { loading: updateLoading, error: updateError }] = useUpdateVendorMutation();
+  // l'erreur est affichée depuis updateError, onError évite un rejet non traité
+  const [updateVendor, { data: updated, loading: updateLoading, error: updateError }] = useUpdateVendorMutation({
+    onError: () => undefined,
+  });
   const { data: professionsData, loading: professionsLoading, error: professionsError } = useGetVendorProfessionsQuery();
   const { data: vendorData, loading: vendorLoading, error: vendorError } = useVendorQuery({
     variables: { id: vendorId },
@@ -72,43 +60,12 @@ const VendorForm: React.FC<VendorFormProps> = ({ vendorId, onSuccess, readOnly =
 
   const vendor = vendorData?.vendor;
 
-  const initialValues: VendorFormData = {
-    name: vendor?.name || '',
-    email: vendor?.email || '',
-    showEmail: vendor?.showEmail ?? true,
-    city: vendor?.city || '',
-    address1: vendor?.address1 || '',
-    address2: vendor?.address2 || '',
-    zipCode: vendor?.zipCode || '',
-    phone: vendor?.phone || '',
-    showPhone: vendor?.showPhone ?? true,
-    linkText: vendor?.linkText || '',
-    desc: vendor?.desc || '',
-    linkUrl: vendor?.linkUrl || '',
-    country: vendor?.country || 'FR',
-    longDesc: vendor?.longDesc || '',
-    companyNumber: vendor?.companyNumber || '',
-    profession: vendor?.profession ?? null,
-    production2: vendor?.production2 ?? null,
-    production3: vendor?.production3 ?? null,
-    peopleName: vendor?.peopleName || '',
-    lat: vendor?.lat || null,
-    lng: vendor?.lng || null,
-  };
+  const initialValues = toVendorFormValues(vendor);
 
-  const onSubmit = async (values: VendorFormData) => {
+  const onSubmit = async (values: VendorFormValues) => {
     if (readOnly) return;
-    try {
-      await updateVendor({
-        variables: {
-          vendorId,
-          ...values,
-        },
-      });
-      onSuccess?.();
-    } catch (error) {
-      console.error('Error updating vendor:', error);
-    }
+    const { data } = await updateVendor({ variables: { vendorId, ...toVendorInput(values) } });
+    if (data) onSuccess?.();
   };
 
   const professions = professionsData?.getVendorProfessions || [];
@@ -153,12 +110,6 @@ const VendorForm: React.FC<VendorFormProps> = ({ vendorId, onSuccess, readOnly =
         {tVendorDash('editVendorProfile')}
       </Typography>
 
-      {updateError && (
-        <Alert severity="error" sx={{ mb: 2 }}>
-          {updateError.message}
-        </Alert>
-      )}
-
       <Box sx={{ mt: 2, mb: 2, display: 'flex', width: 'max-content', gap: '1px', flexDirection: 'column' }}>
         <Avatar
           variant="rounded"
@@ -179,98 +130,21 @@ const VendorForm: React.FC<VendorFormProps> = ({ vendorId, onSuccess, readOnly =
 
       <Formik
         initialValues={initialValues}
-        validationSchema={validationSchema}
+        validationSchema={professionRequired ? professionRequiredValidationSchema : validationSchema}
         onSubmit={onSubmit}
         enableReinitialize
       >
-        {({ values, errors, touched, setFieldValue, isSubmitting, dirty, resetForm }) => (
+        {({ isSubmitting, dirty, resetForm }) => (
           <Form>
             <Box component="fieldset" disabled={readOnly} sx={{ border: 0, p: 0, m: 0, minWidth: 0 }}>
             <Grid container spacing={2}>
-              <VendorIdentityFields />
-              <VendorAddressFields currentCountry={vendor.country} readOnly={readOnly} />
-
-              {/* Map */}
-              <Grid item xs={12}>
-                <Typography variant="h6" gutterBottom sx={{ mt: 2 }}>
-                  {tVendorDash('mapPoint')}
-                </Typography>
-              </Grid>
-
-              <Grid item xs={6}>
-                <Field name="lat">
-                  {({ field, meta }: any) => (
-                    <FormControl fullWidth disabled={readOnly} error={meta.touched && !!meta.error}>
-                      <TextField
-                        {...field}
-                        label={tVendorDash('lat')}
-                        fullWidth
-                        error={meta.touched && !!meta.error}
-                        helperText={meta.touched && meta.error ? meta.error : ''}
-                      />
-                    </FormControl>
-                  )}
-                </Field>
-              </Grid>
-
-              <Grid item xs={6}>
-                <Field name="lng">
-                  {({ field, meta }: any) => (
-                    <FormControl fullWidth disabled={readOnly} error={meta.touched && !!meta.error}>
-                      <TextField
-                        {...field}
-                        label={tVendorDash('lng')}
-                        fullWidth
-                        error={meta.touched && !!meta.error}
-                        helperText={meta.touched && meta.error ? meta.error : ''}
-                      />
-                    </FormControl>
-                  )}
-                </Field>
-              </Grid>
-
-              <VendorCompanyFields professions={professions} readOnly={readOnly} />
-
-              {/* Description */}
-              <Grid item xs={12}>
-                <Typography variant="h6" gutterBottom sx={{ mt: 2 }}>
-                  {tVendorDash('description')}
-                </Typography>
-              </Grid>
-
-              {/* <Grid item xs={12}>
-            <Field name="desc">
-              {({ field, meta }: any) => (
-                <TextField
-                  {...field}
-                  label={tVendorDash('shortDescription')}
-                  multiline
-                  rows={3}
-                  fullWidth
-                  error={meta.touched && !!meta.error}
-                  helperText={meta.touched && meta.error ? meta.error : `${(field.value as string)?.length || 0}/1000`}
-                />
-              )}
-            </Field>
-          </Grid> */}
-
-              <Grid item xs={12}>
-                <Field name="longDesc">
-                  {({ field, meta }: any) => (
-                    <TextField
-                      {...field}
-                      label={tVendorDash('longDescription')}
-                      multiline
-                      rows={5}
-                      fullWidth
-                      error={meta.touched && !!meta.error}
-                      helperText={meta.touched && meta.error ? meta.error : ''}
-                    />
-                  )}
-                </Field>
-              </Grid>
-
-              <VendorLinkFields />
+              <VendorFormFields
+                professions={professions}
+                professionRequired={professionRequired}
+                currentCountry={vendor.country}
+                isEmailLocked={isEmailLocked}
+                readOnly={readOnly}
+              />
 
               {/* RGPD disclaimer */}
               <Grid item xs={12}>
@@ -280,6 +154,11 @@ const VendorForm: React.FC<VendorFormProps> = ({ vendorId, onSuccess, readOnly =
                     {tVendorDash('gdprVendorDisclaimerLink')}
                   </Link>.
                 </Alert>
+              </Grid>
+
+              <Grid item xs={12} aria-live="polite">
+                {updateError && <ApolloErrorAlert error={updateError} />}
+                {updated && !dirty && <Alert severity="success">{tVendorDash('vendorSaved')}</Alert>}
               </Grid>
 
               {/* Submit Button */}

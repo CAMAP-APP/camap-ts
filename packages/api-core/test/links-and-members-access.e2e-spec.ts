@@ -1,4 +1,5 @@
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { addDays } from 'date-fns';
 import { Repository } from 'typeorm';
 import {
   getNotificationsKey,
@@ -6,6 +7,7 @@ import {
   getQuitGroupKey,
 } from '../src/common/link-keys';
 import { DatasetGenerators } from '../src/dev/dataset-generator';
+import { GeocodingService } from '../src/geocoding/geocoding.service';
 import { GroupEntity } from '../src/groups/entities/group.entity';
 import { MembershipEntity } from '../src/groups/entities/membership.entity';
 import { UserGroupEntity } from '../src/groups/entities/user-group.entity';
@@ -18,7 +20,7 @@ import { CacheEntity } from '../src/tools/models/cache.entity';
 import { RightSite, UserEntity } from '../src/users/models/user.entity';
 import { CatalogType } from '../src/vendors/catalog.interface';
 import { CatalogEntity } from '../src/vendors/entities/catalog.entity';
-import { VendorEntity } from '../src/vendors/entities/vendor.entity';
+import { VendorDisabledReason, VendorEntity } from '../src/vendors/entities/vendor.entity';
 import { closeTestApp, initTestApp, TestContextHelper } from './utils';
 
 type Rights = Array<{ right: string; params?: string[] | null }>;
@@ -81,6 +83,10 @@ describe('Links of the mails, members and coordinators access (e2e)', () => {
 
   beforeAll(async () => {
     helper = await initTestApp();
+    // never calls the real providers
+    jest
+      .spyOn(helper.app.get(GeocodingService), 'geocodeOrTown')
+      .mockResolvedValue({ status: 'found', lat: 47.22, lng: -1.55 });
     generators = await helper.getGenerators();
     crypto = helper.app.get(CryptoService);
   });
@@ -284,6 +290,55 @@ describe('Links of the mails, members and coordinators access (e2e)', () => {
 
       await expectAllowed(update(coordinator, vendor.email, 'Nantes'));
       expect(await read()).toMatchObject({ email: vendor.email, city: 'Nantes' });
+    });
+
+    it.each([
+      ['ended', -20, -10],
+      ['future', 10, 20],
+    ])('does not prevent a coordinator from editing with an %s catalog', async (_, start, end) => {
+      const other = await generators.genVendor({ email: `autre-${group.id}@example.com` });
+      vendor = other;
+      const catalog = await generators.genCatalog({ groupIdOrdEntity: group, vendorIdOrdEntity: other });
+      await repository(CatalogEntity).update(catalog.id, {
+        startDate: addDays(new Date(), start),
+        endDate: addDays(new Date(), end),
+      });
+      await expectAllowed(update(coordinator, other.email, 'Nantes'));
+
+      const stranger = await userIn(await generators.genGroup({}), [{ right: 'ContractAdmin' }]);
+      expect((await update(stranger, other.email, 'Rennes')).errors).toHaveLength(1);
+      expect((await read()).city).toBe('Nantes');
+    });
+
+    describe('disabled', () => {
+      const SET_IMAGE = `mutation($vendorId: Int!, $image: String!) {
+        setVendorImage(
+          vendorId: $vendorId, base64EncodedImage: $image, mimeType: "image/png", fileName: "a.png", maxWidth: 10
+        ) { id }
+      }`;
+      const disable = (raw_disabled: VendorDisabledReason) =>
+        repository(VendorEntity).update(vendor.id, { raw_disabled });
+
+      it('is read only for a coordinator, even without owner', async () => {
+        await disable(VendorDisabledReason.Inactive);
+        const { errors } = await update(coordinator, vendor.email, 'Nantes');
+        expect(errors?.[0]?.message).toMatch(/Ce producteur est désactivé/);
+        const image = await send(coordinator, SET_IMAGE, { vendorId: vendor.id, image: 'x' });
+        expect(image.errors?.[0]?.message).toMatch(/Ce producteur est désactivé/);
+        expect(await read()).toMatchObject({ city: vendor.city, imageId: vendor.imageId });
+      });
+
+      it('can still be completed when its legal information is missing', async () => {
+        await disable(VendorDisabledReason.IncompleteLegalInfos);
+        await expectAllowed(update(coordinator, vendor.email, 'Nantes'));
+        expect((await read()).city).toBe('Nantes');
+      });
+
+      it('can still be changed by a super admin', async () => {
+        await disable(VendorDisabledReason.Inactive);
+        const admin = await generators.genUser({ rights: [RightSite.SuperAdmin] });
+        await expectAllowed(update(admin, vendor.email, 'Nantes'));
+      });
     });
 
     it('is changed by a super admin', async () => {

@@ -9,6 +9,7 @@ import {
   Typography,
 } from '@mui/material';
 import { formatAddress } from 'camap-common';
+import { OSM_TILE_URL } from '@utils/map';
 import { MapContainer, Marker, TileLayer } from 'react-leaflet';
 import { Place } from '../../../gql';
 import { firstLetterUppercase } from '../../../utils/fomat';
@@ -48,7 +49,7 @@ const DialogMap = ({ place, onClose }: DialogMapProps) => {
             <StyledMap center={center} zoom={13}>
               <TileLayer
                 attribution='&amp;copy <a href="http://osm.org/copyright">OpenStreetMap</a> contributors'
-                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                url={OSM_TILE_URL}
               />
               <Marker position={center} />
             </StyledMap>
