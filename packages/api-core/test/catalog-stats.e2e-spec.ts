@@ -253,6 +253,34 @@ describe('Statistics of a catalog (e2e)', () => {
     expect(distributions[0].start).toBe(multiDistrib.distribStartDate.toISOString());
   });
 
+  describe('when a distribution was merged into another one', () => {
+    it.each<[string, number, number | undefined, number]>([
+      ['does not count an absence when a basket remains', 1, 1, 0],
+      ['counts an absence without any order', 1, undefined, 1],
+      ['counts an absence whose orders have no quantity', 1, 0, 1],
+      ['counts once a member absent at both distributions', 2, undefined, 1],
+    ])('%s', async (_, absencesNb, quantity, absencesCount) => {
+      const catalog = await genCatalog({ type: CatalogType.TYPE_CONSTORDERS, absentDistribsMaxNb: 2 });
+      const [merged, other] = [await genDate(catalog, 5), await genDate(catalog, 12)];
+      const product = await genProduct(catalog);
+      await genSubscription(
+        catalog,
+        [
+          // a basket on another date does not change anything
+          { distributionId: other, product },
+          ...(quantity === undefined ? [] : [{ distributionId: merged, product, quantity }]),
+        ],
+        Array(absencesNb).fill(merged),
+      );
+      // nor does the basket of another member
+      await genSubscription(catalog, [{ distributionId: merged, product }]);
+      expect((await getStats(catalog)).distributions).toMatchObject([
+        { distributionId: merged, absencesCount },
+        { distributionId: other, absencesCount: 0 },
+      ]);
+    });
+  });
+
   it('has the same total as the summary of the catalog, by product and by distribution', async () => {
     const catalog = await genCatalog();
     const dates = [await genDate(catalog, -3), await genDate(catalog, 5)];

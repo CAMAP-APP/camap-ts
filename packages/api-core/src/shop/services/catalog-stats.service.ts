@@ -4,7 +4,6 @@ import { roundPrice } from 'camap-common';
 import { utcToZonedTime } from 'date-fns-tz';
 import { Repository } from 'typeorm';
 import { TZ_PARIS } from '../../common/constants';
-import { parseAbsentDistribIds } from '../../default-orders/default-orders';
 import { CsaSubscriptionEntity } from '../../groups/entities/csa-subscription.entity';
 import { ProductOrdersTotal, SubscriptionSharesService } from '../../payments/services/subscription-shares.service';
 import { CatalogEntity } from '../../vendors/entities/catalog.entity';
@@ -75,9 +74,7 @@ export class CatalogStatsService {
       participations.map(({ distribution }) => distribution.id),
     );
     const ordersTotals = await this.subscriptionSharesService.getOrdersTotals(subscriptions.map(({ id }) => id));
-    const absentDistribIds = subscriptions.flatMap((subscription) =>
-      parseAbsentDistribIds(subscription.absentDistribIds, catalog.absentDistribsMaxNb),
-    );
+    const absencesCounts = await this.catalogDistributionsService.countAbsences(catalog, subscriptions);
 
     return participations.map(({ distribution: { id }, multiDistrib }) => ({
       distributionId: id,
@@ -85,7 +82,7 @@ export class CatalogStatsService {
       isPast: multiDistrib.raw_distribEndDate < rawNow,
       ordersCount: ordersCounts.get(id) ?? 0,
       ordersTotal: sumPrices([...(ordersTotals.get(id)?.values() ?? [])]),
-      absencesCount: absentDistribIds.filter((absentDistribId) => absentDistribId === id).length,
+      absencesCount: absencesCounts.get(id) ?? 0,
     }));
   }
 
