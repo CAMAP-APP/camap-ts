@@ -355,6 +355,68 @@ type CatalogDistributions {
   distributions: [CatalogDistribution!]!
 }
 
+type CatalogSummaryContact {
+  name: String!
+  email: String
+  phone: String
+}
+
+type CatalogSummaryDistribution {
+  distributionId: Int!
+  start: DateTime!
+  end: DateTime!
+  placeName: String!
+  ordersCount: Int!
+  ordersTotal: Float!
+  absencesCount: Int!
+  orderEnd: DateTime
+}
+
+type CatalogSummaryPayments {
+  ordersTotal: Float!
+  paymentsTotal: Float!
+  dueTotal: Float!
+  overpaidTotal: Float!
+  debtorsCount: Int!
+  areClosed: Boolean!
+  isOverdue: Boolean!
+}
+
+type CatalogSummaryVacancy {
+  multiDistribId: Int!
+  start: DateTime!
+  roleNames: [String!]!
+}
+
+type CatalogSummaryAbsences {
+  maxCount: Int!
+  startDate: String!
+  endDate: String!
+}
+
+type CatalogSummary {
+  catalogId: Int!
+  isClassic: Boolean!
+  startDate: String!
+  endDate: String!
+  isEnded: Boolean!
+  distribMinOrdersTotal: Float!
+  catalogMinOrdersTotal: Float!
+  absences: CatalogSummaryAbsences
+  contact: CatalogSummaryContact
+  contactMemberId: Int
+  vendor: CatalogSummaryContact!
+  vendorPageId: Int
+  activeProductsCount: Int!
+  distributionsCount: Int!
+  pastDistributionsCount: Int!
+  nextDistribution: CatalogSummaryDistribution
+  subscriptionsCount: Int!
+  alternatingSubscriptionsCount: Int!
+  payments: CatalogSummaryPayments!
+  vacancies: [CatalogSummaryVacancy!]!
+}
+
 type DistributionCycle {
   id: Int!
   groupId: Int!
@@ -901,6 +963,7 @@ type Query {
   getUsersFromEmails(groupId: Int!, emails: [String!]!): [ExistingAccount!]!
   getInvitedUserToRegister(email: String!, groupId: Int!, invitationKey: String!): InvitedUser
   catalogDistributions(catalogId: Int!): CatalogDistributions!
+  catalogSummary(catalogId: Int!): CatalogSummary!
   distribution(id: Int!): Distribution!
   multiDistribs(groupId: Int!, fromDate: DateTime!, toDate: DateTime!, nextMultiDistribIfEmpty: Boolean): [MultiDistrib!]!
   distributedMultiDistribs(groupId: Int!): [MultiDistrib!]!

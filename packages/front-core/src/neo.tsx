@@ -56,6 +56,10 @@ const modules: Record<string, {
     module: React.lazy(() => import('./modules/catalogDistributions/CatalogDistributions.module')),
     wrapper: ApolloWrapper
   },
+  catalogSummary: {
+    module: React.lazy(() => import('./modules/catalogSummary/CatalogSummary.module')),
+    wrapper: ApolloWrapper
+  },
   catalogTypeChoice: {
     module: React.lazy(() => import('./modules/catalogForm/CatalogTypeChoice.module')),
   },

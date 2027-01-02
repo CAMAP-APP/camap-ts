@@ -1,0 +1,57 @@
+query CatalogSummary($catalogId: Int!) {
+  catalogSummary(catalogId: $catalogId) {
+    catalogId
+    isClassic
+    startDate
+    endDate
+    isEnded
+    distribMinOrdersTotal
+    catalogMinOrdersTotal
+    absences {
+      maxCount
+      startDate
+      endDate
+    }
+    contact {
+      name
+      email
+      phone
+    }
+    contactMemberId
+    vendor {
+      name
+      email
+      phone
+    }
+    vendorPageId
+    activeProductsCount
+    distributionsCount
+    pastDistributionsCount
+    nextDistribution {
+      distributionId
+      start
+      end
+      placeName
+      ordersCount
+      ordersTotal
+      absencesCount
+      orderEnd
+    }
+    subscriptionsCount
+    alternatingSubscriptionsCount
+    payments {
+      ordersTotal
+      paymentsTotal
+      dueTotal
+      overpaidTotal
+      debtorsCount
+      areClosed
+      isOverdue
+    }
+    vacancies {
+      multiDistribId
+      start
+      roleNames
+    }
+  }
+}

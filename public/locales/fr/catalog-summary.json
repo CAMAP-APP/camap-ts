@@ -1,0 +1,79 @@
+{
+  "title": {
+    "classic": "AMAP classique, du {{start}} au {{end}}",
+    "variable": "AMAP variable, du {{start}} au {{end}}"
+  },
+  "todo": {
+    "title": "À traiter",
+    "unpaid": "{{count}} adhérent n'a pas soldé son contrat ({{amount}}).",
+    "unpaid_plural": "{{count}} adhérents n'ont pas soldé leur contrat ({{amount}}).",
+    "vacancy": "Bénévoles manquants le {{date}} : {{roles}}.",
+    "noDistribution": "Aucune distribution n'est prévue dans ce contrat.",
+    "noProduct": "Aucun produit n'est actif."
+  },
+  "links": {
+    "subscriptions": "Souscriptions",
+    "volunteers": "Permanences",
+    "distributions": "Distributions",
+    "products": "Produits"
+  },
+  "nextDistribution": {
+    "title": "Prochaine distribution",
+    "none": "Aucune distribution à venir",
+    "hours": "{{date}}, {{start}} – {{end}}",
+    "orders": "{{count}} commande, {{amount}}",
+    "orders_plural": "{{count}} commandes, {{amount}}",
+    "noOrder": "Aucune commande",
+    "absences": "{{count}} absent",
+    "absences_plural": "{{count}} absents",
+    "ordersCloseOn": "Commandes ouvertes jusqu'au {{date}}",
+    "ordersClosedOn": "Commandes fermées depuis le {{date}}"
+  },
+  "subscriptions": {
+    "title": "Souscriptions",
+    "count": "{{count}} souscription",
+    "count_plural": "{{count}} souscriptions",
+    "none": "Aucune souscription",
+    "alternating": "dont {{count}} alternée",
+    "alternating_plural": "dont {{count}} alternées",
+    "distribMinimum": "Minimum par distribution : {{amount}}",
+    "catalogMinimum": "Minimum sur la durée du contrat : {{amount}}",
+    "absences": "{{count}} absence autorisée, du {{start}} au {{end}}",
+    "absences_plural": "{{count}} absences autorisées, du {{start}} au {{end}}"
+  },
+  "payments": {
+    "title": "Paiements",
+    "none": "Aucune commande ni paiement",
+    "paid": "{{amount}} payés",
+    "overpaid": "dont {{amount}} de trop-perçu",
+    "total": "sur {{amount}}",
+    "totalToDate": "sur {{amount}} commandés à ce jour",
+    "due": "Reste {{amount}} à payer",
+    "settled": "Tout est payé",
+    "closed": "Comptes clos"
+  },
+  "progress": {
+    "ongoing": "Avancement : {{past}} distribution passée sur {{total}}, fin le {{date}}",
+    "ongoing_plural": "Avancement : {{past}} distributions passées sur {{total}}, fin le {{date}}",
+    "ended": "Contrat terminé le {{date}}, {{total}} distribution",
+    "ended_plural": "Contrat terminé le {{date}}, {{total}} distributions"
+  },
+  "details": {
+    "contact": "Contact",
+    "vendor": "Producteur",
+    "products": "Produits",
+    "activeProducts": "{{count}} produit actif",
+    "activeProducts_plural": "{{count}} produits actifs"
+  },
+  "actions": {
+    "edit": "Modifier",
+    "duplicate": "Dupliquer",
+    "delete": "Supprimer",
+    "cancel": "Annuler"
+  },
+  "deletion": {
+    "title": "Supprimer ce catalogue ?",
+    "refused": "Un catalogue qui contient des commandes ne peut pas être supprimé, pour garder leur historique.",
+    "hide": "Pour le faire seulement disparaître, changez sa date de fin : un mois après cette date, il est masqué. Vous le retrouverez avec le bouton « Anciens catalogues »."
+  }
+}

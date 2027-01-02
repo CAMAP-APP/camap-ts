@@ -54,15 +54,15 @@ export class SubscriptionSharesService {
     private readonly subscriptionsRepo: Repository<CsaSubscriptionEntity>,
   ) {}
 
-  /** Montant des commandes par distribution, puis par souscription */
-  async getOrdersTotals(subscriptionIds: number[]): Promise<Map<number, Map<number, number>>> {
+  /** Montant des commandes par distribution, puis par souscription. `distributionId` : pour cette distribution seulement */
+  async getOrdersTotals(subscriptionIds: number[], distributionId?: number): Promise<Map<number, Map<number, number>>> {
     if (subscriptionIds.length === 0) return new Map();
     const rows: { distributionId: number; subscriptionId: number; total: number }[] = await this.subscriptionsRepo.query(
       `SELECT uo.distributionId, uo.subscriptionId, SUM(${ORDER_AMOUNT}) AS total
       FROM UserOrder uo
-      WHERE uo.subscriptionId IN (?) AND uo.quantity > 0
+      WHERE uo.subscriptionId IN (?) AND uo.quantity > 0${distributionId === undefined ? '' : ' AND uo.distributionId = ?'}
       GROUP BY uo.distributionId, uo.subscriptionId`,
-      [subscriptionIds],
+      distributionId === undefined ? [subscriptionIds] : [subscriptionIds, distributionId],
     );
     const totals = new Map<number, Map<number, number>>();
     rows.forEach(({ distributionId, subscriptionId, total }) => {

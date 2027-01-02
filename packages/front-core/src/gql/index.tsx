@@ -173,6 +173,74 @@ export type CatalogHomeVisibility = {
   visible: Scalars['Boolean'];
 };
 
+export type CatalogSummary = {
+  __typename?: 'CatalogSummary';
+  absences?: Maybe<CatalogSummaryAbsences>;
+  activeProductsCount: Scalars['Int'];
+  alternatingSubscriptionsCount: Scalars['Int'];
+  catalogId: Scalars['Int'];
+  catalogMinOrdersTotal: Scalars['Float'];
+  contact?: Maybe<CatalogSummaryContact>;
+  contactMemberId?: Maybe<Scalars['Int']>;
+  distribMinOrdersTotal: Scalars['Float'];
+  distributionsCount: Scalars['Int'];
+  endDate: Scalars['String'];
+  isClassic: Scalars['Boolean'];
+  isEnded: Scalars['Boolean'];
+  nextDistribution?: Maybe<CatalogSummaryDistribution>;
+  pastDistributionsCount: Scalars['Int'];
+  payments: CatalogSummaryPayments;
+  startDate: Scalars['String'];
+  subscriptionsCount: Scalars['Int'];
+  vacancies: Array<CatalogSummaryVacancy>;
+  vendor: CatalogSummaryContact;
+  vendorPageId?: Maybe<Scalars['Int']>;
+};
+
+export type CatalogSummaryAbsences = {
+  __typename?: 'CatalogSummaryAbsences';
+  endDate: Scalars['String'];
+  maxCount: Scalars['Int'];
+  startDate: Scalars['String'];
+};
+
+export type CatalogSummaryContact = {
+  __typename?: 'CatalogSummaryContact';
+  email?: Maybe<Scalars['String']>;
+  name: Scalars['String'];
+  phone?: Maybe<Scalars['String']>;
+};
+
+export type CatalogSummaryDistribution = {
+  __typename?: 'CatalogSummaryDistribution';
+  absencesCount: Scalars['Int'];
+  distributionId: Scalars['Int'];
+  end: Scalars['DateTime'];
+  orderEnd?: Maybe<Scalars['DateTime']>;
+  ordersCount: Scalars['Int'];
+  ordersTotal: Scalars['Float'];
+  placeName: Scalars['String'];
+  start: Scalars['DateTime'];
+};
+
+export type CatalogSummaryPayments = {
+  __typename?: 'CatalogSummaryPayments';
+  areClosed: Scalars['Boolean'];
+  debtorsCount: Scalars['Int'];
+  dueTotal: Scalars['Float'];
+  isOverdue: Scalars['Boolean'];
+  ordersTotal: Scalars['Float'];
+  overpaidTotal: Scalars['Float'];
+  paymentsTotal: Scalars['Float'];
+};
+
+export type CatalogSummaryVacancy = {
+  __typename?: 'CatalogSummaryVacancy';
+  multiDistribId: Scalars['Int'];
+  roleNames: Array<Scalars['String']>;
+  start: Scalars['DateTime'];
+};
+
 export enum CatalogType {
   TYPE_CONSTORDERS = 'TYPE_CONSTORDERS',
   TYPE_VARORDER = 'TYPE_VARORDER'
@@ -1203,6 +1271,7 @@ export type Query = {
   catalogForm: CatalogForm;
   catalogHomeVisibility: CatalogHomeVisibility;
   catalogProductsForExport: Array<ExportedProduct>;
+  catalogSummary: CatalogSummary;
   distributedMultiDistribs: Array<MultiDistrib>;
   distribution: Distribution;
   distributionCycles: Array<DistributionCycle>;
@@ -1302,6 +1371,11 @@ export type QueryCatalogHomeVisibilityArgs = {
 
 
 export type QueryCatalogProductsForExportArgs = {
+  catalogId: Scalars['Int'];
+};
+
+
+export type QueryCatalogSummaryArgs = {
   catalogId: Scalars['Int'];
 };
 
@@ -2161,6 +2235,13 @@ export type ImportCatalogProductsMutationVariables = Exact<{
 
 
 export type ImportCatalogProductsMutation = { __typename?: 'Mutation', importCatalogProducts: { __typename?: 'ProductImportResult', importedCount: number, warnings: Array<{ __typename?: 'ProductImportWarning', index: number, code: ProductImportWarningCode }> } };
+
+export type CatalogSummaryQueryVariables = Exact<{
+  catalogId: Scalars['Int'];
+}>;
+
+
+export type CatalogSummaryQuery = { __typename?: 'Query', catalogSummary: { __typename?: 'CatalogSummary', catalogId: number, isClassic: boolean, startDate: string, endDate: string, isEnded: boolean, distribMinOrdersTotal: number, catalogMinOrdersTotal: number, contactMemberId?: number | null, vendorPageId?: number | null, activeProductsCount: number, distributionsCount: number, pastDistributionsCount: number, subscriptionsCount: number, alternatingSubscriptionsCount: number, absences?: { __typename?: 'CatalogSummaryAbsences', maxCount: number, startDate: string, endDate: string } | null, contact?: { __typename?: 'CatalogSummaryContact', name: string, email?: string | null, phone?: string | null } | null, vendor: { __typename?: 'CatalogSummaryContact', name: string, email?: string | null, phone?: string | null }, nextDistribution?: { __typename?: 'CatalogSummaryDistribution', distributionId: number, start: any, end: any, placeName: string, ordersCount: number, ordersTotal: number, absencesCount: number, orderEnd?: any | null } | null, payments: { __typename?: 'CatalogSummaryPayments', ordersTotal: number, paymentsTotal: number, dueTotal: number, overpaidTotal: number, debtorsCount: number, areClosed: boolean, isOverdue: boolean }, vacancies: Array<{ __typename?: 'CatalogSummaryVacancy', multiDistribId: number, start: any, roleNames: Array<string> }> } };
 
 export type CatalogHomeVisibilityQueryVariables = Exact<{
   catalogId: Scalars['Int'];
@@ -4078,6 +4159,93 @@ export function useImportCatalogProductsMutation(baseOptions?: ApolloReactHooks.
 export type ImportCatalogProductsMutationHookResult = ReturnType<typeof useImportCatalogProductsMutation>;
 export type ImportCatalogProductsMutationResult = Apollo.MutationResult<ImportCatalogProductsMutation>;
 export type ImportCatalogProductsMutationOptions = Apollo.BaseMutationOptions<ImportCatalogProductsMutation, ImportCatalogProductsMutationVariables>;
+export const CatalogSummaryDocument = gql`
+    query CatalogSummary($catalogId: Int!) {
+  catalogSummary(catalogId: $catalogId) {
+    catalogId
+    isClassic
+    startDate
+    endDate
+    isEnded
+    distribMinOrdersTotal
+    catalogMinOrdersTotal
+    absences {
+      maxCount
+      startDate
+      endDate
+    }
+    contact {
+      name
+      email
+      phone
+    }
+    contactMemberId
+    vendor {
+      name
+      email
+      phone
+    }
+    vendorPageId
+    activeProductsCount
+    distributionsCount
+    pastDistributionsCount
+    nextDistribution {
+      distributionId
+      start
+      end
+      placeName
+      ordersCount
+      ordersTotal
+      absencesCount
+      orderEnd
+    }
+    subscriptionsCount
+    alternatingSubscriptionsCount
+    payments {
+      ordersTotal
+      paymentsTotal
+      dueTotal
+      overpaidTotal
+      debtorsCount
+      areClosed
+      isOverdue
+    }
+    vacancies {
+      multiDistribId
+      start
+      roleNames
+    }
+  }
+}
+    `;
+
+/**
+ * __useCatalogSummaryQuery__
+ *
+ * To run a query within a React component, call `useCatalogSummaryQuery` and pass it any options that fit your needs.
+ * When your component renders, `useCatalogSummaryQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useCatalogSummaryQuery({
+ *   variables: {
+ *      catalogId: // value for 'catalogId'
+ *   },
+ * });
+ */
+export function useCatalogSummaryQuery(baseOptions: ApolloReactHooks.QueryHookOptions<CatalogSummaryQuery, CatalogSummaryQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<CatalogSummaryQuery, CatalogSummaryQueryVariables>(CatalogSummaryDocument, options);
+      }
+export function useCatalogSummaryLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<CatalogSummaryQuery, CatalogSummaryQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<CatalogSummaryQuery, CatalogSummaryQueryVariables>(CatalogSummaryDocument, options);
+        }
+export type CatalogSummaryQueryHookResult = ReturnType<typeof useCatalogSummaryQuery>;
+export type CatalogSummaryLazyQueryHookResult = ReturnType<typeof useCatalogSummaryLazyQuery>;
+export type CatalogSummaryQueryResult = Apollo.QueryResult<CatalogSummaryQuery, CatalogSummaryQueryVariables>;
 export const CatalogHomeVisibilityDocument = gql`
     query CatalogHomeVisibility($catalogId: Int!) {
   catalogHomeVisibility(catalogId: $catalogId) {
