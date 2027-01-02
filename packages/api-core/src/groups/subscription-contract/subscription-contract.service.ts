@@ -99,6 +99,13 @@ export class SubscriptionContractService {
       this.loadLogo(vendor.imageId),
     ]);
 
+    // after a merge of distributions, an absence may be for one of the baskets only (Subscription.isAbsentAt() in camap-hx)
+    const orderedIds = new Set(orders.filter(({ quantity }) => quantity > 0).map(({ distributionId }) => distributionId));
+    const absentDistribIds = subscription.absentDistribIds
+      ?.split(',')
+      .filter((id) => !orderedIds.has(Number(id)))
+      .join(',');
+
     const firstDistribution = catalogDistributions[0];
     const lastDistribution = catalogDistributions[catalogDistributions.length - 1];
 
@@ -109,7 +116,7 @@ export class SubscriptionContractService {
         startDate: subscription.startDate,
         endDate: subscription.endDate,
         defaultOrders: subscription.defaultOrders,
-        absentDistribIds: subscription.absentDistribIds,
+        absentDistribIds: absentDistribIds || null,
       },
       catalog: {
         name: catalog.name,

@@ -31,6 +31,7 @@ const CsaCatalogRouter = ({ userId }: CsaCatalogRouterProps) => {
     updatedOrders,
     distributions,
     absenceDistributionsIds,
+    fullAbsenceDistributionsIds,
     setSubscription,
     defaultOrder,
     initialSubscriptionId,
@@ -142,8 +143,8 @@ const CsaCatalogRouter = ({ userId }: CsaCatalogRouterProps) => {
           .filter((d) => {
             // in admin mode, this variable is set after the admin has set / unset absences
             // but we still want to update orders, so we ignore this
-            if (absenceDistributionsIds && !adminMode) {
-              return !absenceDistributionsIds.includes(d.id);
+            if (fullAbsenceDistributionsIds && !adminMode) {
+              return !fullAbsenceDistributionsIds.includes(d.id);
             }
             // return only updated orders on all distributions
             return !!updatedOrders[d.id];

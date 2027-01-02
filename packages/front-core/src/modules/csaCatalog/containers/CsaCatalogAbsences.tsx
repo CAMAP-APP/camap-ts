@@ -18,7 +18,7 @@ import CircularProgressBox from '../../../components/utils/CircularProgressBox';
 import { formatAbsoluteDate } from '../../../utils/fomat';
 import { useCamapTranslation } from '../../../utils/hooks/use-camap-translation';
 import { CsaCatalogContext } from '../CsaCatalog.context';
-import { RestDistributionEnriched } from '../interfaces';
+import { canChooseAbsence, RestDistributionEnriched } from '../interfaces';
 import { useRestCatalogAbsencesLazyGet } from '../requests';
 import MediumActionIcon from './MediumActionIcon';
 
@@ -260,8 +260,7 @@ const CsaCatalogAbsences = ({ adminMode, onNext }: CsaCatalogAbsencesProps) => {
                       {possibleAbsentDistribs
                         .filter((distribution) => { // remove options that are selected in the other boxes, preserving the current selected value for consistency
                           if (!absenceDistributionsIds) return true;
-                          const distributionIndexInAbsenceArray = absenceDistributionsIds.indexOf(distribution.id);
-                          return distributionIndexInAbsenceArray < 0 || distributionIndexInAbsenceArray === i;
+                          return canChooseAbsence(distribution.id, i, absenceDistributionsIds, subscriptionAbsences?.absentDistribIds);
                         })
                         .map((distribution) => (
                           <MenuItem
@@ -275,6 +274,7 @@ const CsaCatalogAbsences = ({ adminMode, onNext }: CsaCatalogAbsencesProps) => {
                               true,
                               true,
                             )}
+                            {subscriptionAbsences?.partlyAbsentDistribIds?.includes(distribution.id) && ` ${t('partlyAbsent')}`}
                           </MenuItem>
                         ))}
                     </Select>
