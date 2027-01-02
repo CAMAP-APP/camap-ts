@@ -31,7 +31,7 @@ import { CatalogDistributionsService } from './catalog-distributions.service';
 /** The unpaid subscriptions are reported from this number of days before the end of the contract */
 const OVERDUE_DAYS_BEFORE_END = 30;
 
-interface Participation {
+export interface Participation {
   distribution: DistributionEntity;
   multiDistrib: MultiDistribEntity;
 }
@@ -39,7 +39,7 @@ interface Participation {
 const sumBalances = (shares: SubscriptionShare[]): number =>
   roundPrice(shares.reduce((sum, { balance }) => sum + Math.abs(balance), 0));
 
-const isClassic = ({ type }: CatalogEntity): boolean => type === CatalogType.TYPE_CONSTORDERS;
+export const isClassic = ({ type }: CatalogEntity): boolean => type === CatalogType.TYPE_CONSTORDERS;
 
 /** Where a catalog stands. The access is checked by the resolver. */
 @Injectable()
@@ -108,7 +108,8 @@ export class CatalogSummaryService {
     return !!(await this.userGroupsService.get(contact, groupId));
   }
 
-  private async getParticipations({ id }: CatalogEntity): Promise<Participation[]> {
+  /** The distributions of a catalog, in chronological order */
+  async getParticipations({ id }: CatalogEntity): Promise<Participation[]> {
     const { manager } = this.distributionsRepo;
     const distributions = await this.distributionsRepo.find({ catalogId: id });
     if (distributions.length === 0) return [];

@@ -1,0 +1,51 @@
+{
+  "title": "Statistiques",
+  "figures": {
+    "orders": "Montant commandé",
+    "ordersToDate": "Montant commandé à ce jour",
+    "distributed": "dont {{amount}} déjà distribués",
+    "members": "Adhérents",
+    "subscriptions": "{{count}} souscription",
+    "subscriptions_plural": "{{count}} souscriptions",
+    "distributions": "Distributions",
+    "pastDistributions": "dont {{count}} passée",
+    "pastDistributions_plural": "dont {{count}} passées",
+    "averageOrder": "Panier moyen",
+    "ordersCount": "{{count}} panier",
+    "ordersCount_plural": "{{count}} paniers"
+  },
+  "products": {
+    "title": "Par produit",
+    "none": "Aucun produit dans ce catalogue",
+    "export": "Exporter les produits (CSV)",
+    "fileName": "Statistiques-produits",
+    "ref": "Référence",
+    "name": "Produit",
+    "packaging": "Contenance",
+    "active": "Actif",
+    "yes": "oui",
+    "no": "non",
+    "inactive": "désactivé",
+    "quantity": "Quantité",
+    "distributedQuantity": "Dont distribué",
+    "unit": "Unité",
+    "amount": "Montant",
+    "amountShare": "Part du montant (%)",
+    "subscriptions": "Souscriptions",
+    "subscriptionsShare": "Part des souscriptions (%)",
+    "distributions": "Distributions",
+    "countAndPercent": "{{value}} ({{percent}} %)"
+  },
+  "distributions": {
+    "title": "Par distribution",
+    "none": "Aucune distribution dans ce catalogue",
+    "export": "Exporter les distributions (CSV)",
+    "fileName": "Statistiques-distributions",
+    "date": "Date",
+    "upcoming": "{{date}} (à venir)",
+    "orders": "Paniers",
+    "amount": "Montant",
+    "average": "Panier moyen",
+    "absences": "Absents"
+  }
+}
