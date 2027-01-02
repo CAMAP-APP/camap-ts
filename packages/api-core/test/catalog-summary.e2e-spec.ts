@@ -6,6 +6,7 @@ import { CsaSubscriptionEntity } from '../src/groups/entities/csa-subscription.e
 import { GroupEntity } from '../src/groups/entities/group.entity';
 import { VolunteerEntity } from '../src/groups/entities/volunteer.entity';
 import { OperationType } from '../src/payments/OperationType';
+import { DistributionEntity } from '../src/shop/entities/distribution.entity';
 import { MultiDistribEntity } from '../src/shop/entities/multi-distrib.entity';
 import { UserOrderEntity } from '../src/shop/entities/user-order.entity';
 import { CatalogSummary } from '../src/shop/types/catalog-summary.type';
@@ -223,6 +224,36 @@ describe('Summary of a catalog (e2e)', () => {
         await generators.genCsaSubscription({ catalogIdOrEntity: catalog, absentDistribIds });
       }
       expect((await getSummary(catalog)).nextDistribution.absencesCount).toBe(1);
+    });
+
+    describe('when another distribution was merged into the next one', () => {
+      const genMerged = async (absencesNb: number, quantity?: number) => {
+        const catalog = await genCatalog({ type: CatalogType.TYPE_CONSTORDERS, absentDistribsMaxNb: 2 });
+        const date = await genDate(catalog, 5);
+        await repository(DistributionEntity).update(date.distribution.id, { quantities: 2 });
+        const subscription = await genSubscription(catalog, quantity === undefined ? [] : [date], 10, 0);
+        if (quantity !== undefined)
+          await repository(UserOrderEntity).update({ subscriptionId: subscription.id }, { quantity });
+        await repository(CsaSubscriptionEntity).update(subscription.id, {
+          absentDistribIds: Array(absencesNb).fill(date.distribution.id).join(','),
+        });
+        // the basket of another member does not change anything
+        await genSubscription(catalog, [date], 10, 0);
+        return (await getSummary(catalog)).nextDistribution;
+      };
+
+      it('does not count an absence when a basket remains', async () => {
+        expect(await genMerged(1, 1)).toMatchObject({ absencesCount: 0, ordersCount: 2 });
+      });
+
+      it('counts an absence without any basket', async () => {
+        expect(await genMerged(1)).toMatchObject({ absencesCount: 1, ordersCount: 1 });
+        expect(await genMerged(1, 0)).toMatchObject({ absencesCount: 1, ordersCount: 1 });
+      });
+
+      it('counts once a member absent at both distributions', async () => {
+        expect(await genMerged(2)).toMatchObject({ absencesCount: 1, ordersCount: 1 });
+      });
     });
   });
 

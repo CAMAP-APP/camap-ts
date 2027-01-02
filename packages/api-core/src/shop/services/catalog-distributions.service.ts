@@ -6,6 +6,7 @@ import { utcToZonedTime, zonedTimeToUtc } from 'date-fns-tz';
 import { In, Repository } from 'typeorm';
 import { Transactional } from 'typeorm-transactional-cls-hooked';
 import { TZ_PARIS } from '../../common/constants';
+import { parseAbsentDistribIds } from '../../default-orders/default-orders';
 import { CsaSubscriptionEntity } from '../../groups/entities/csa-subscription.entity';
 import { CsaSubscriptionsService } from '../../groups/services/csa-subscriptions.service';
 import { VolunteersService } from '../../groups/services/volunteers.service';
@@ -399,6 +400,45 @@ export class CatalogDistributionsService {
       .groupBy('o.distributionId')
       .getRawMany<{ distributionId: number; total: string }>();
     return new Map(rows.map(({ distributionId, total }) => [distributionId, Number(total)]));
+  }
+
+  /**
+   * Subscriptions without any basket because of an absence, by distribution.
+   * After a merge of distributions, an absence may be for one of the baskets only, and a date may be
+   * twice in the absences (Subscription.isAbsentAt() in camap-hx).
+   */
+  async countAbsences(
+    { absentDistribsMaxNb }: CatalogEntity,
+    subscriptions: CsaSubscriptionEntity[],
+  ): Promise<Map<number, number>> {
+    const absences = subscriptions.flatMap(({ id, absentDistribIds }) =>
+      [...new Set(parseAbsentDistribIds(absentDistribIds, absentDistribsMaxNb))].map((distributionId) => ({
+        subscriptionId: id,
+        distributionId,
+      })),
+    );
+    if (absences.length === 0) return new Map();
+
+    const baskets = await this.multiDistribsRepo.manager
+      .createQueryBuilder(UserOrderEntity, 'o')
+      .select('o.subscriptionId', 'subscriptionId')
+      .addSelect('o.distributionId', 'distributionId')
+      .distinct(true)
+      .where('o.subscriptionId IN (:...subscriptionIds)', {
+        subscriptionIds: [...new Set(absences.map(({ subscriptionId }) => subscriptionId))],
+      })
+      .andWhere('o.distributionId IN (:...distributionIds)', {
+        distributionIds: [...new Set(absences.map(({ distributionId }) => distributionId))],
+      })
+      .andWhere('o.quantity > 0')
+      .getRawMany<{ subscriptionId: number; distributionId: number }>();
+    const withBasket = new Set(baskets.map((basket) => `${basket.subscriptionId}-${basket.distributionId}`));
+
+    const counts = new Map<number, number>();
+    absences
+      .filter(({ subscriptionId, distributionId }) => !withBasket.has(`${subscriptionId}-${distributionId}`))
+      .forEach(({ distributionId }) => counts.set(distributionId, (counts.get(distributionId) ?? 0) + 1));
+    return counts;
   }
 
   private async toCatalogDistributions(rows: CatalogDistributionRow[]): Promise<CatalogDistribution[]> {

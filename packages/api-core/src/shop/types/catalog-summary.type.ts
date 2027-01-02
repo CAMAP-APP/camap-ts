@@ -33,7 +33,7 @@ export class CatalogSummaryDistribution {
   @Field(() => Float)
   ordersTotal: number;
 
-  /** Subscriptions with an absence on this date */
+  /** Subscriptions without any basket on this date because of an absence */
   @Field(() => Int)
   absencesCount: number;
 

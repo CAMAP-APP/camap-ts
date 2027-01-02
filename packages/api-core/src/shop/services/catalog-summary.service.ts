@@ -5,7 +5,6 @@ import { addDays, startOfDay, subDays } from 'date-fns';
 import { utcToZonedTime } from 'date-fns-tz';
 import { In, Repository } from 'typeorm';
 import { TZ_PARIS } from '../../common/constants';
-import { parseAbsentDistribIds } from '../../default-orders/default-orders';
 import { CsaSubscriptionEntity } from '../../groups/entities/csa-subscription.entity';
 import { UserGroupsService } from '../../groups/services/user-groups.service';
 import { hasAbsencesManagement } from '../../groups/subscription-contract/subscription-contract.builder';
@@ -135,6 +134,7 @@ export class CatalogSummaryService {
       subscriptions.map((subscription) => subscription.id),
       id,
     );
+    const absencesCounts = await this.catalogDistributionsService.countAbsences(catalog, subscriptions);
     const totals = [...(ordersTotals.get(id)?.values() ?? [])];
     return {
       distributionId: id,
@@ -143,9 +143,7 @@ export class CatalogSummaryService {
       placeName: (await multiDistrib.place)?.name ?? '',
       ordersCount: ordersCounts.get(id) ?? 0,
       ordersTotal: roundPrice(totals.reduce((sum, total) => sum + total, 0)),
-      absencesCount: subscriptions.filter(({ absentDistribIds }) =>
-        parseAbsentDistribIds(absentDistribIds, catalog.absentDistribsMaxNb).includes(id),
-      ).length,
+      absencesCount: absencesCounts.get(id) ?? 0,
       orderEnd: !isClassic(catalog) && raw_orderEndDate ? orderEndDate : null,
     };
   }
