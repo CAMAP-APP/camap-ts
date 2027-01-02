@@ -7,6 +7,7 @@ import { useCamapTranslation } from '@utils/hooks/use-camap-translation';
 import React from 'react';
 import CatalogDateRow from './CatalogDateRow';
 import {
+  applyInterval,
   applyPattern,
   CatalogDate,
   getChanges,
@@ -21,12 +22,13 @@ import {
   ToggledIds,
 } from './catalogDistributions.utils';
 import ConfirmChangesDialog from './ConfirmChangesDialog';
+import IntervalSelector from './IntervalSelector';
 
 export interface CatalogDistributionsProps {
   catalogId: number;
 }
 
-const PATTERNS: Pattern[] = ['all', 'none', 'evenWeeks', 'oddWeeks', 'monthly'];
+const PATTERNS: Pattern[] = ['all', 'none'];
 
 /** Quand aucune date ne peut être ajoutée */
 const REMOVAL_PATTERNS: Pattern[] = ['none'];
@@ -147,7 +149,7 @@ const CatalogDistributions = ({ catalogId }: CatalogDistributionsProps) => {
       {dates.length === 0 && <Typography gutterBottom>{t('noDistribution')}</Typography>}
 
       {upcoming.some(({ lock }) => !lock) && (
-        <Box display="flex" flexWrap="wrap" gap={1} mb={2} role="group" aria-label={t('patternsLabel')}>
+        <Box display="flex" flexWrap="wrap" alignItems="center" gap={1} mb={2} role="group" aria-label={t('patternsLabel')}>
           {(isAdditionLocked ? REMOVAL_PATTERNS : PATTERNS).map((pattern) => (
             <Button
               key={pattern}
@@ -159,6 +161,13 @@ const CatalogDistributions = ({ catalogId }: CatalogDistributionsProps) => {
               {t(`patterns.${pattern}`)}
             </Button>
           ))}
+          {!isAdditionLocked && (
+            <IntervalSelector
+              dates={upcoming.filter(({ distributionId, lock }) => !lock || distributionId !== null)}
+              disabled={isSaving}
+              onApply={(first, weeks) => change(applyInterval(upcoming, toggled, first, weeks, now))}
+            />
+          )}
         </Box>
       )}
 

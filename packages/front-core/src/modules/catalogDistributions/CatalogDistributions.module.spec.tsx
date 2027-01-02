@@ -9,7 +9,7 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { GraphQLError } from 'graphql';
 import React from 'react';
 import CatalogDistributions from './CatalogDistributions.module';
-import { applyPattern, CatalogDate, getChanges, groupByMonth, isChecked } from './catalogDistributions.utils';
+import { applyInterval, applyPattern, CatalogDate, getChanges, groupByMonth, isChecked } from './catalogDistributions.utils';
 
 jest.mock('@utils/hooks/use-camap-translation', () => {
   const t = (key: string, options?: Record<string, unknown>) =>
@@ -33,7 +33,7 @@ const genDate = (id: number, day: string, values: Partial<CatalogDate> = {}): Ca
   ...values,
 });
 
-// semaines ISO 2, 3, 4 et 5 de 2099, puis 6
+// un jeudi par semaine
 const DATES = ['2099-01-08', '2099-01-15', '2099-01-22', '2099-01-29', '2099-02-05'].map((day, index) =>
   genDate(index + 1, day),
 );
@@ -62,9 +62,32 @@ describe('catalogDistributions.utils', () => {
   it('applies the patterns', () => {
     expect(getCheckedIds(DATES, 'all')).toEqual([1, 2, 3, 4, 5]);
     expect(getCheckedIds(DATES, 'none')).toEqual([]);
-    expect(getCheckedIds(DATES, 'evenWeeks')).toEqual([1, 3, 5]);
-    expect(getCheckedIds(DATES, 'oddWeeks')).toEqual([2, 4]);
-    expect(getCheckedIds(DATES, 'monthly')).toEqual([1, 5]);
+  });
+
+  it('checks a date every few weeks from the first one', () => {
+    const getSeries = (dates: CatalogDate[], firstId: number, weeks: number, toggled: ReadonlySet<number> = NONE) => {
+      const first = dates.find(({ multiDistribId }) => multiDistribId === firstId)!;
+      const next = applyInterval(dates, toggled, first, weeks, NOW);
+      return dates.filter((date) => isChecked(date, next)).map(({ multiDistribId }) => multiDistribId);
+    };
+    expect(getSeries(DATES, 1, 2)).toEqual([1, 3, 5]);
+    expect(getSeries(DATES, 2, 2)).toEqual([2, 4]);
+    expect(getSeries(DATES, 1, 3)).toEqual([1, 4]);
+    expect(getSeries(DATES, 1, 4)).toEqual([1, 5]);
+    // the previous selection is replaced, before the first date as well
+    expect(getSeries(DATES, 3, 2, new Set([1, 2, 4]))).toEqual([3, 5]);
+    // but not the past
+    expect(getSeries([genDate(9, '2098-01-09', { distributionId: 7 }), ...DATES], 3, 2)).toEqual([9, 3, 5]);
+    // a week without distribution does not shift the series
+    expect(getSeries([DATES[0], DATES[1], DATES[3], DATES[4]], 1, 2)).toEqual([1, 5]);
+    // moved to the Wednesday of the same week
+    expect(getSeries([DATES[0], DATES[1], genDate(3, '2099-01-21')], 1, 2)).toEqual([1, 3]);
+    // Tuesday and Thursday distributions: the same day is kept
+    const twoDays = ['2099-01-06', '2099-01-08', '2099-01-13', '2099-01-15', '2099-01-20', '2099-01-22'].map(
+      (day, index) => genDate(index + 1, day),
+    );
+    expect(getSeries(twoDays, 1, 2)).toEqual([1, 5]);
+    expect(getSeries(twoDays, 2, 2)).toEqual([2, 6]);
   });
 
   it('leaves the past and the locked dates as they are', () => {
@@ -148,6 +171,18 @@ describe('CatalogDistributions', () => {
     expect(getBoxes(view).some(({ checked }) => checked)).toBe(false);
   });
 
+  it('applies the chosen interval', async () => {
+    const view = await show(load());
+    const getSelect = (name: string) => view.getByRole('combobox', { name }) as HTMLSelectElement;
+    expect([getSelect('interval.weeksLabel').value, getSelect('interval.firstLabel').value]).toEqual(['2', '1']);
+    expect(Array.from(getSelect('interval.weeksLabel').options, ({ value }) => value)).toEqual(['2', '3', '4', '5', '6']);
+    fireEvent.change(getSelect('interval.weeksLabel'), { target: { value: '3' } });
+    fireEvent.change(getSelect('interval.firstLabel'), { target: { value: '2' } });
+    expect(getBoxes(view).some(({ checked }) => checked)).toBe(false);
+    fireEvent.click(view.getByRole('button', { name: 'interval.apply' }));
+    expect(getBoxes(view).map(({ checked }) => checked)).toEqual([false, true, false, false, true]);
+  });
+
   it('shows the refusal and the new locks', async () => {
     const participation = genDate(1, '2099-01-08', { distributionId: 7 });
     const view = await show(
@@ -184,6 +219,7 @@ describe('CatalogDistributions', () => {
       }),
     );
     expect(view.queryByRole('button', { name: 'patterns.all' })).toBeNull();
+    expect(view.queryByRole('button', { name: 'interval.apply' })).toBeNull();
     fireEvent.click(view.getByRole('button', { name: 'patterns.none' }));
     fireEvent.click(view.getByRole('button', { name: 'save' }));
     view.getByText('ordersDeleted');

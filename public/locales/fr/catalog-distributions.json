@@ -8,10 +8,15 @@
   "patternsLabel": "Sélection rapide des dates à venir",
   "patterns": {
     "all": "Tout cocher",
-    "none": "Tout décocher",
-    "evenWeeks": "Semaines paires",
-    "oddWeeks": "Semaines impaires",
-    "monthly": "Une par mois"
+    "none": "Tout décocher"
+  },
+  "interval": {
+    "label": "Cocher une date toutes les quelques semaines",
+    "every": "Toutes les",
+    "weeksLabel": "Nombre de semaines entre deux dates",
+    "from": "semaines à partir du",
+    "firstLabel": "Première date",
+    "apply": "Appliquer"
   },
   "showPast": "Afficher les distributions passées ({{total}})",
   "hidePast": "Masquer les distributions passées ({{total}})",

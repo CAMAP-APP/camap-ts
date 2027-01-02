@@ -1,9 +1,9 @@
 import { CatalogDistributionsFragment } from '@gql';
-import { getISOWeek, isSameMonth } from 'date-fns';
+import { addWeeks, differenceInCalendarISOWeeks, isSameMonth } from 'date-fns';
 
 export type CatalogDate = CatalogDistributionsFragment['distributions'][number];
 
-export type Pattern = 'all' | 'none' | 'evenWeeks' | 'oddWeeks' | 'monthly';
+export type Pattern = 'all' | 'none';
 
 /** Dates dont la participation est modifiée, mais pas encore enregistrée */
 export type ToggledIds = ReadonlySet<number>;
@@ -22,33 +22,46 @@ export const toggle = ({ multiDistribId }: CatalogDate, toggled: ToggledIds): To
   return next;
 };
 
-const matchesPattern = (date: CatalogDate, previous: CatalogDate | undefined, pattern: Pattern): boolean => {
-  switch (pattern) {
-    case 'all':
-      return true;
-    case 'none':
-      return false;
-    case 'evenWeeks':
-      return getISOWeek(getStart(date)) % 2 === 0;
-    case 'oddWeeks':
-      return getISOWeek(getStart(date)) % 2 === 1;
-    case 'monthly':
-      return !previous || !isSameMonth(getStart(previous), getStart(date));
-  }
-};
-
 /** Les dates passées ou verrouillées ne changent pas. */
-export const applyPattern = (
+const select = (
   dates: CatalogDate[],
   toggled: ToggledIds,
-  pattern: Pattern,
+  isWanted: (date: CatalogDate) => boolean,
   now: Date,
 ): ToggledIds =>
-  dates.reduce<ToggledIds>((result, date, index) => {
+  dates.reduce<ToggledIds>((result, date) => {
     if (date.lock || isPast(date, now)) return result;
-    const isWanted = matchesPattern(date, dates[index - 1], pattern);
-    return isChecked(date, result) === isWanted ? result : toggle(date, result);
+    return isChecked(date, result) === isWanted(date) ? result : toggle(date, result);
   }, toggled);
+
+export const applyPattern = (dates: CatalogDate[], toggled: ToggledIds, pattern: Pattern, now: Date): ToggledIds =>
+  select(dates, toggled, () => pattern === 'all', now);
+
+/**
+ * Coche une date toutes les `weeks` semaines à partir de `first`, et décoche toutes les autres.
+ * Une semaine sans distribution ne décale pas la série. Dans une semaine qui en a plusieurs, la plus proche
+ * du jour et de l'heure de `first` est retenue.
+ */
+export const applyInterval = (
+  dates: CatalogDate[],
+  toggled: ToggledIds,
+  first: CatalogDate,
+  weeks: number,
+  now: Date,
+): ToggledIds => {
+  const firstStart = getStart(first);
+  const wanted = new Map<number, CatalogDate>([[0, first]]);
+  dates.forEach((date) => {
+    const week = differenceInCalendarISOWeeks(getStart(date), firstStart);
+    if (week <= 0 || week % weeks !== 0) return;
+    const target = addWeeks(firstStart, week).getTime();
+    const getGap = (candidate: CatalogDate) => Math.abs(getStart(candidate).getTime() - target);
+    const closest = wanted.get(week);
+    if (!closest || getGap(date) < getGap(closest)) wanted.set(week, date);
+  });
+  const wantedIds = new Set(Array.from(wanted.values(), ({ multiDistribId }) => multiDistribId));
+  return select(dates, toggled, ({ multiDistribId }) => wantedIds.has(multiDistribId), now);
+};
 
 export const getChanges = (dates: CatalogDate[], toggled: ToggledIds) => {
   const changed = dates.filter(({ multiDistribId, lock }) => !lock && toggled.has(multiDistribId));
