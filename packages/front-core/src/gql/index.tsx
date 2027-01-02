@@ -67,6 +67,44 @@ export type Catalog = {
   vendor: Vendor;
 };
 
+export type CatalogDistribution = {
+  __typename?: 'CatalogDistribution';
+  distributionId?: Maybe<Scalars['Int']>;
+  end: Scalars['DateTime'];
+  lock?: Maybe<CatalogDistributionLock>;
+  multiDistribId: Scalars['Int'];
+  ordersCount: Scalars['Int'];
+  placeName: Scalars['String'];
+  start: Scalars['DateTime'];
+};
+
+export enum CatalogDistributionLock {
+  INVALID_ORDER_DATES = 'INVALID_ORDER_DATES',
+  NO_ORDER_DATES = 'NO_ORDER_DATES',
+  PAST = 'PAST',
+  REFUND = 'REFUND',
+  SUBSCRIPTIONS = 'SUBSCRIPTIONS'
+}
+
+export type CatalogDistributions = {
+  __typename?: 'CatalogDistributions';
+  alternatingSubscriptionsCount: Scalars['Int'];
+  catalogId: Scalars['Int'];
+  catalogMinOrdersTotal: Scalars['Float'];
+  contact?: Maybe<CatalogDistributionsContact>;
+  distributions: Array<CatalogDistribution>;
+  hasCommittedDates: Scalars['Boolean'];
+  hasSubscriptions: Scalars['Boolean'];
+  isClassic: Scalars['Boolean'];
+  vendorName: Scalars['String'];
+};
+
+export type CatalogDistributionsContact = {
+  __typename?: 'CatalogDistributionsContact';
+  email: Scalars['String'];
+  name: Scalars['String'];
+};
+
 export type CatalogForm = {
   __typename?: 'CatalogForm';
   catalogMinOrdersTotal: Scalars['Float'];
@@ -678,6 +716,7 @@ export type Mutation = {
   setProductImage: Product;
   setVendorImage: Vendor;
   updateCatalog: UpdateCatalogResult;
+  updateCatalogDistributions: CatalogDistributions;
   updatePlace: SavePlaceResult;
   updateUser: UpdateUserResult;
   updateUserNotifications: User;
@@ -898,6 +937,13 @@ export type MutationSetVendorImageArgs = {
 export type MutationUpdateCatalogArgs = {
   catalogId: Scalars['Int'];
   input: UpdateCatalogInput;
+};
+
+
+export type MutationUpdateCatalogDistributionsArgs = {
+  addedMultiDistribIds: Array<Scalars['Int']>;
+  catalogId: Scalars['Int'];
+  removedMultiDistribIds: Array<Scalars['Int']>;
 };
 
 
@@ -1153,6 +1199,7 @@ export type Query = {
   attendanceVariableContract: AttendanceVariableContract;
   canManageAllCatalogs: Scalars['Boolean'];
   catalog: Catalog;
+  catalogDistributions: CatalogDistributions;
   catalogForm: CatalogForm;
   catalogHomeVisibility: CatalogHomeVisibility;
   catalogProductsForExport: Array<ExportedProduct>;
@@ -1236,6 +1283,11 @@ export type QueryCanManageAllCatalogsArgs = {
 
 export type QueryCatalogArgs = {
   id: Scalars['Int'];
+};
+
+
+export type QueryCatalogDistributionsArgs = {
+  catalogId: Scalars['Int'];
 };
 
 
@@ -2043,6 +2095,24 @@ export type InitVendorPageQueryVariables = Exact<{
 
 export type InitVendorPageQuery = { __typename?: 'Query', vendor: { __typename?: 'Vendor', id: number, name: string, nextDistributions: Array<{ __typename?: 'VendorDistributions', group: { __typename?: 'Group', id: number, name: string }, distributions: Array<{ __typename?: 'Distribution', id: number, date: any, catalogId: number, orderEndDate: any, orderStartDate: any, end: any, catalog: { __typename?: 'Catalog', id: number, name: string }, place: { __typename?: 'Place', id: number, name: string, address1?: string | null, city: string, zipCode: string, lng?: number | null, lat?: number | null }, multiDistrib: { __typename?: 'MultiDistrib', id: number, distribStartDate: any, distribEndDate: any } }> }> } };
 
+export type CatalogDistributionsFragment = { __typename?: 'CatalogDistributions', catalogId: number, vendorName: string, isClassic: boolean, hasCommittedDates: boolean, catalogMinOrdersTotal: number, hasSubscriptions: boolean, alternatingSubscriptionsCount: number, contact?: { __typename?: 'CatalogDistributionsContact', name: string, email: string } | null, distributions: Array<{ __typename?: 'CatalogDistribution', multiDistribId: number, distributionId?: number | null, start: any, end: any, placeName: string, ordersCount: number, lock?: CatalogDistributionLock | null }> };
+
+export type CatalogDistributionsQueryVariables = Exact<{
+  catalogId: Scalars['Int'];
+}>;
+
+
+export type CatalogDistributionsQuery = { __typename?: 'Query', catalogDistributions: { __typename?: 'CatalogDistributions', catalogId: number, vendorName: string, isClassic: boolean, hasCommittedDates: boolean, catalogMinOrdersTotal: number, hasSubscriptions: boolean, alternatingSubscriptionsCount: number, contact?: { __typename?: 'CatalogDistributionsContact', name: string, email: string } | null, distributions: Array<{ __typename?: 'CatalogDistribution', multiDistribId: number, distributionId?: number | null, start: any, end: any, placeName: string, ordersCount: number, lock?: CatalogDistributionLock | null }> } };
+
+export type UpdateCatalogDistributionsMutationVariables = Exact<{
+  catalogId: Scalars['Int'];
+  addedMultiDistribIds: Array<Scalars['Int']> | Scalars['Int'];
+  removedMultiDistribIds: Array<Scalars['Int']> | Scalars['Int'];
+}>;
+
+
+export type UpdateCatalogDistributionsMutation = { __typename?: 'Mutation', updateCatalogDistributions: { __typename?: 'CatalogDistributions', catalogId: number, vendorName: string, isClassic: boolean, hasCommittedDates: boolean, catalogMinOrdersTotal: number, hasSubscriptions: boolean, alternatingSubscriptionsCount: number, contact?: { __typename?: 'CatalogDistributionsContact', name: string, email: string } | null, distributions: Array<{ __typename?: 'CatalogDistribution', multiDistribId: number, distributionId?: number | null, start: any, end: any, placeName: string, ordersCount: number, lock?: CatalogDistributionLock | null }> } };
+
 export type CatalogFormFieldsFragment = { __typename?: 'CatalogForm', id?: number | null, name: string, type: CatalogType, vendorName: string, vendorCity: string, contactId?: number | null, startDate: string, endDate: string, firstDistribId?: number | null, description?: string | null, usersCanOrder: boolean, stockManagement: boolean, displayPricesOnGroupPage: boolean, notifyVendorOnOrderEnd: boolean, notifyContactOnOrderEnd: boolean, contractPdfEnabled: boolean, orderStartDaysBeforeDistrib?: number | null, orderEndHoursBeforeDistrib?: number | null, distribMinOrdersTotal: number, catalogMinOrdersTotal: number, paymentsClosed?: boolean | null, firstDistributionDay?: string | null, lastDistributionDay?: string | null, members: Array<{ __typename?: 'CatalogFormMember', id: number, firstName: string, lastName: string, firstName2?: string | null, lastName2?: string | null }>, multiDistribs: Array<{ __typename?: 'CatalogFormMultiDistrib', id: number, day: string, date: any, isParticipating: boolean, orderStartDate?: any | null, orderEndDate?: any | null, defaultOrderStartDate?: any | null, defaultOrderEndDate?: any | null }> };
 
 export type CatalogFormQueryVariables = Exact<{
@@ -2721,6 +2791,30 @@ export const UserFragmentDoc = gql`
   lastName2
   phone
   phone2
+}
+    `;
+export const CatalogDistributionsFragmentDoc = gql`
+    fragment CatalogDistributions on CatalogDistributions {
+  catalogId
+  vendorName
+  isClassic
+  hasCommittedDates
+  catalogMinOrdersTotal
+  hasSubscriptions
+  alternatingSubscriptionsCount
+  contact {
+    name
+    email
+  }
+  distributions {
+    multiDistribId
+    distributionId
+    start
+    end
+    placeName
+    ordersCount
+    lock
+  }
 }
     `;
 export const CatalogFormFieldsFragmentDoc = gql`
@@ -3681,6 +3775,80 @@ export function useInitVendorPageLazyQuery(baseOptions?: ApolloReactHooks.LazyQu
 export type InitVendorPageQueryHookResult = ReturnType<typeof useInitVendorPageQuery>;
 export type InitVendorPageLazyQueryHookResult = ReturnType<typeof useInitVendorPageLazyQuery>;
 export type InitVendorPageQueryResult = Apollo.QueryResult<InitVendorPageQuery, InitVendorPageQueryVariables>;
+export const CatalogDistributionsDocument = gql`
+    query CatalogDistributions($catalogId: Int!) {
+  catalogDistributions(catalogId: $catalogId) {
+    ...CatalogDistributions
+  }
+}
+    ${CatalogDistributionsFragmentDoc}`;
+
+/**
+ * __useCatalogDistributionsQuery__
+ *
+ * To run a query within a React component, call `useCatalogDistributionsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useCatalogDistributionsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useCatalogDistributionsQuery({
+ *   variables: {
+ *      catalogId: // value for 'catalogId'
+ *   },
+ * });
+ */
+export function useCatalogDistributionsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<CatalogDistributionsQuery, CatalogDistributionsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<CatalogDistributionsQuery, CatalogDistributionsQueryVariables>(CatalogDistributionsDocument, options);
+      }
+export function useCatalogDistributionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<CatalogDistributionsQuery, CatalogDistributionsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<CatalogDistributionsQuery, CatalogDistributionsQueryVariables>(CatalogDistributionsDocument, options);
+        }
+export type CatalogDistributionsQueryHookResult = ReturnType<typeof useCatalogDistributionsQuery>;
+export type CatalogDistributionsLazyQueryHookResult = ReturnType<typeof useCatalogDistributionsLazyQuery>;
+export type CatalogDistributionsQueryResult = Apollo.QueryResult<CatalogDistributionsQuery, CatalogDistributionsQueryVariables>;
+export const UpdateCatalogDistributionsDocument = gql`
+    mutation UpdateCatalogDistributions($catalogId: Int!, $addedMultiDistribIds: [Int!]!, $removedMultiDistribIds: [Int!]!) {
+  updateCatalogDistributions(
+    catalogId: $catalogId
+    addedMultiDistribIds: $addedMultiDistribIds
+    removedMultiDistribIds: $removedMultiDistribIds
+  ) {
+    ...CatalogDistributions
+  }
+}
+    ${CatalogDistributionsFragmentDoc}`;
+export type UpdateCatalogDistributionsMutationFn = Apollo.MutationFunction<UpdateCatalogDistributionsMutation, UpdateCatalogDistributionsMutationVariables>;
+
+/**
+ * __useUpdateCatalogDistributionsMutation__
+ *
+ * To run a mutation, you first call `useUpdateCatalogDistributionsMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useUpdateCatalogDistributionsMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [updateCatalogDistributionsMutation, { data, loading, error }] = useUpdateCatalogDistributionsMutation({
+ *   variables: {
+ *      catalogId: // value for 'catalogId'
+ *      addedMultiDistribIds: // value for 'addedMultiDistribIds'
+ *      removedMultiDistribIds: // value for 'removedMultiDistribIds'
+ *   },
+ * });
+ */
+export function useUpdateCatalogDistributionsMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<UpdateCatalogDistributionsMutation, UpdateCatalogDistributionsMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<UpdateCatalogDistributionsMutation, UpdateCatalogDistributionsMutationVariables>(UpdateCatalogDistributionsDocument, options);
+      }
+export type UpdateCatalogDistributionsMutationHookResult = ReturnType<typeof useUpdateCatalogDistributionsMutation>;
+export type UpdateCatalogDistributionsMutationResult = Apollo.MutationResult<UpdateCatalogDistributionsMutation>;
+export type UpdateCatalogDistributionsMutationOptions = Apollo.BaseMutationOptions<UpdateCatalogDistributionsMutation, UpdateCatalogDistributionsMutationVariables>;
 export const CatalogFormDocument = gql`
     query CatalogForm($catalogId: Int!) {
   catalogForm(catalogId: $catalogId) {

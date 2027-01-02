@@ -62,7 +62,8 @@ const CsaCatalogSubscription = () => {
 
   if (!subscription || !distributions) return <CircularProgressBox />;
 
-  const absentDistribIds = subscriptionAbsences?.absentDistribIds ?? subscription.absentDistribIds;
+  const { absentDistribIds, partlyAbsentDistribIds = [] } = subscriptionAbsences ?? subscription;
+  const fullAbsencesNb = new Set(absentDistribIds.filter((id) => !partlyAbsentDistribIds.includes(id))).size;
 
   // shareOwner n'a pas d'id : l'autre membre est celui qui porte un autre nom
   const shareOwnerName = subscription.shareOwner && formatUserName(subscription.shareOwner);
@@ -113,17 +114,18 @@ const CsaCatalogSubscription = () => {
                   {postAbsencesError && (
                     <Alert severity="error">{postAbsencesError}</Alert>
                   )}
-                  {absentDistribIds.map((id) => {
+                  {absentDistribIds.map((id, index) => {
                     const distribution = distributions.find((d) => d.id === id);
                     if (!distribution) return null;
                     return (
-                      <Typography key={`absent_distribution_${id}`}>
+                      <Typography key={`absent_distribution_${id}_${index}`}>
                         {formatAbsoluteDate(
                           distribution.distributionStartDate,
                           false,
                           true,
                           true,
                         )}
+                        {partlyAbsentDistribIds.includes(id) && ` ${t('partlyAbsent')}`}
                       </Typography>
                     );
                   })}
@@ -154,7 +156,7 @@ const CsaCatalogSubscription = () => {
                       absences: absentDistribIds.length,
                       effectiveDistributions:
                         subscription.distributions.length -
-                        absentDistribIds.length,
+                        fullAbsencesNb,
                     })}
               </Typography>
             </SubBlock>

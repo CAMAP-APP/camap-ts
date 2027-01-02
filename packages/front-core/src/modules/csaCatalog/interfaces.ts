@@ -106,6 +106,20 @@ export const getEnrichedDistribution = (
   };
 };
 
+/**
+ * Une date ne se choisit que pour une seule absence, sauf celles qui s'y trouvaient déjà
+ * après le regroupement de deux distributions.
+ */
+export const canChooseAbsence = (
+  distributionId: number,
+  index: number,
+  selectedIds: number[],
+  savedIds: number[] = [],
+): boolean => {
+  const count = (ids: number[]) => ids.filter((id) => id === distributionId).length;
+  return count(selectedIds.filter((_, i) => i !== index)) < Math.max(count(savedIds), 1);
+};
+
 export type RestCsaCatalogSubscriptionDistributionOrder = {
   id: number;
   productId: number;
@@ -137,7 +151,10 @@ export type RestCsaSubscription = {
   endDate: string;
   id: number;
   distributions: RestCsaCatalogSubscriptionDistribution[];
+  /** Une date regroupée avec une autre peut y être deux fois : une absence par panier */
   absentDistribIds: number[];
+  /** Dates regroupées où il reste un panier malgré une absence */
+  partlyAbsentDistribIds?: number[];
   constraints: string;
   /** Part de `shareOwner` si les membres partagent les paiements, sinon toute la souscription */
   totalOrdered: number;
@@ -155,4 +172,5 @@ export type RestCsaSubscription = {
 
 export type RestCsaSubscriptionAbsences = RestCsaCatalogAbsences & {
   absentDistribIds: number[];
+  partlyAbsentDistribIds?: number[];
 };

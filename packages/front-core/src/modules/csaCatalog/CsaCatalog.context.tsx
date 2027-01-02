@@ -33,6 +33,8 @@ interface CsaCatalogContextProps {
   distributions: RestDistributionEnriched[];
   nextDistributionIndex: number;
   absenceDistributionsIds: number[] | null;
+  /** Same absences, without the merged distributions where a basket remains */
+  fullAbsenceDistributionsIds: number[] | null;
   setAbsenceDistributionsIds: (value: number[]) => void;
   subscription?: RestCsaSubscription;
   getSubscription: () => void;
@@ -64,6 +66,7 @@ export const CsaCatalogContext = React.createContext<CsaCatalogContextProps>({
   distributions: [],
   nextDistributionIndex: -1,
   absenceDistributionsIds: null,
+  fullAbsenceDistributionsIds: null,
   setAbsenceDistributionsIds: () => { },
   subscription: undefined,
   getSubscription: () => { },
@@ -154,13 +157,16 @@ const CsaCatalogContextProvider = ({
     getStocksPerProductDistribution();
   }, [getStocksPerProductDistribution, subscription]);
 
-  const absentDistribIds = subscriptionAbsences?.absentDistribIds ?? subscription?.absentDistribIds;
+  const { absentDistribIds, partlyAbsentDistribIds } = subscriptionAbsences ?? subscription ?? {};
 
   const distributions = React.useMemo(() => {
     if (!catalog) return [];
 
     const enrichedDistributions = catalog.distributions.map((d) =>
-      getEnrichedDistribution(d, absentDistribIds),
+      getEnrichedDistribution(
+        d,
+        absentDistribIds?.filter((id) => !partlyAbsentDistribIds?.includes(id)),
+      ),
     );
 
     if (!subscription) return enrichedDistributions;
@@ -168,7 +174,12 @@ const CsaCatalogContextProvider = ({
     return enrichedDistributions.filter(
       (d) => subscription.distributions.findIndex((d2) => d2.id === d.id) > -1,
     );
-  }, [catalog, subscription, absentDistribIds]);
+  }, [catalog, subscription, absentDistribIds, partlyAbsentDistribIds]);
+
+  const fullAbsenceDistributionsIds = React.useMemo(
+    () => absenceDistributionsIds?.filter((id) => !partlyAbsentDistribIds?.includes(id)) ?? null,
+    [absenceDistributionsIds, partlyAbsentDistribIds],
+  );
 
   const nextDistributionIndex = React.useMemo(() => {
     if (!distributions.length) return 0;
@@ -260,7 +271,7 @@ const CsaCatalogContextProvider = ({
       for (const d of distributions) {
         if (
           (d.state === RestDistributionState.NotYetOpen || d.state === RestDistributionState.Open)
-          && !absenceDistributionsIds?.includes(d.id)
+          && !fullAbsenceDistributionsIds?.includes(d.id)
         ) {
           upd[d.id] = { ...newDefaultOrder };
         }
@@ -268,7 +279,7 @@ const CsaCatalogContextProvider = ({
       return upd
     });
     setDefaultOrder(newDefaultOrder);
-  }, [distributions, absenceDistributionsIds]);
+  }, [distributions, fullAbsenceDistributionsIds]);
 
   const remainingDistributions = React.useMemo(() => {
     return distributions.filter(
@@ -276,15 +287,15 @@ const CsaCatalogContextProvider = ({
         if (subscription) {
           return subscription.distributions.some(d2 => d2.id === d.id) &&
             isAfter(new Date(d.distributionStartDate), new Date()) &&
-            !absenceDistributionsIds?.includes(d.id) &&
+            !fullAbsenceDistributionsIds?.includes(d.id) &&
             d.state !== RestDistributionState.Absent
         } else {
           return isAfter(new Date(d.distributionStartDate), new Date()) &&
-            !absenceDistributionsIds?.includes(d.id) &&
+            !fullAbsenceDistributionsIds?.includes(d.id) &&
             d.state !== RestDistributionState.Absent
         }
       }).length;
-  }, [subscription, distributions, absenceDistributionsIds]);
+  }, [subscription, distributions, fullAbsenceDistributionsIds]);
 
   const minSubscriptionOrder = React.useMemo(() => {
     return !!subscription
@@ -313,6 +324,7 @@ const CsaCatalogContextProvider = ({
         distributions,
         nextDistributionIndex,
         absenceDistributionsIds,
+        fullAbsenceDistributionsIds,
         setAbsenceDistributionsIds,
         subscription,
         getSubscription,

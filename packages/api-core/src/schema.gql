@@ -320,6 +320,41 @@ type AttendanceVariableContract {
   distribution: Distribution!
 }
 
+type CatalogDistribution {
+  multiDistribId: Int!
+  distributionId: Int
+  start: DateTime!
+  end: DateTime!
+  placeName: String!
+  ordersCount: Int!
+  lock: CatalogDistributionLock
+}
+
+enum CatalogDistributionLock {
+  SUBSCRIPTIONS
+  NO_ORDER_DATES
+  INVALID_ORDER_DATES
+  PAST
+  REFUND
+}
+
+type CatalogDistributionsContact {
+  name: String!
+  email: String!
+}
+
+type CatalogDistributions {
+  catalogId: Int!
+  vendorName: String!
+  isClassic: Boolean!
+  hasCommittedDates: Boolean!
+  catalogMinOrdersTotal: Float!
+  hasSubscriptions: Boolean!
+  alternatingSubscriptionsCount: Int!
+  contact: CatalogDistributionsContact
+  distributions: [CatalogDistribution!]!
+}
+
 type DistributionCycle {
   id: Int!
   groupId: Int!
@@ -865,6 +900,7 @@ type Query {
   getEmailRecipientsByUserIds(inGroup: Int!, ids: [Int!]!): [User!]!
   getUsersFromEmails(groupId: Int!, emails: [String!]!): [ExistingAccount!]!
   getInvitedUserToRegister(email: String!, groupId: Int!, invitationKey: String!): InvitedUser
+  catalogDistributions(catalogId: Int!): CatalogDistributions!
   distribution(id: Int!): Distribution!
   multiDistribs(groupId: Int!, fromDate: DateTime!, toDate: DateTime!, nextMultiDistribIfEmpty: Boolean): [MultiDistrib!]!
   distributedMultiDistribs(groupId: Int!): [MultiDistrib!]!
@@ -947,6 +983,7 @@ type Mutation {
   deleteAccount(userId: Int!, password: String!): Int!
   createDocument(entityType: String!, entityId: Int!, base64EncodedFile: String!, fileName: String!, name: String, visibility: String!): EntityFile!
   deleteDocument(id: Int!): Int!
+  updateCatalogDistributions(catalogId: Int!, addedMultiDistribIds: [Int!]!, removedMultiDistribIds: [Int!]!): CatalogDistributions!
   requestVendorClaim(vendorId: Int!): Boolean!
   claimVendor(vendorId: Int!, claimKey: String!): Int!
   consolidateVendors(vendorId: Int!): Boolean!

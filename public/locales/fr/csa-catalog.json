@@ -31,6 +31,7 @@
   "thisOrderWillBeSavedForAllDistributions": "Cette commande sera aussi enregistrée pour toutes les distributions futures. Vous pourrez ensuite personnaliser votre commande date par date.",
   "yourSubscriptionHasBeenCreated": "Votre souscription a bien été crée.",
   "myAbsences": "Mes absences",
+  "partlyAbsent": "(un panier en moins, date regroupée avec une autre)",
   "distributions": "Distributions",
   "totalOrdered": "Total commandé",
   "shareOf": "Part de {{name}} : le contrat est alterné avec {{otherName}}, chacun paie ses paniers.",

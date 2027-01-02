@@ -57,7 +57,7 @@ const CsaCatalogOrdersMobile = ({
     remainingDistributions,
     cancelOrder,
     minSubscriptionOrder,
-    absenceDistributionsIds,
+    fullAbsenceDistributionsIds,
   } = React.useContext(CsaCatalogContext);
 
   const isConstOrDefaults = (mode === 'defaultOrder') || isConstOrders;
@@ -73,11 +73,11 @@ const CsaCatalogOrdersMobile = ({
         .filter(d => [RestDistributionState.Open, RestDistributionState.NotYetOpen].includes(d.state))
         .map(d => ({
           ...d,
-          state: absenceDistributionsIds?.includes(d.id) ? RestDistributionState.Absent : RestDistributionState.Open
+          state: fullAbsenceDistributionsIds?.includes(d.id) ? RestDistributionState.Absent : RestDistributionState.Open
         }));
     }
     return allDistributions;
-  }, [allDistributions, mode, absenceDistributionsIds]);
+  }, [allDistributions, mode, fullAbsenceDistributionsIds]);
 
   const [distributionIndex, setDistributionIndex] = React.useState(0);
 
@@ -376,7 +376,7 @@ const CsaCatalogOrdersMobile = ({
         }
       } else if (!defaultOrdersMode) {
         for(const d of distributions) {
-          if(d.state === RestDistributionState.Absent || absenceDistributionsIds?.includes(d.id)) continue;
+          if(d.state === RestDistributionState.Absent || fullAbsenceDistributionsIds?.includes(d.id)) continue;
           const ditribTotal = computeOrderTotal(orders?.[d.id]);
           if(ditribTotal < catalog.distribMinOrdersTotal) {
             if(d.id !== distribution.id) {

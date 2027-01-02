@@ -243,7 +243,10 @@ const getTableData = (
             value: '',
             align: 'center',
           };
+          const hasBasket = distrib.userOrders.some((uo) => uo.userId === sub.user.id && uo.quantity > 0);
+          // after a merge of distributions, an absence may be for one of the baskets only
           if (
+            !hasBasket &&
             sub.absentDistribIds &&
             sub.absentDistribIds
               .split(',')
